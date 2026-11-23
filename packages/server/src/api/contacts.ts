@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { validator } from 'hono/validator'
 import { z } from 'zod'
 import {
   blockRequester,
@@ -6,6 +7,7 @@ import {
   invite,
   listContacts,
   removeContact,
+  renameContact,
   respondToRequest,
   unblockUser,
   withdrawRequest,
@@ -13,11 +15,12 @@ import {
 import { requireUser, sameOrigin } from './session.ts'
 
 const inviteBody = z.object({ email: z.string().trim().min(1) })
+const renameBody = z.object({ alias: z.string().nullable() })
 
 const iso = (date: Date) => date.toISOString()
 
-// The web contacts page. Blocking and removing a contact live only here, never in the MCP tools: an agent reading
-// someone's message must not be able to cut the user off from their contacts.
+// The web contacts page. Renaming, blocking and removing a contact live only here, never in the MCP tools: a message
+// could otherwise get an agent to cut the user off from a contact, or to give an attacker a trusted contact's name.
 export const contactsRoute = new Hono()
   .use(requireUser)
   .get('/', async (c) => {
@@ -65,6 +68,13 @@ export const contactsRoute = new Hono()
   .delete('/requests/:id', sameOrigin, async (c) => {
     await withdrawRequest(c.get('userId'), c.req.param('id'))
     return c.json({ ok: true as const }, 200)
+  })
+  // The name only the user sees for this contact; null or empty clears it.
+  .patch('/people/:id', sameOrigin, validator('json', (value, c) => {
+    const parsed = renameBody.safeParse(value)
+    return parsed.success ? parsed.data : c.json({ error: 'Invalid name.' }, 400)
+  }), async (c) => {
+    return c.json(await renameContact(c.get('userId'), c.req.param('id'), c.req.valid('json').alias), 200)
   })
   .delete('/people/:id', sameOrigin, async (c) => {
     await removeContact(c.get('userId'), c.req.param('id'))

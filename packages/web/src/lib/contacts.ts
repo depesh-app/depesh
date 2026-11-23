@@ -44,6 +44,11 @@ export async function removeContact(id: string) {
   return json(await contacts.people[':id'].$delete({ param: { id } }))
 }
 
+/** The name only the user sees for this contact; null clears it. */
+export async function renameContact(id: string, alias: string | null) {
+  return json(await contacts.people[':id'].$patch({ param: { id }, json: { alias } }))
+}
+
 export async function block(id: string) {
   return json(await contacts.people[':id'].block.$post({ param: { id } }))
 }

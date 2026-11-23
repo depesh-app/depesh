@@ -2,7 +2,7 @@ import type { Locale } from '../lib/locale.ts'
 import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '../db/index.ts'
-import { message, messageRecipient, user, userSettings } from '../db/schemas/index.ts'
+import { contact, message, messageRecipient, user, userSettings } from '../db/schemas/index.ts'
 import { env } from '../lib/env.ts'
 import { DEFAULT_LOCALE } from '../lib/locale.ts'
 import { notificationMail } from '../lib/mail-texts.ts'
@@ -22,6 +22,8 @@ interface Pending {
   recipientEmail: string
   senderId: string
   senderName: string
+  /** The name the recipient gave the sender, if any. */
+  senderAlias: string | null
   senderEmail: string
   subject: string
   /** The recipient's language, null until they saved one. */
@@ -42,6 +44,7 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
     senderId: message.senderId,
     senderName: senderUser.name,
     senderEmail: senderUser.email,
+    senderAlias: contact.alias,
     subject: message.subject,
     locale: userSettings.locale,
   })
@@ -50,6 +53,7 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
     .innerJoin(recipientUser, eq(recipientUser.id, messageRecipient.recipientId))
     .innerJoin(senderUser, eq(senderUser.id, message.senderId))
     .leftJoin(userSettings, eq(userSettings.userId, messageRecipient.recipientId))
+    .leftJoin(contact, and(eq(contact.ownerId, messageRecipient.recipientId), eq(contact.contactId, message.senderId)))
     .where(and(
       eq(messageRecipient.state, 'delivered'),
       isNull(messageRecipient.notifiedAt),
@@ -101,8 +105,9 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
 
 function buildMail(items: Pending[]) {
   const first = items[0]!
-  // The sender chose their name and subjects; the mail goes out from depesh's domain.
-  const name = defang(cleanName(first.senderName))
+  // The recipient's own name for the sender first; otherwise the sender's, chosen by them and defanged like the
+  // subjects, since the mail goes out from depesh's domain.
+  const name = first.senderAlias ? cleanName(first.senderAlias) : defang(cleanName(first.senderName))
   return {
     to: first.recipientEmail,
     ...notificationMail(first.locale ?? DEFAULT_LOCALE, {

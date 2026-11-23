@@ -111,6 +111,11 @@ const fr: Messages = {
     since: '{email} · depuis le {day}',
     actionsFor: 'Actions pour {name}',
     remove: 'Retirer le contact',
+    rename: 'Renommer',
+    renameTitle: 'Renommer {name}',
+    renameDescription: 'Vous seul voyez ce nom. Votre agent le comprend ("envoie ça à {first}"). Laissez vide pour utiliser son propre nom.',
+    aliasLabel: 'Nom pour ce contact',
+    ownName: 'Son propre nom : {name}',
     sentTitle: 'En attente de réponse',
     sentDescription: 'Les demandes et liens d\'invitation que vous avez envoyés et que personne n\'a encore acceptés.',
     sentLine: 'Envoyée le {sent}, expire le {expires}',
@@ -161,6 +166,9 @@ const fr: Messages = {
     invite_own: 'C\'est votre propre invitation : envoyez le lien à la personne que vous voulez ajouter.',
     invite_wrong_mailbox: 'Cette demande a été envoyée à {email}. Connectez-vous avec cette adresse pour l\'accepter.',
     invite_invalid: 'Cette invitation n\'est plus valide.',
+    alias_too_long: 'Le nom doit faire moins de {max} caractères.',
+    alias_characters: 'Le nom ne peut pas contenir d\'arobase ni de chevrons.',
+    alias_taken: 'Vous appelez déjà un autre contact "{name}".',
   },
 }
 

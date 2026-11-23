@@ -10,6 +10,7 @@ import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
 import { DEFAULT_LOCALE } from '../lib/locale.ts'
 import { logger } from '../lib/logger.ts'
+import { cleanLine, normalizeName } from '../lib/text.ts'
 import { savedLocales } from '../settings/locale.ts'
 import { sendRequestMail } from './mail.ts'
 
@@ -19,8 +20,11 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export interface Person {
   id: string
+  /** The name the person chose for themselves. */
   name: string
   email: string
+  /** The name the current user gave them, when they are a contact and got one. */
+  alias?: string | null
 }
 
 export async function getUser(userId: string): Promise<Person> {
@@ -331,7 +335,7 @@ export async function receivedRequests(me: Person): Promise<ReceivedRequest[]> {
 }
 
 export interface ContactBook {
-  contacts: { id: string, name: string, email: string, since: Date }[]
+  contacts: { id: string, name: string, email: string, alias: string | null, since: Date }[]
   received: ReceivedRequest[]
   sent: { id: string, email: string, createdAt: Date, expiresAt: Date, waiting: number }[]
   /** Invitation links not used yet. Their URL was shown once, at creation: only a hash is stored. */
@@ -341,11 +345,11 @@ export interface ContactBook {
 
 export async function listContacts(userId: string): Promise<ContactBook> {
   const me = await getUser(userId)
-  const contacts = await db.select({ id: user.id, name: user.name, email: user.email, since: contact.createdAt })
+  const contacts = await db.select({ id: user.id, name: user.name, email: user.email, alias: contact.alias, since: contact.createdAt })
     .from(contact)
     .innerJoin(user, eq(user.id, contact.contactId))
     .where(eq(contact.ownerId, me.id))
-    .orderBy(asc(sql`lower(${user.name})`), asc(user.email))
+    .orderBy(asc(sql`lower(coalesce(${contact.alias}, ${user.name}))`), asc(user.email))
   const sent = await db.select({ id: contactRequest.id, email: contactRequest.toEmail, createdAt: contactRequest.createdAt, expiresAt: contactRequest.expiresAt, waiting: waitingMessages })
     .from(contactRequest)
     .where(and(eq(contactRequest.fromId, me.id), eq(contactRequest.kind, 'email'), live))
@@ -382,6 +386,31 @@ export async function withdrawRequest(userId: string, requestId: string): Promis
       throw new UserError('This request is no longer pending.', 'request_not_pending')
     await tx.delete(messageRecipient).where(and(eq(messageRecipient.requestId, requestId), eq(messageRecipient.state, 'pending_contact')))
   })
+}
+
+export const ALIAS_MAX = 80
+
+/**
+ * Gives a contact a name only the user sees, or clears it (null or empty). It must not pass for an address, and must
+ * differ from the user's other names for contacts once accents and case are ignored, so that it always resolves.
+ */
+export async function renameContact(userId: string, contactId: string, rawAlias: string | null): Promise<{ alias: string | null }> {
+  const alias = cleanLine(rawAlias ?? '') || null
+  if (alias && alias.length > ALIAS_MAX)
+    throw new UserError(`Keep the name under ${ALIAS_MAX} characters.`, 'alias_too_long', { max: ALIAS_MAX })
+  if (alias && /[@<>]/.test(alias))
+    throw new UserError('The name cannot contain "@", "<" or ">".', 'alias_characters')
+  const others = await db.select({ id: contact.contactId, alias: contact.alias, name: user.name })
+    .from(contact)
+    .innerJoin(user, eq(user.id, contact.contactId))
+    .where(eq(contact.ownerId, userId))
+  if (!others.some(other => other.id === contactId))
+    throw new UserError('This person is not one of your contacts.', 'not_a_contact')
+  const taken = alias && others.find(other => other.id !== contactId && other.alias && normalizeName(other.alias) === normalizeName(alias))
+  if (taken)
+    throw new UserError(`You already call another contact "${taken.alias}".`, 'alias_taken', { name: taken.alias! })
+  await db.update(contact).set({ alias }).where(and(eq(contact.ownerId, userId), eq(contact.contactId, contactId)))
+  return { alias }
 }
 
 /** Ends a contact both ways. Messages already exchanged stay; writing again takes a new request. */

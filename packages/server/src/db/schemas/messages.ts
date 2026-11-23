@@ -10,10 +10,13 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true })
 export const contact = pgTable('contact', {
   ownerId: text('owner_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   contactId: text('contact_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  // The name the owner gave this contact (20261123220000_add_contact_alias.ts). Only the owner sees it.
+  alias: text('alias'),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
 }, table => [
   primaryKey({ columns: [table.ownerId, table.contactId] }),
   index('contact_contact_id_idx').on(table.contactId),
+  uniqueIndex('contact_owner_alias_uidx').on(table.ownerId, sql`lower(${table.alias})`).where(sql`${table.alias} is not null`),
 ])
 
 // Created by 20261123200000_create_contact_blocks.ts. A blocked person can no longer reach the blocker, and is told

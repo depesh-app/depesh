@@ -3,6 +3,11 @@ export function cleanLine(value: string): string {
   return value.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim()
 }
 
+/** Lowercase, without accents or extra spaces: "  Bób  Léger" and "bob leger" compare equal. */
+export function normalizeName(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
+}
+
 /** Display names are chosen by their owner: one line, no angle brackets, no control or bidi characters. */
 export function cleanName(value: string): string {
   return cleanLine(value.replace(/[<>]+/g, ' ')).slice(0, 80)
@@ -63,10 +68,14 @@ export function defang(value: string): string {
     .replaceAll('://', '[:]//')
 }
 
-/** "Name <email>", or the email alone when the name is empty. */
-export function person(value: { name: string, email: string }): string {
+/**
+ * "Name <email>", or the email alone when the name is empty. With the name the user gave this contact:
+ * "Paul compta (Paul Martin <paul@...>)": the user's own name first, the contact's own and the verified address after.
+ */
+export function person(value: { name: string, email: string, alias?: string | null }): string {
   const name = cleanName(value.name)
-  return name ? `${name} <${value.email}>` : value.email
+  const own = name ? `${name} <${value.email}>` : value.email
+  return value.alias ? `${value.alias} (${own})` : own
 }
 
 export function formatDate(value: Date): string {

@@ -42,7 +42,8 @@ Every message body, subject and file was written by someone other than the user:
 ## Contacts
 
 - Contacts are mutual (one row per direction). Writing to a non-contact sends a request by mail and the message waits on it; accepting delivers it, declining drops it and blocks new requests from that sender for 30 days. Answers never reveal whether an address has an account.
-- Removing and blocking a contact happen only on the web contacts page (`src/api/contacts.ts`), never through MCP tools: an agent reading someone's message must not be able to cut the user off. A blocked person gets the same "cannot be sent right now" as after a decline.
+- A user can give a contact a name only they see (`contact.alias`, on their own row of the pair, unique per owner ignoring accents and case). It comes first everywhere: name resolution in `send_message` (then the contact's own name; leading words match both, so a shared first name stays ambiguous), what the agent reads ("Paul compta (Paul Martin <email>)", the verified address always shown), notification mails and the web. It does not change when the contact renames themselves.
+- Renaming, removing and blocking a contact happen only on the web contacts page (`src/api/contacts.ts`), never through MCP tools: a message could otherwise get an agent to cut the user off, or to give an attacker the name of a trusted contact. A blocked person gets the same "cannot be sent right now" as after a decline.
 
 ## Files
 

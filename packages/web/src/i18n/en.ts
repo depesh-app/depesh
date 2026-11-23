@@ -111,6 +111,11 @@ const en = {
     since: '{email} · since {day}',
     actionsFor: 'Actions for {name}',
     remove: 'Remove contact',
+    rename: 'Rename',
+    renameTitle: 'Rename {name}',
+    renameDescription: 'Only you see this name. Your agent understands it ("send this to {first}"). Leave it empty to use their own name.',
+    aliasLabel: 'Name for this contact',
+    ownName: 'Their own name: {name}',
     sentTitle: 'Waiting for an answer',
     sentDescription: 'Requests and invitation links you sent that no one has accepted yet.',
     sentLine: 'Sent {sent}, expires {expires}',
@@ -162,6 +167,9 @@ const en = {
     invite_own: 'This is your own invitation: send the link to the person you want to add.',
     invite_wrong_mailbox: 'This request was sent to {email}. Sign in with that address to accept it.',
     invite_invalid: 'This invitation is no longer valid.',
+    alias_too_long: 'Keep the name under {max} characters.',
+    alias_characters: 'The name cannot contain an at sign or angle brackets.',
+    alias_taken: 'You already call another contact "{name}".',
   },
 }
 

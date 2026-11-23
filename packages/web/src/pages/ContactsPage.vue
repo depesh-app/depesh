@@ -21,7 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { EXAMPLE_NAME, firstName, formatDay, formatLongDay } from '@/i18n'
-import { answerRequest, block, createLink, fetchContacts, inviteByEmail, removeContact, unblock, withdraw } from '@/lib/contacts'
+import { answerRequest, block, createLink, fetchContacts, inviteByEmail, removeContact, renameContact, unblock, withdraw } from '@/lib/contacts'
 
 const { t } = useI18n()
 const queryClient = useQueryClient()
@@ -30,6 +30,11 @@ const { copy, copied } = useClipboard()
 
 const refresh = () => queryClient.invalidateQueries({ queryKey: ['contacts'] })
 const notice = ref<string | null>(null)
+
+/** The name the user gave first, then the contact's own, then the address. */
+function displayName(person: { name: string, email: string, alias?: string | null }): string {
+  return person.alias || person.name || person.email
+}
 
 function label(person: { name: string, email: string }): string {
   return person.name ? `${person.name} (${person.email})` : person.email
@@ -75,6 +80,25 @@ function ask(confirmation: Confirmation): void {
 }
 
 const confirmationKeys = { 'remove': 'remove', 'block': 'block', 'block-request': 'blockRequest' } as const
+
+// Renaming keeps its dialog open until the name is saved, so an error (a name already used) shows next to the field.
+const renaming = ref<{ id: string, name: string, current: string } | null>(null)
+const renameOpen = ref(false)
+const alias = ref('')
+const rename = useMutation({
+  mutationFn: () => renameContact(renaming.value!.id, alias.value.trim() || null),
+  onSuccess: () => {
+    renameOpen.value = false
+    void refresh()
+  },
+})
+
+function startRename(person: { id: string, name: string, email: string, alias: string | null }): void {
+  renaming.value = { id: person.id, name: person.name || person.email, current: displayName(person) }
+  alias.value = person.alias ?? ''
+  rename.reset()
+  renameOpen.value = true
+}
 
 function confirmAction(): void {
   const pending = confirming.value
@@ -183,7 +207,7 @@ function confirmAction(): void {
       <Card>
         <CardHeader>
           <CardTitle>{{ t('contacts.contactsTitle') }}</CardTitle>
-          <CardDescription>{{ t('contacts.contactsDescription', { first: firstName(book.contacts[0]?.name) }) }}</CardDescription>
+          <CardDescription>{{ t('contacts.contactsDescription', { first: firstName(book.contacts[0] && displayName(book.contacts[0])) }) }}</CardDescription>
         </CardHeader>
         <CardContent>
           <p v-if="!book.contacts.length" class="text-sm text-muted-foreground">
@@ -194,23 +218,26 @@ function confirmAction(): void {
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 text-sm">
                   <p class="truncate font-medium">
-                    {{ person.name || person.email }}
+                    {{ displayName(person) }}
                   </p>
                   <p class="truncate text-muted-foreground">
-                    {{ t('contacts.since', { email: person.email, day: formatDay(person.since) }) }}
+                    {{ t('contacts.since', { email: person.alias && person.name ? `${person.name} · ${person.email}` : person.email, day: formatDay(person.since) }) }}
                   </p>
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger as-child>
-                    <Button variant="ghost" size="icon" :aria-label="t('contacts.actionsFor', { name: person.name || person.email })">
+                    <Button variant="ghost" size="icon" :aria-label="t('contacts.actionsFor', { name: displayName(person) })">
                       <EllipsisIcon />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem @select="ask({ kind: 'remove', id: person.id, who: person.name || person.email })">
+                    <DropdownMenuItem @select="startRename(person)">
+                      {{ t('contacts.rename') }}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem @select="ask({ kind: 'remove', id: person.id, who: displayName(person) })">
                       {{ t('contacts.remove') }}
                     </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" @select="ask({ kind: 'block', id: person.id, who: person.name || person.email })">
+                    <DropdownMenuItem variant="destructive" @select="ask({ kind: 'block', id: person.id, who: displayName(person) })">
                       {{ t('contacts.block') }}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -279,6 +306,34 @@ function confirmAction(): void {
         </CardContent>
       </Card>
     </template>
+
+    <AlertDialog v-model:open="renameOpen">
+      <AlertDialogContent v-if="renaming">
+        <form class="space-y-4" @submit.prevent="rename.mutate()">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{{ t('contacts.renameTitle', { name: renaming.current }) }}</AlertDialogTitle>
+            <AlertDialogDescription>{{ t('contacts.renameDescription', { first: firstName(alias || renaming.name) }) }}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div class="space-y-2">
+            <Input v-model="alias" :aria-label="t('contacts.aliasLabel')" :placeholder="renaming.name" maxlength="80" autofocus />
+            <p class="text-xs text-muted-foreground">
+              {{ t('contacts.ownName', { name: renaming.name }) }}
+            </p>
+            <p v-if="rename.error.value" class="text-sm text-destructive">
+              {{ rename.error.value.message }}
+            </p>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">
+              {{ t('common.cancel') }}
+            </AlertDialogCancel>
+            <Button type="submit" :disabled="rename.isPending.value">
+              {{ t('common.save') }}
+            </Button>
+          </AlertDialogFooter>
+        </form>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <AlertDialog v-model:open="dialogOpen">
       <AlertDialogContent v-if="confirming">
