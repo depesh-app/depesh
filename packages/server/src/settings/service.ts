@@ -39,7 +39,34 @@ export function validateName(raw: string): string {
     throw new UserError(`Keep your name under ${NAME_MAX} characters.`, 'name_too_long', { max: NAME_MAX })
   if (/[@<>]/.test(name))
     throw new UserError('Your name cannot contain "@", "<" or ">".', 'name_characters')
+  if (mixesScripts(name))
+    throw new UserError('A word in your name mixes alphabets, like Latin and Cyrillic letters.', 'name_mixed_scripts')
+  if (namesDepesh(name))
+    throw new UserError('Your name cannot contain "depesh".', 'name_reserved')
   return name
+}
+
+// Digits and signs that stand in for letters ("d3pesh", "depe$h").
+const LOOKALIKE_LETTERS: Record<string, string> = { '3': 'e', '5': 's', '$': 's', '€': 'e', '0': 'o', '1': 'l' }
+
+/**
+ * Whether a name spells "depesh" once case, accents, spacing, punctuation and look-alike digits are ignored, so that
+ * no one can pass for depesh itself ("Support depesh", "D.E.P.E.S.H", "dépesh", "d3pesh").
+ */
+export function namesDepesh(name: string): boolean {
+  const letters = [...name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()]
+    .map(char => LOOKALIKE_LETTERS[char] ?? char)
+    .join('')
+    .replace(/[^a-z]/g, '')
+  return letters.includes('depesh')
+}
+
+/**
+ * Whether a word mixes Latin letters with Cyrillic or Greek ones, the usual way to fake a name that reads the same
+ * ("dеpesh" with a Cyrillic "е"). A name entirely in one alphabet is fine.
+ */
+export function mixesScripts(name: string): boolean {
+  return name.split(/[\s\-']+/).some(word => /\p{Script=Latin}/u.test(word) && /[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(word))
 }
 
 export async function updateSettings(userId: string, changes: { name?: string, emailNotifications?: boolean, locale?: Locale }): Promise<Settings> {

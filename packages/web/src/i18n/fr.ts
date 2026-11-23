@@ -150,6 +150,8 @@ const fr: Messages = {
     name_empty: 'Indiquez votre nom.',
     name_too_long: 'Votre nom doit faire moins de {max} caractères.',
     name_characters: 'Votre nom ne peut pas contenir d\'arobase ni de chevrons.',
+    name_reserved: 'Votre nom ne peut pas contenir "depesh" : on croirait à un message de depesh lui-même.',
+    name_mixed_scripts: 'Un mot de votre nom mélange plusieurs alphabets, comme des lettres latines et cyrilliques.',
     unsubscribe_invalid: 'Ce lien de désinscription n\'est pas valide.',
     not_an_email: '{email} n\'est pas une adresse e-mail.',
     own_address: 'C\'est votre propre adresse.',

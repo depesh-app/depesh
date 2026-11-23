@@ -151,6 +151,8 @@ const en = {
     name_empty: 'Enter your name.',
     name_too_long: 'Keep your name under {max} characters.',
     name_characters: 'Your name cannot contain an at sign or angle brackets.',
+    name_reserved: 'Your name cannot contain "depesh": it would look like a message from depesh itself.',
+    name_mixed_scripts: 'A word in your name mixes alphabets, like Latin and Cyrillic letters.',
     unsubscribe_invalid: 'This unsubscribe link is not valid.',
     not_an_email: '{email} is not an email address.',
     own_address: 'That is your own address.',

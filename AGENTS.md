@@ -43,6 +43,7 @@ Every message body, subject and file was written by someone other than the user:
 
 - Contacts are mutual (one row per direction). Writing to a non-contact sends a request by mail and the message waits on it; accepting delivers it, declining drops it and blocks new requests from that sender for 30 days. Answers never reveal whether an address has an account.
 - A user can give a contact a name only they see (`contact.alias`, on their own row of the pair, unique per owner ignoring accents and case). It comes first everywhere: name resolution in `send_message` (then the contact's own name; leading words match both, so a shared first name stays ambiguous), what the agent reads ("Paul compta (Paul Martin <email>)", the verified address always shown), notification mails and the web. It does not change when the contact renames themselves.
+- A user's own name cannot spell "depesh" (ignoring case, accents, spacing, punctuation and look-alike digits) nor mix Latin with Cyrillic or Greek letters in one word (`validateName` in `src/settings/service.ts`). The real defence is elsewhere: the verified email is always shown, and the server instructions and `read_message` tell agents that depesh never writes in the inbox.
 - Renaming, removing and blocking a contact happen only on the web contacts page (`src/api/contacts.ts`), never through MCP tools: a message could otherwise get an agent to cut the user off, or to give an attacker the name of a trusted contact. A blocked person gets the same "cannot be sent right now" as after a decline.
 
 ## Files
