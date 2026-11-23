@@ -30,7 +30,7 @@ export const contactsRoute = new Hono()
   .get('/', async (c) => {
     const book = await listContacts(c.get('userId'))
     return c.json({
-      contacts: book.contacts.map(item => ({ ...item, since: iso(item.since) })),
+      contacts: book.contacts.map(item => ({ ...item, since: iso(item.since), renamedFrom: item.renamedFrom && { name: item.renamedFrom.name, at: iso(item.renamedFrom.at) } })),
       received: book.received.map(item => ({ ...item, createdAt: iso(item.createdAt) })),
       sent: book.sent.map(item => ({ ...item, createdAt: iso(item.createdAt), expiresAt: iso(item.expiresAt) })),
       links: book.links.map(item => ({ ...item, createdAt: iso(item.createdAt), expiresAt: iso(item.expiresAt) })),

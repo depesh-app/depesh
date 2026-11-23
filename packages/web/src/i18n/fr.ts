@@ -10,6 +10,7 @@ const fr: Messages = {
     copy: 'Copier',
     copied: 'Copié',
     signOut: 'Se déconnecter',
+    formerly: 'Anciennement {name} : nom changé le {day}.',
   },
   nav: { inbox: 'Boîte de réception', connect: 'Connecter un agent', contacts: 'Contacts', settings: 'Réglages', account: 'Menu du compte' },
   signIn: {

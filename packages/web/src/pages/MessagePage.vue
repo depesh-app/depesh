@@ -10,7 +10,7 @@ import MessageBody from '@/components/MessageBody.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDateTime, formatSize } from '@/i18n'
+import { formatDateTime, formatDay, formatSize } from '@/i18n'
 import { ApiError } from '@/lib/api'
 import { displayName, fetchThread, fileUrl, identity, markDone, markThreadRead, reopen } from '@/lib/inbox'
 
@@ -122,6 +122,9 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
             <p class="text-sm break-words">
               <span class="font-semibold">{{ message.fromMe ? t('message.you') : displayName(message.sender) }}</span>
               <span v-if="!message.fromMe && identity(message.sender)" class="ml-1.5 text-muted-foreground">{{ identity(message.sender) }}</span>
+            </p>
+            <p v-if="!message.fromMe && !message.sender.alias && message.sender.renamedFrom" class="text-xs text-amber-700 dark:text-amber-400">
+              {{ t('common.formerly', { name: message.sender.renamedFrom.name, day: formatDay(message.sender.renamedFrom.at) }) }}
             </p>
             <p class="text-xs text-muted-foreground break-words">
               {{ t('message.to') }} {{ message.recipients.map(recipientLabel).join(', ') }}

@@ -7,6 +7,7 @@ import { env } from '../lib/env.ts'
 import { UserError } from '../lib/errors.ts'
 import { signValue, verifyValue } from '../lib/signed.ts'
 import { cleanLine } from '../lib/text.ts'
+import { renamesOf } from './renames.ts'
 
 export const NAME_MAX = 80
 
@@ -69,9 +70,33 @@ export function mixesScripts(name: string): boolean {
   return name.split(/[\s\-']+/).some(word => /\p{Script=Latin}/u.test(word) && /[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(word))
 }
 
+/**
+ * Sets the user's own name and keeps what contacts must see for 30 days: the name they had before. Choosing a first
+ * name is no rename; renaming again within the window keeps the oldest name (so two quick renames cannot launder it)
+ * and restarts the window; going back to that name clears it.
+ */
+async function rename(userId: string, name: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [current] = await tx.select({ name: user.name }).from(user).where(eq(user.id, userId)).for('update')
+    if (!current || current.name === name)
+      return
+    await tx.update(user).set({ name }).where(eq(user.id, userId))
+    if (!current.name)
+      return
+    const recent = (await renamesOf([userId])).get(userId)
+    const previous = recent?.name ?? current.name
+    const changes = previous === name
+      ? { previousName: null, nameChangedAt: null }
+      : { previousName: previous, nameChangedAt: sql`now()` }
+    await tx.insert(userSettings)
+      .values({ userId, ...changes })
+      .onConflictDoUpdate({ target: userSettings.userId, set: { ...changes, updatedAt: sql`now()` } })
+  })
+}
+
 export async function updateSettings(userId: string, changes: { name?: string, emailNotifications?: boolean, locale?: Locale }): Promise<Settings> {
   if (changes.name !== undefined)
-    await db.update(user).set({ name: validateName(changes.name) }).where(eq(user.id, userId))
+    await rename(userId, validateName(changes.name))
   if (changes.emailNotifications !== undefined)
     await setEmailNotifications(userId, changes.emailNotifications)
   if (changes.locale !== undefined) {

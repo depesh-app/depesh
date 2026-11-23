@@ -26,8 +26,13 @@ function serializeMessage(view: MessageView) {
     body: view.body,
     createdAt: iso(view.createdAt),
     fromMe: view.fromMe,
-    sender: { name: view.sender.name, email: view.sender.email, alias: view.sender.alias },
-    recipients: view.recipients,
+    sender: {
+      name: view.sender.name,
+      email: view.sender.email,
+      alias: view.sender.alias,
+      renamedFrom: view.sender.renamedFrom && { name: view.sender.renamedFrom.name, at: iso(view.sender.renamedFrom.at) },
+    },
+    recipients: view.recipients.map(({ renamedFrom: _, ...recipient }) => recipient),
     received: view.received && { readAt: isoOrNull(view.received.readAt), doneAt: isoOrNull(view.received.doneAt) },
     files: view.files.map(file => ({
       id: file.id,

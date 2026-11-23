@@ -269,6 +269,9 @@ function confirmAction(): void {
                   <p class="truncate text-muted-foreground">
                     {{ t('contacts.since', { email: person.alias && person.name ? `${person.name} · ${person.email}` : person.email, day: formatDay(person.since) }) }}
                   </p>
+                  <p v-if="!person.alias && person.renamedFrom" class="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                    {{ t('common.formerly', { name: person.renamedFrom.name, day: formatDay(person.renamedFrom.at) }) }}
+                  </p>
                   <p v-if="person.note" class="mt-1 line-clamp-2 text-xs text-muted-foreground italic break-words" :title="person.note">
                     {{ person.note }}
                   </p>

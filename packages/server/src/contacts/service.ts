@@ -1,5 +1,6 @@
 import type { SQL } from 'drizzle-orm'
 import type { Db } from '../db/index.ts'
+import type { Rename } from '../settings/renames.ts'
 import type { Group } from './groups.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, notExists, or, sql } from 'drizzle-orm'
@@ -13,6 +14,7 @@ import { DEFAULT_LOCALE } from '../lib/locale.ts'
 import { logger } from '../lib/logger.ts'
 import { cleanLine, normalizeName } from '../lib/text.ts'
 import { savedLocales } from '../settings/locale.ts'
+import { renamesOf } from '../settings/renames.ts'
 import { groupNamed, listGroups } from './groups.ts'
 import { sendRequestMail } from './mail.ts'
 
@@ -379,7 +381,8 @@ export async function receivedRequests(me: Person): Promise<ReceivedRequest[]> {
 }
 
 export interface ContactBook {
-  contacts: { id: string, name: string, email: string, alias: string | null, note: string | null, since: Date }[]
+  /** `renamedFrom`: the name they had before renaming themselves in the last 30 days. */
+  contacts: { id: string, name: string, email: string, alias: string | null, note: string | null, since: Date, renamedFrom: Rename | null }[]
   received: ReceivedRequest[]
   sent: { id: string, email: string, createdAt: Date, expiresAt: Date, waiting: number }[]
   /** Invitation links not used yet. Their URL was shown once, at creation: only a hash is stored. */
@@ -392,11 +395,13 @@ export interface ContactBook {
 
 export async function listContacts(userId: string): Promise<ContactBook> {
   const me = await getUser(userId)
-  const contacts = await db.select({ id: user.id, name: user.name, email: user.email, alias: contact.alias, note: contact.note, since: contact.createdAt })
+  const rows = await db.select({ id: user.id, name: user.name, email: user.email, alias: contact.alias, note: contact.note, since: contact.createdAt })
     .from(contact)
     .innerJoin(user, eq(user.id, contact.contactId))
     .where(eq(contact.ownerId, me.id))
     .orderBy(asc(sql`lower(coalesce(${contact.alias}, ${user.name}))`), asc(user.email))
+  const renames = await renamesOf(rows.map(row => row.id))
+  const contacts = rows.map(row => ({ ...row, renamedFrom: renames.get(row.id) ?? null }))
   const sent = await db.select({ id: contactRequest.id, email: contactRequest.toEmail, createdAt: contactRequest.createdAt, expiresAt: contactRequest.expiresAt, waiting: waitingMessages })
     .from(contactRequest)
     .where(and(eq(contactRequest.fromId, me.id), eq(contactRequest.kind, 'email'), live))

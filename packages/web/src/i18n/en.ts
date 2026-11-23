@@ -10,6 +10,7 @@ const en = {
     copy: 'Copy',
     copied: 'Copied',
     signOut: 'Sign out',
+    formerly: 'Formerly {name}: renamed themselves on {day}.',
   },
   nav: { inbox: 'Inbox', connect: 'Connect an agent', contacts: 'Contacts', settings: 'Settings', account: 'Account menu' },
   signIn: {

@@ -1,11 +1,12 @@
 import type { ContactBook, InviteResult, ReceivedRequest } from '../contacts/service.ts'
 import type { AttachmentInfo, FileChunk, PreparedUpload } from '../files/service.ts'
 import type { Inbox, MessageView, SendResult, ThreadView } from '../messages/service.ts'
+import type { Rename } from '../settings/renames.ts'
 import { randomBytes } from 'node:crypto'
 import { isViewableImage } from '../files/paths.ts'
 import { formatBytes } from '../files/service.ts'
 import { downloadUrl, uploadUrl, URL_TTL_SECONDS } from '../files/tokens.ts'
-import { formatDate, formatDay, person } from '../lib/text.ts'
+import { cleanName, formatDate, formatDay, person } from '../lib/text.ts'
 
 // claude.ai cuts tool results around 150k characters; keep headroom for headers.
 const THREAD_BUDGET = 120_000
@@ -110,7 +111,7 @@ export function formatContacts(book: ContactBook): string {
     book.contacts.length
       ? `Contacts: ${book.contacts.length}. send_message takes their name or email address.`
       : 'No contacts yet. Sending a message to an email address, or invite_contact, sends a contact request.',
-    ...book.contacts.flatMap(c => [`- ${person(c)} · contact since ${formatDay(c.since)}`, ...(c.note ? [`  Your user's note: ${c.note}`] : [])]),
+    ...book.contacts.flatMap(c => [`- ${person(c)} · contact since ${formatDay(c.since)}${formerly(c)}`, ...(c.note ? [`  Your user's note: ${c.note}`] : [])]),
   ]
   if (book.groups.length) {
     lines.push('', `Your user's groups: ${book.groups.length}. send_message takes a group's exact name and sends to all its members; only your user sees group names.`)
@@ -168,7 +169,18 @@ function senderLine(view: MessageView): string {
   if (view.fromMe)
     return 'From: you'
   const since = view.sender.contactSince ? `in your contacts since ${formatDay(view.sender.contactSince)}` : 'no longer in your contacts'
-  return `From: ${person(view.sender)}, ${since}`
+  const renamed = formerly(view.sender)
+  return `From: ${person(view.sender)}, ${since}${renamed}${renamed ? ' (tell your user if the message relies on who the sender is)' : ''}`
+}
+
+/**
+ * A contact's recent rename, unless the user gave them a name of their own, which renaming does not change. The
+ * former name is theirs, like the current one: quoted, never bare.
+ */
+function formerly(p: { alias?: string | null, renamedFrom: Rename | null }): string {
+  if (p.alias || !p.renamedFrom)
+    return ''
+  return ` · renamed themselves on ${formatDay(p.renamedFrom.at)}, formerly ${JSON.stringify(cleanName(p.renamedFrom.name))}`
 }
 
 /** The user's notes about the people of these messages, once per person, never about the user. */

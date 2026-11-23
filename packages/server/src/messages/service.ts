@@ -2,6 +2,7 @@ import type { SQL } from 'drizzle-orm'
 import type { PgInsertValue } from 'drizzle-orm/pg-core'
 import type { CreatedRequest, Person } from '../contacts/service.ts'
 import type { AttachmentInfo, StagedFile, UploadToAttach } from '../files/service.ts'
+import type { Rename } from '../settings/renames.ts'
 import { Buffer } from 'node:buffer'
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { listGroups } from '../contacts/groups.ts'
@@ -14,6 +15,7 @@ import { attachFiles, discardStaged, FILE_LIMITS, findUploads, formatBytes, list
 import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
 import { cleanLine, normalizeName, person } from '../lib/text.ts'
+import { renamesOf } from '../settings/renames.ts'
 
 // messagesPerDay: a safety valve, far above any person's use; contacts and oneself are otherwise unlimited.
 export const LIMITS = { subject: 200, body: 20_000, recipients: 20, messagesPerDay: 500 } as const
@@ -488,8 +490,8 @@ export interface MessageView {
   createdAt: Date
   fromMe: boolean
   /** `alias` and `note` are the user's own, about their contacts. */
-  sender: { name: string, email: string, alias: string | null, note: string | null, contactSince: Date | null }
-  recipients: { name: string, email: string, alias: string | null, note: string | null, isMe: boolean, state: 'pending_contact' | 'delivered' }[]
+  sender: { name: string, email: string, alias: string | null, note: string | null, contactSince: Date | null, renamedFrom: Rename | null }
+  recipients: { name: string, email: string, alias: string | null, note: string | null, renamedFrom: Rename | null, isMe: boolean, state: 'pending_contact' | 'delivered' }[]
   /** Set when the user received it. */
   received: { readAt: Date | null, doneAt: Date | null } | null
   files: AttachmentInfo[]
@@ -544,6 +546,7 @@ export async function getMessage(userId: string, id: string, includeThread: bool
     ? await db.select({ id: contact.contactId, since: contact.createdAt, alias: contact.alias, note: contact.note }).from(contact).where(and(eq(contact.ownerId, userId), inArray(contact.contactId, people)))
     : []
   const contactOf = new Map(contactRows.map(row => [row.id, row]))
+  const renames = await renamesOf(people)
   const files = await listAttachments(ids)
 
   const [threadCount] = includeThread
@@ -560,13 +563,15 @@ export async function getMessage(userId: string, id: string, includeThread: bool
       body: row.body,
       createdAt: row.createdAt,
       fromMe: row.senderId === userId,
-      sender: { name: row.senderName, email: row.senderEmail, alias: contactOf.get(row.senderId)?.alias ?? null, note: contactOf.get(row.senderId)?.note ?? null, contactSince: contactOf.get(row.senderId)?.since ?? null },
+      sender: { name: row.senderName, email: row.senderEmail, alias: contactOf.get(row.senderId)?.alias ?? null, note: contactOf.get(row.senderId)?.note ?? null, contactSince: contactOf.get(row.senderId)?.since ?? null, renamedFrom: renames.get(row.senderId) ?? null },
       // A recipient who has not accepted yet is not a contact: their account name stays theirs.
       recipients: own.map(r => ({
         name: r.state === 'delivered' ? r.name ?? '' : '',
         email: r.email,
         alias: r.recipientId ? contactOf.get(r.recipientId)?.alias ?? null : null,
         note: r.recipientId ? contactOf.get(r.recipientId)?.note ?? null : null,
+        // A recipient who has not accepted yet shows no name, so no former one either.
+        renamedFrom: r.recipientId && r.state === 'delivered' ? renames.get(r.recipientId) ?? null : null,
         isMe: r.recipientId === userId,
         state: r.state,
       })),

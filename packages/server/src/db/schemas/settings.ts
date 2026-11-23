@@ -1,5 +1,5 @@
 // Per-user preferences, created by migrations/20261123190000_create_user_settings.ts (locale added by
-// 20261123210000_add_user_locale.ts). No row means the defaults.
+// 20261123210000_add_user_locale.ts, the previous name by 20261124110000_add_previous_name.ts). No row means the defaults.
 import { sql } from 'drizzle-orm'
 import { boolean, check, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { LOCALES } from '../../lib/locale.ts'
@@ -10,6 +10,10 @@ export const userSettings = pgTable('user_settings', {
   emailNotifications: boolean('email_notifications').notNull().default(true),
   // Null until the web app saves the browser's language.
   locale: text('locale', { enum: LOCALES }),
+  // What contacts see for 30 days after a rename ("formerly Paul Martin"), so a contact cannot quietly turn into
+  // someone else. Set by updateSettings in src/settings/service.ts.
+  previousName: text('previous_name'),
+  nameChangedAt: timestamp('name_changed_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, table => [
   check('user_settings_locale_check', sql`${table.locale} is null or ${table.locale} in ('en', 'fr')`),
