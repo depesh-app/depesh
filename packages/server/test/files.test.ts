@@ -201,6 +201,18 @@ describe('read_file', () => {
     const id = await send(zoe, { uploads: [uploadId] })
     const result = await jsonRpcResult(await mcpCall(yan.token, 'tools/call', { name: 'read_file', arguments: { message_id: id, path: 'pixel.png' } }))
     expect(result.content[1]).toEqual({ type: 'image', data: png.toString('base64'), mimeType: 'image/png' })
+
+    // Its link opens in the browser; an SVG, which can hold scripts, stays a download.
+    const read = await yan.call('read_message', { id })
+    const view = await request(downloadUrlOf(read.text, 'pixel.png'))
+    expect(view.headers.get('content-type')).toBe('image/png')
+    expect(view.headers.get('content-disposition')).toMatch(/^inline; /)
+    expect(view.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(view.headers.get('content-security-policy')).toContain('sandbox')
+    const svgMessage = await send(zoe, { files: [{ path: 'logo.svg', content: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>' }] })
+    const svg = await request(downloadUrlOf((await yan.call('read_message', { id: svgMessage })).text, 'logo.svg'))
+    expect(svg.headers.get('content-type')).toBe('application/octet-stream')
+    expect(svg.headers.get('content-disposition')).toMatch(/^attachment; /)
   })
 
   it('only serves participants', async () => {

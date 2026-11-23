@@ -349,13 +349,13 @@ export async function readFile(messageId: string, rawPath: string, offset: numbe
   return { kind: 'text', file, text, start, end: start + usable.length }
 }
 
-export async function openDownload(id: string): Promise<{ stream: Readable, file: { path: string, size: number } } | null> {
-  const [row] = await db.select({ path: attachment.path, size: attachment.size, storageKey: attachment.storageKey })
+export async function openDownload(id: string): Promise<{ stream: Readable, file: { path: string, size: number, mime: string } } | null> {
+  const [row] = await db.select({ path: attachment.path, size: attachment.size, mime: attachment.mime, storageKey: attachment.storageKey })
     .from(attachment)
     .where(and(eq(attachment.id, id), eq(attachment.state, 'ready'), isNotNull(attachment.messageId), gt(attachment.expiresAt, sql`now()`)))
   if (!row?.storageKey)
     return null
-  return { stream: await storage.get(row.storageKey), file: { path: row.path, size: row.size } }
+  return { stream: await storage.get(row.storageKey), file: { path: row.path, size: row.size, mime: row.mime } }
 }
 
 const PURGE_BATCH = 500

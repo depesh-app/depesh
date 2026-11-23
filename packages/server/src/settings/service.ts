@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { getUser } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
-import { user, userSettings } from '../db/schemas/index.ts'
+import { oauthConsent, user, userSettings } from '../db/schemas/index.ts'
 import { env } from '../lib/env.ts'
 import { UserError } from '../lib/errors.ts'
 import { signValue, verifyValue } from '../lib/signed.ts'
@@ -13,6 +13,12 @@ export interface Settings {
   name: string
   email: string
   emailNotifications: boolean
+}
+
+/** Whether the user has ever allowed an agent (an OAuth consent), to tell newcomers how to connect one. */
+export async function hasConnectedAgent(userId: string): Promise<boolean> {
+  const [row] = await db.select({ id: oauthConsent.id }).from(oauthConsent).where(eq(oauthConsent.userId, userId)).limit(1)
+  return Boolean(row)
 }
 
 export async function getSettings(userId: string): Promise<Settings> {

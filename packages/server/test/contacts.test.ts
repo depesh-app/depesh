@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { db } from '../src/db/index.ts'
 import { contactRequest, message, messageRecipient } from '../src/db/schemas/index.ts'
 import { purgeExpired } from '../src/messages/retention.ts'
-import { BASE, connectAgent, request } from './helpers.ts'
+import { BASE, connectAgent, request, signIn } from './helpers.ts'
 import { sentMails } from './mail-capture.ts'
 
 let ana: Agent
@@ -128,7 +128,7 @@ describe('sending to a non-contact', () => {
 
     expect((await answerInvite(token, 'accept', { cookie: dan.cookie, origin: 'https://evil.example' })).status).toBe(403)
     const accepted = await answerInvite(token, 'accept', { cookie: dan.cookie })
-    expect(await accepted.json()).toEqual({ ok: true, delivered: 1 })
+    expect(await accepted.json()).toEqual({ ok: true, delivered: 1, hasAgent: true })
     expect((await dan.call('read_message', { id: idOf(sent.text, 'msg') })).text).toContain('Hello Dan')
 
     const answered = await answerInvite(token, 'accept', { cookie: dan.cookie })
@@ -151,11 +151,12 @@ describe('sending to a non-contact', () => {
 
   it('defangs links in the sender\'s name and subject before mailing them', async () => {
     const lou = await connectAgent('lou@contacts.test', 'PayPal Security www.evil.example')
-    await lou.call('send_message', { to: ['mia@contacts.test'], subject: 'Account locked, go to https://evil.example/login', body: 'x' })
+    await lou.call('send_message', { to: ['mia@contacts.test'], subject: 'Account locked, go to https://evil.example/login (see package.json)', body: 'x' })
     const [mail] = mailsTo('mia@contacts.test')
     expect(mail!.subject).toBe('PayPal Security www[.]evil[.]example sent you a message on depesh')
     expect(mail!.text).toContain('PayPal Security www[.]evil[.]example (lou@contacts.test)')
-    expect(mail!.text).toContain('"Account locked, go to https[:]//evil[.]example/login"')
+    // File names stay readable: only what could pass for a domain is broken.
+    expect(mail!.text).toContain('"Account locked, go to https[:]//evil[.]example/login (see package.json)"')
     expect(mail!.text).not.toMatch(/evil\.example/)
   })
 
@@ -183,11 +184,18 @@ describe('invitation links', () => {
     expect((await ana.call('list_contacts')).text).toContain('1 invitation link not used yet')
 
     const hal = await connectAgent('hal@contacts.test', 'Hal')
-    expect(await (await answerInvite(token, 'accept', { cookie: hal.cookie })).json()).toEqual({ ok: true, delivered: 0 })
+    expect(await (await answerInvite(token, 'accept', { cookie: hal.cookie })).json()).toEqual({ ok: true, delivered: 0, hasAgent: true })
     expect((await hal.call('list_contacts')).text).toContain('Ana Silva <ana@contacts.test>')
 
     const ivy = await connectAgent('ivy@contacts.test', 'Ivy')
     expect((await answerInvite(token, 'accept', { cookie: ivy.cookie })).status).toBe(409)
+  })
+
+  it('tells a person without a connected agent to connect one', async () => {
+    const result = await ana.call('invite_contact', {})
+    const token = result.text.match(/\/invite\/([\w-]+)/)![1]!
+    const cookie = await signIn('webonly@contacts.test')
+    expect(await (await answerInvite(token, 'accept', { cookie })).json()).toEqual({ ok: true, delivered: 0, hasAgent: false })
   })
 
   it('returns 404 for an unknown token', async () => {

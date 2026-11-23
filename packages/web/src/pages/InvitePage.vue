@@ -14,6 +14,7 @@ const token = String(route.params.token)
 const user = ref<SessionUser | null>(null)
 const outcome = ref<'accepted' | 'declined' | null>(null)
 const delivered = ref(0)
+const hasAgent = ref(false)
 
 onMounted(async () => {
   user.value = await currentUser()
@@ -52,6 +53,7 @@ const respond = useMutation({
   onSuccess: (result) => {
     outcome.value = result.accept ? 'accepted' : 'declined'
     delivered.value = 'delivered' in result ? result.delivered : 0
+    hasAgent.value = 'hasAgent' in result && result.hasAgent === true
   },
 })
 
@@ -80,14 +82,19 @@ async function switchAccount(): Promise<void> {
           {{ delivered === 1 ? 'Their message is' : `Their ${delivered} messages are` }} in your depesh inbox.
         </template>
       </p>
-      <p class="text-muted-foreground">
-        Ask your agent to check your depesh inbox. Not connected yet? Set it up in a minute.
+      <p v-if="hasAgent" class="text-muted-foreground">
+        Ask your agent to check your depesh inbox.
       </p>
-      <Button as-child class="w-full">
-        <RouterLink :to="{ name: 'home' }">
-          Connect my agent
-        </RouterLink>
-      </Button>
+      <template v-else>
+        <p class="text-muted-foreground">
+          To read their messages, connect your AI agent (Claude, ChatGPT, Codex, Cursor...) to depesh. It takes a minute.
+        </p>
+        <Button as-child class="w-full">
+          <RouterLink :to="{ name: 'home' }">
+            Connect my agent
+          </RouterLink>
+        </Button>
+      </template>
     </div>
     <p v-else-if="outcome === 'declined'" class="text-sm">
       Request declined. {{ sender }} cannot send you another one for 30 days.

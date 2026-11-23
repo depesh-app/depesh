@@ -8,12 +8,59 @@ export function cleanName(value: string): string {
   return cleanLine(value.replace(/[<>]+/g, ' ')).slice(0, 80)
 }
 
+// File extensions that are no top-level domain, so "package.json" stays readable. Extensions that are also TLDs
+// (.md, .zip, .sh, .py, .mov, .app...) stay defanged: mail clients can link them.
+const FILE_EXTENSIONS = new Set([
+  'json',
+  'ts',
+  'tsx',
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+  'vue',
+  'yml',
+  'yaml',
+  'toml',
+  'lock',
+  'txt',
+  'csv',
+  'log',
+  'env',
+  'ini',
+  'cfg',
+  'conf',
+  'sql',
+  'xml',
+  'html',
+  'css',
+  'scss',
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'svg',
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'tar',
+  'tgz',
+  'gz',
+])
+
 /**
  * Breaks anything a mail client would turn into a link ("evil.com" becomes "evil[.]com"), for text chosen by
  * a sender and mailed from depesh's domain, where it would borrow depesh's credibility.
  */
 export function defang(value: string): string {
-  return value.replace(/([\w-])\.(?=[a-z]{2,}\b)/gi, '$1[.]').replaceAll('://', '[:]//')
+  return value
+    .replace(/(?<=[\w-])\.(?=([a-z]{2,})\b)/gi, (dot, next: string) => FILE_EXTENSIONS.has(next.toLowerCase()) ? dot : '[.]')
+    .replaceAll('://', '[:]//')
 }
 
 /** "Name <email>", or the email alone when the name is empty. */

@@ -38,6 +38,8 @@ export const app = new Hono()
   }))
   .use(requestLogger)
   .use(secureHeaders({
+    // A route's own headers win: file downloads set a stricter, sandboxed CSP of their own.
+    overwrite: false,
     // The SPA only talks to its own origin; inline styles come from Vue bindings and Reka UI positioning.
     contentSecurityPolicy: {
       defaultSrc: ['\'self\''],
