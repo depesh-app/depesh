@@ -6,6 +6,7 @@ export const routes = {
   home: { en: '/', fr: '/fr' },
   privacy: { en: '/privacy', fr: '/fr/confidentialite' },
   legal: { en: '/legal', fr: '/fr/mentions-legales' },
+  faq: { en: '/faq', fr: '/fr/faq' },
 } as const
 
 export type Page = keyof typeof routes

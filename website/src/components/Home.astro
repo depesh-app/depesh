@@ -5,6 +5,7 @@ import Base from '../layouts/Base.astro'
 import { CONNECT_URL } from '../lib/links'
 import Clients from './Clients.astro'
 import ConnectorUrl from './ConnectorUrl.astro'
+import { homeSchema } from '../lib/schema'
 
 interface Props {
   locale: Locale
@@ -15,7 +16,7 @@ const t = texts(locale)
 const s = t.story
 ---
 
-<Base locale={locale} page="home" title={t.meta.title} description={t.meta.description}>
+<Base locale={locale} page="home" title={t.meta.title} description={t.meta.description} jsonLd={homeSchema(t, locale, Astro.site!)}>
   <main>
     <!-- One message's journey, down the thread that then carries the rest of the page. -->
     <section data-scene id="story" class="pt-8 lg:pt-14">
