@@ -36,8 +36,9 @@ const unread = computed(() => overview.value?.unread ?? 0)
 
 // The daily pages stay in the bar; setup and account pages live in the menu. The inbox link also covers its messages.
 const links = [
-  { name: 'inbox', label: 'nav.inbox', pages: ['inbox', 'message'] },
-  { name: 'contacts', label: 'nav.contacts', pages: ['contacts'] },
+  // On phones the inbox takes its short name, so the bar fits next to the avatar.
+  { name: 'inbox', label: 'nav.inbox', short: 'nav.inboxShort', pages: ['inbox', 'message'] },
+  { name: 'contacts', label: 'nav.contacts', short: 'nav.contacts', pages: ['contacts'] },
 ] as const
 
 const isActive = (pages: readonly string[]) => pages.includes(String(route.name))
@@ -50,13 +51,14 @@ async function leave(): Promise<void> {
 
 <template>
   <header class="flex items-center justify-between gap-2">
-    <nav class="flex min-w-0 items-center gap-1">
-      <RouterLink :to="{ name: 'home' }" class="mr-3 shrink-0">
-        <AppLogo class="h-7" />
+    <nav class="flex min-w-0 items-center gap-0.5 sm:gap-1">
+      <RouterLink :to="{ name: 'home' }" class="mr-1 shrink-0 sm:mr-3">
+        <AppLogo class="h-6 sm:h-7" />
       </RouterLink>
       <Button v-for="link in links" :key="link.name" as-child variant="ghost" size="sm" :class="isActive(link.pages) && 'bg-accent text-accent-foreground'">
         <RouterLink :to="{ name: link.name }">
-          {{ t(link.label) }}
+          <span class="sm:hidden">{{ t(link.short) }}</span>
+          <span class="hidden sm:inline">{{ t(link.label) }}</span>
           <Badge v-if="link.name === 'inbox' && unread" class="h-5 min-w-5 rounded-full px-1.5 tabular-nums" :aria-label="`${unread} ${t('inbox.unread')}`">
             {{ unread }}
           </Badge>
