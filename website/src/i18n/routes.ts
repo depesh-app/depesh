@@ -7,6 +7,8 @@ export const routes = {
   privacy: { en: '/privacy', fr: '/fr/confidentialite' },
   legal: { en: '/legal', fr: '/fr/mentions-legales' },
   faq: { en: '/faq', fr: '/fr/faq' },
+  pricing: { en: '/pricing', fr: '/fr/tarifs' },
+  terms: { en: '/terms', fr: '/fr/conditions' },
 } as const
 
 export type Page = keyof typeof routes

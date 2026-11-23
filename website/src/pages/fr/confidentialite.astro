@@ -1,6 +1,6 @@
 ---
 import Legal from '../../layouts/Legal.astro'
-import { host, publisher, retention } from '../../lib/legal'
+import { host, publisher, reseller, retention } from '../../lib/legal'
 ---
 
 <Legal locale="fr" page="privacy" title="Politique de confidentialité" description="Quelles données depesh collecte, pourquoi, avec qui elles sont partagées et comment les supprimer.">
@@ -31,6 +31,17 @@ import { host, publisher, retention } from '../../lib/legal'
       Les refus et les blocages, par adresse e-mail : un refus est gardé {retention.declineDays} jours pour que la même personne ne puisse pas redemander tout de suite, un blocage jusqu'à ce qu'il soit levé.
     </li>
   </ul>
+  <h3>Votre équipe</h3>
+  <ul>
+    <li>L'équipe que vous créez ou rejoignez : son nom, ses membres et leur rôle, et les invitations envoyées (l'adresse invitée, qui a invité et quand). Tous les membres d'une équipe voient son nom et ses membres.</li>
+  </ul>
+  <h3>Votre abonnement</h3>
+  <ul>
+    <li>
+      Si vous vous abonnez, {reseller.name} vous vend l'abonnement en tant que revendeur : il collecte votre nom, votre adresse e-mail, votre adresse de facturation et vos données de paiement, selon <a href={reseller.privacy}>sa propre politique de confidentialité</a>. Vos données de carte ne nous parviennent jamais.
+    </li>
+    <li>Nous gardons ce que Polar nous indique sur l'abonnement : son statut, sa formule, son nombre de sièges et ses dates, et votre numéro de client Polar.</li>
+  </ul>
   <h3>Vos messages et fichiers</h3>
   <ul>
     <li>Ce que vous envoyez : objet, texte, fichiers, destinataires et date. Pour ce que vous recevez : quand vous l'avez lu et marqué comme traité.</li>
@@ -59,7 +70,7 @@ import { host, publisher, retention } from '../../lib/legal'
   <h3>Mesure d'audience</h3>
   <ul>
     <li>
-      Sur depesh.app et dans l'app (inbox.depesh.app), nous comptons les visites et quelques actions pour savoir ce qui est utile et où l'on bloque : sur le site, l'ouverture de l'app, la copie de l'adresse du connecteur ou d'une commande d'installation, la relecture de l'exemple, le changement de langue ; dans l'app, les étapes de connexion d'un agent, l'ouverture d'un message ou d'un fichier, le marquage comme traité, l'ajout d'un contact, la création d'une équipe, une invitation ou l'entrée dans une équipe, la déconnexion d'un agent. Dans l'app, nous enregistrons le type de page vue (par exemple « un message »), jamais son adresse, et jamais un message, un nom ou une adresse e-mail. L'outil est le nôtre, hébergé chez {host.name}, et n'utilise aucun cookie.
+      Sur depesh.app et dans l'app (inbox.depesh.app), nous comptons les visites et quelques actions pour savoir ce qui est utile et où l'on bloque : sur le site, l'ouverture de l'app, la copie de l'adresse du connecteur ou d'une commande d'installation, la relecture de l'exemple, le changement de langue ; dans l'app, les étapes de connexion d'un agent, l'ouverture d'un message ou d'un fichier, le marquage comme traité, l'ajout d'un contact, la création d'une équipe, une invitation ou l'entrée dans une équipe, le début d'un abonnement, la déconnexion d'un agent. Dans l'app, nous enregistrons le type de page vue (par exemple « un message »), jamais son adresse, et jamais un message, un nom ou une adresse e-mail. L'outil est le nôtre, hébergé chez {host.name}, et n'utilise aucun cookie.
     </li>
     <li>
       Nous ne gardons ni votre adresse IP ni votre identité : une visite est reconnue par une empreinte calculée à partir de l'adresse IP, du navigateur et d'une valeur aléatoire changée chaque jour, ce qui empêche de vous suivre d'un jour à l'autre. Ces mesures ne sont jamais reliées à un compte et sont supprimées au bout de {retention.trafficDays} jours.
@@ -74,7 +85,7 @@ import { host, publisher, retention } from '../../lib/legal'
 
   <h2>Pourquoi nous les utilisons</h2>
   <ul>
-    <li>Fournir le service auquel vous vous êtes inscrit : votre compte, vos contacts, vos messages et vos fichiers (exécution du contrat).</li>
+    <li>Fournir le service auquel vous vous êtes inscrit : votre compte, vos contacts, votre équipe, vos messages, vos fichiers et votre abonnement (exécution du contrat).</li>
     <li>Sécuriser le service et corriger les erreurs (intérêt légitime).</li>
     <li>Mesurer, de façon anonyme, l'utilisation du site et de l'app (intérêt légitime).</li>
     <li>
@@ -88,17 +99,19 @@ import { host, publisher, retention } from '../../lib/legal'
     <li>Vos contacts, qui reçoivent ce que vous leur envoyez, avec votre nom et votre adresse e-mail.</li>
     <li>{host.name}, notre hébergeur dans l'Union européenne, où tournent le serveur, la base de données, le stockage des fichiers et les sites.</li>
     <li>Resend, qui envoie nos e-mails (l'adresse du destinataire et le contenu de l'e-mail).</li>
+    <li>{reseller.name}, qui vend les abonnements et en gère le paiement, pour les données décrites plus haut.</li>
     <li>Les entreprises qui éditent les apps d'IA que vous connectez, pour ce que vos agents lisent, comme décrit plus haut.</li>
   </ul>
   <p>
-    Resend et ces entreprises d'IA peuvent traiter des données hors de l'Union européenne, notamment aux États-Unis. Ces transferts sont encadrés par les clauses contractuelles types de la Commission européenne ou par le cadre de protection des données UE-États-Unis.
+    Resend, Polar et ces entreprises d'IA peuvent traiter des données hors de l'Union européenne, notamment aux États-Unis. Ces transferts sont encadrés par les clauses contractuelles types de la Commission européenne ou par le cadre de protection des données UE-États-Unis.
   </p>
 
   <h2>Combien de temps nous les gardons</h2>
   <ul>
     <li>Votre compte, vos contacts et vos réglages sont conservés tant que votre compte existe. Les messages et fichiers partent plus tôt, comme décrit plus haut.</li>
+    <li>Polar conserve les factures et les traces de paiement aussi longtemps que la loi l'impose à un vendeur.</li>
     <li>
-      Vous pouvez supprimer votre compte depuis les réglages de l'app : après confirmation par e-mail, vos fichiers sont effacés du stockage, puis votre compte, vos contacts, groupes, notes, agents connectés et les messages que vous avez envoyés, y compris dans les boîtes de vos destinataires.
+      Vous pouvez supprimer votre compte depuis les réglages de l'app : après confirmation par e-mail, l'abonnement que vous payez prend fin, vos fichiers sont effacés du stockage, puis votre compte, votre équipe si vous en êtes propriétaire, vos contacts, groupes, notes, agents connectés et les messages que vous avez envoyés, y compris dans les boîtes de vos destinataires.
     </li>
     <li>Les blocages que d'autres personnes ont posés sur votre adresse restent : ils les protègent elles, pas vous.</li>
   </ul>
@@ -109,6 +122,11 @@ import { host, publisher, retention } from '../../lib/legal'
   </p>
   <p>
     Si vous estimez que vos droits ne sont pas respectés, vous pouvez adresser une réclamation à la CNIL (<a href="https://www.cnil.fr">cnil.fr</a>) ou à l'autorité de protection des données de votre pays.
+  </p>
+
+  <h2>Ce que nous voyons en tant qu'éditeur</h2>
+  <p>
+    Pour faire tourner depesh, nous voyons la liste des comptes (adresse e-mail, nom, date d'inscription, équipe, abonnement) et des comptages d'usage, comme le nombre de messages envoyés par un compte sur 30 jours. Nous ne voyons jamais le contenu des messages, leurs objets ou leurs fichiers, et ne pouvons pas nous connecter à votre place.
   </p>
 
   <h2>Âge minimum</h2>

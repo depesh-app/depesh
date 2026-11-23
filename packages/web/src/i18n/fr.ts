@@ -345,6 +345,8 @@ const fr: Messages = {
     seatsHelp: 'Un par personne de votre équipe, vous compris. {total} au total, hors taxes. Modifiable ensuite.',
     startTrial: 'Commencer l\'essai de 14 jours',
     trialNote: 'Le paiement passe par Polar. Une carte est demandée dès le départ et débitée à la fin de l\'essai ; résiliez quand vous voulez avant, depuis le portail de facturation.',
+    acceptTerms: 'Commencer l\'essai vaut acceptation des {terms}.',
+    terms: 'conditions d\'utilisation',
     inboxBanner: 'Votre agent peut lire et répondre. Pour écrire à qui il veut, prenez un abonnement.',
     inboxLink: 'Voir l\'abonnement',
     inviteNeedsSubscription: 'Inviter des personnes demande un abonnement, avec un siège chacune.',

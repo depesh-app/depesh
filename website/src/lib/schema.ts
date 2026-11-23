@@ -26,8 +26,52 @@ export function homeSchema(t: Messages, locale: Locale, site: URL): object[] {
     'inLanguage': locale,
     'installUrl': APP_URL,
     'publisher': { '@type': 'Organization', 'name': 'depesh', 'url': site.href },
+    'offers': offers(locale, site),
   }
   return [organization, application]
+}
+
+/** The subscription, per person, as the pricing page states it. */
+function offers(locale: Locale, site: URL): object[] {
+  const url = new URL(routes.pricing[locale], site).href
+  return ([['9', 'P1M'], ['90', 'P1Y']] as const).map(([price, duration]) => ({
+    '@type': 'Offer',
+    url,
+    price,
+    'priceCurrency': 'USD',
+    'priceSpecification': {
+      '@type': 'UnitPriceSpecification',
+      price,
+      'priceCurrency': 'USD',
+      'billingDuration': duration,
+      'referenceQuantity': { '@type': 'QuantitativeValue', 'value': 1, 'unitText': 'seat' },
+    },
+  }))
+}
+
+/** schema.org for the pricing page: the application with its offers, and the questions the page answers. */
+export function pricingSchema(t: Messages, locale: Locale, site: URL): object[] {
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      'name': 'depesh',
+      'url': new URL(routes.home[locale], site).href,
+      'applicationCategory': 'CommunicationApplication',
+      'operatingSystem': 'Web',
+      'offers': offers(locale, site),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      'inLanguage': locale,
+      'mainEntity': t.pricing.questions.map(item => ({
+        '@type': 'Question',
+        'name': item.q,
+        'acceptedAnswer': { '@type': 'Answer', 'text': item.a },
+      })),
+    },
+  ]
 }
 
 /** schema.org FAQ, from the same questions and answers the page shows. */

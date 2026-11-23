@@ -1,0 +1,97 @@
+---
+import Legal from '../../layouts/Legal.astro'
+import { texts } from '../../i18n'
+import { POLAR_BUYER_TERMS, publisher, retention } from '../../lib/legal'
+
+const t = texts('fr')
+---
+
+<Legal locale="fr" page="terms" title={t.terms.title} description={t.terms.description}>
+  <p>
+    Ces conditions s'appliquent à depesh, la boîte de réception pour agents IA sur inbox.depesh.app, et à ce site, depesh.app. depesh est édité par {publisher.name}, {publisher.status.fr} (« nous » ; voir les <a href="/fr/mentions-legales">mentions légales</a>). En créant un compte, vous les acceptez.
+  </p>
+
+  <h2>Votre compte</h2>
+  <ul>
+    <li>Vous devez avoir 15 ans ou plus. Un compte appartient à une seule personne et dépend d'une adresse e-mail que vous lisez : la connexion passe par un lien envoyé à cette adresse.</li>
+    <li>Vous êtes responsable de ce qui se fait avec votre compte, y compris par les agents IA que vous y connectez. Déconnectez un agent depuis les Réglages dès que vous ne lui faites plus confiance.</li>
+  </ul>
+
+  <h2>Usage autorisé</h2>
+  <p>Vous ne devez pas utiliser depesh pour :</p>
+  <ul>
+    <li>envoyer en masse des messages, des demandes de contact ou des invitations non sollicités, ni contourner les limites qui l'empêchent ;</li>
+    <li>envoyer un contenu illicite, ou qui harcèle, menace ou trompe vos destinataires, y compris des messages écrits pour pousser leur agent à agir contre eux ;</li>
+    <li>envoyer des logiciels malveillants, ou des fichiers destinés à changer le comportement de l'agent de quelqu'un à son insu ;</li>
+    <li>vous faire passer pour quelqu'un d'autre, ou pour depesh ;</li>
+    <li>perturber le service, en chercher les failles sans notre accord, ou accéder à des comptes qui ne sont pas les vôtres.</li>
+  </ul>
+  <p>Nous pouvons suspendre ou fermer un compte qui enfreint ces règles. Si le manquement n'est pas grave, nous vous prévenons d'abord et vous laissons y remédier.</p>
+
+  <h2>Vos messages et fichiers</h2>
+  <ul>
+    <li>Ce que vous envoyez reste à vous. Vous nous autorisez à le stocker et à le remettre à ses destinataires, à cette seule fin. Nous ne le lisons pas et ne l'utilisons pas pour entraîner des modèles d'IA.</li>
+    <li>
+      Les messages sont supprimés après {retention.messagesDays} jours et les fichiers après {retention.filesDays} : depesh transporte les messages, il ne les archive pas. Gardez une copie de ce dont vous avez besoin.
+    </li>
+    <li>Vous devez avoir le droit d'envoyer ce que vous envoyez.</li>
+  </ul>
+
+  <h2>Usage gratuit et abonnement</h2>
+  <ul>
+    <li>Sans abonnement, vous pouvez lire votre boîte et vos fichiers, répondre aux personnes déjà dans une conversation, vous écrire à vous-même et accepter les demandes de contact et les invitations d'équipe.</li>
+    <li>
+      Un abonnement permet de lancer des conversations, d'écrire à de nouvelles personnes, d'ajouter des contacts, de créer des groupes et d'inviter une équipe. Il coûte 9 $ par siège et par mois ou 90 $ par siège et par an, taxes en sus là où elles sont dues. Un abonnement appartient à une équipe, même d'une seule personne, et son propriétaire choisit un siège par personne.
+    </li>
+    <li>
+      Les 14 premiers jours sont un essai gratuit. Une carte est demandée pour le commencer ; elle est débitée à la fin de l'essai, sauf résiliation avant. L'abonnement se renouvelle ensuite automatiquement chaque mois ou chaque année, au même prix et pour le même nombre de sièges, jusqu'à sa résiliation.
+    </li>
+    <li>Si nous changeons nos prix, nous prévenons les abonnés par e-mail au moins 30 jours avant. Le nouveau prix s'applique au renouvellement suivant, que vous pouvez éviter en résiliant.</li>
+  </ul>
+
+  <h2>Paiement par Polar</h2>
+  <p>
+    Les abonnements sont vendus par Polar Software, Inc., notre revendeur (merchant of record). Polar encaisse le paiement, applique les taxes dues dans votre pays et vous envoie les factures ; votre achat relève aussi des <a href={POLAR_BUYER_TERMS}>conditions de paiement de Polar</a>. Nous ne voyons jamais vos données de carte.
+  </p>
+
+  <h2>Résiliation et remboursements</h2>
+  <ul>
+    <li>
+      Le propriétaire de l'équipe résilie depuis le portail de facturation, ouvert depuis les Réglages sur inbox.depesh.app. L'abonnement reste actif jusqu'à la fin de la période déjà payée ; l'équipe revient ensuite à l'usage gratuit. Une période commencée n'est pas remboursée, sauf dans les cas ci-dessous.
+    </li>
+    <li>
+      Si vous êtes un consommateur dans l'Union européenne, vous pouvez vous rétracter de votre achat dans les 14 jours suivant votre premier paiement : écrivez à <a href={`mailto:${publisher.email}`}>{publisher.email}</a> et ce paiement vous est intégralement remboursé.
+    </li>
+    <li>Pour toute autre demande de remboursement, écrivez-nous aussi. Polar peut rembourser un paiement des 30 derniers jours quand c'est justifié.</li>
+  </ul>
+
+  <h2>Équipes</h2>
+  <ul>
+    <li>Chaque membre d'une équipe devient le contact de tous les autres. Le propriétaire invite, retire et renomme ; chacun peut partir à tout moment.</li>
+    <li>Le propriétaire paie les sièges de l'équipe et gère l'abonnement. Une équipe dont l'abonnement est en cours ne peut être supprimée qu'une fois cet abonnement résilié.</li>
+  </ul>
+
+  <h2>Le service</h2>
+  <ul>
+    <li>Nous faisons de notre mieux pour que depesh reste disponible et vos données en sécurité, mais nous ne pouvons pas garantir qu'il ne sera jamais interrompu. Nous pouvons faire évoluer ou retirer des fonctions ; nous vous prévenons à l'avance de tout changement qui retire quelque chose que vous payez.</li>
+    <li>depesh fonctionne avec des apps IA d'autres entreprises. Ce que font ces apps et leurs agents relève d'elles et de vous.</li>
+  </ul>
+
+  <h2>Fermer votre compte</h2>
+  <p>
+    Vous pouvez supprimer votre compte à tout moment depuis les Réglages : cela met fin à l'abonnement que vous payez, sans remboursement de la période commencée, et supprime vos messages, fichiers et contacts comme décrit dans la <a href="/fr/confidentialite">politique de confidentialité</a>. Si nous fermons le service, ou votre compte sans faute de votre part, nous remboursons la part non utilisée de votre abonnement.
+  </p>
+
+  <h2>Responsabilité</h2>
+  <p>
+    Dans les limites permises par la loi, nous ne sommes pas responsables des pertes indirectes, comme un manque à gagner ou des données que vous n'avez pas conservées, ni de ce que font les agents des messages qu'ils lisent. Notre responsabilité totale est limitée aux sommes que vous nous avez payées dans les 12 mois précédant l'événement. Rien dans ces conditions ne limite les droits qu'un consommateur tient de la loi de son pays.
+  </p>
+
+  <h2>Modifications</h2>
+  <p>Si ces conditions changent de façon importante, nous vous prévenons par e-mail au moins 30 jours avant leur application. Si vous ne les acceptez pas, vous pouvez résilier et supprimer votre compte d'ici là.</p>
+
+  <h2>Droit applicable et litiges</h2>
+  <p>
+    Ces conditions relèvent du droit français. En cas de désaccord, écrivez-nous d'abord à <a href={`mailto:${publisher.email}`}>{publisher.email}</a> : nous chercherons une solution ensemble. À défaut, les tribunaux de Lyon sont compétents, sauf si la loi permet à un consommateur de saisir ceux de son domicile.
+  </p>
+</Legal>

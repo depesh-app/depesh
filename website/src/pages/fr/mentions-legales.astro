@@ -1,6 +1,6 @@
 ---
 import Legal from '../../layouts/Legal.astro'
-import { host, publisher } from '../../lib/legal'
+import { host, publisher, reseller } from '../../lib/legal'
 ---
 
 <Legal locale="fr" page="legal" title="Mentions légales" description="Éditeur, hébergeur et contact de depesh.app et inbox.depesh.app.">
@@ -17,6 +17,11 @@ import { host, publisher } from '../../lib/legal'
   <p>
     {host.name}<br />
     {host.addressFr}
+  </p>
+
+  <h2>Vente</h2>
+  <p>
+    Les abonnements sont vendus par {reseller.name}, notre revendeur (merchant of record), qui encaisse les paiements et émet les factures. Voir les <a href="/fr/conditions">conditions d'utilisation</a>.
   </p>
 
   <h2>Données personnelles</h2>

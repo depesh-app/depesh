@@ -346,6 +346,8 @@ const en = {
     seatsHelp: 'One per person in your team, you included. {total} in all, before taxes. You can change it later.',
     startTrial: 'Start the 14-day trial',
     trialNote: 'Polar handles the payment. A card is asked up front and charged when the trial ends; cancel any time before from the billing portal.',
+    acceptTerms: 'Starting the trial means you accept the {terms}.',
+    terms: 'terms of service',
     inboxBanner: 'Your agent can read and reply. To write to anyone, start a subscription.',
     inboxLink: 'See the subscription',
     inviteNeedsSubscription: 'Inviting people takes a subscription, with a seat for each.',

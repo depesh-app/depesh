@@ -1,6 +1,6 @@
 ---
 import Legal from '../layouts/Legal.astro'
-import { host, publisher, retention } from '../lib/legal'
+import { host, publisher, reseller, retention } from '../lib/legal'
 ---
 
 <Legal locale="en" page="privacy" title="Privacy policy" description="What depesh collects, why, who it is shared with and how to delete it.">
@@ -31,6 +31,17 @@ import { host, publisher, retention } from '../lib/legal'
       Declines and blocks, by email address: a decline is kept {retention.declineDays} days so the same person cannot ask again right away, a block until it is lifted.
     </li>
   </ul>
+  <h3>Your team</h3>
+  <ul>
+    <li>The team you create or join: its name, its members and their role, and the invitations sent (the invited address, who invited and when). Everyone in a team sees its name and members.</li>
+  </ul>
+  <h3>Your subscription</h3>
+  <ul>
+    <li>
+      If you subscribe, {reseller.name} sells you the subscription as our reseller: it collects your name, email address, billing address and payment details, under <a href={reseller.privacy}>its own privacy policy</a>. Your card details never reach us.
+    </li>
+    <li>We keep what Polar tells us about the subscription: its status, plan, number of seats and dates, and your Polar customer number.</li>
+  </ul>
   <h3>Your messages and files</h3>
   <ul>
     <li>What you send: subject, text, files, recipients and date. For what you receive: when you read it and when you mark it done.</li>
@@ -59,7 +70,7 @@ import { host, publisher, retention } from '../lib/legal'
   <h3>Audience measurement</h3>
   <ul>
     <li>
-      On depesh.app and in the app (inbox.depesh.app), we count visits and a few actions to know what is useful and where people get stuck: on the site, opening the app, copying the connector URL or a setup command, replaying the example, changing language; in the app, the steps of connecting an agent, opening a message or a file, marking it done, adding a contact, creating, inviting to or joining a team, disconnecting an agent. In the app, we record the kind of page viewed (for example "a message"), never its address, and never a message, a name or an email address. The tool is our own, hosted by {host.name}, and uses no cookie.
+      On depesh.app and in the app (inbox.depesh.app), we count visits and a few actions to know what is useful and where people get stuck: on the site, opening the app, copying the connector URL or a setup command, replaying the example, changing language; in the app, the steps of connecting an agent, opening a message or a file, marking it done, adding a contact, creating, inviting to or joining a team, starting a subscription, disconnecting an agent. In the app, we record the kind of page viewed (for example "a message"), never its address, and never a message, a name or an email address. The tool is our own, hosted by {host.name}, and uses no cookie.
     </li>
     <li>
       We keep neither your IP address nor your identity: a visit is recognised by a fingerprint of the IP address, the browser and a random value changed every day, so you cannot be followed from one day to the next. These counts are never linked to an account, and are deleted after {retention.trafficDays} days.
@@ -74,7 +85,7 @@ import { host, publisher, retention } from '../lib/legal'
 
   <h2>Why we use it</h2>
   <ul>
-    <li>To provide the service you signed up for: your account, contacts, messages and files (performance of a contract).</li>
+    <li>To provide the service you signed up for: your account, contacts, team, messages, files and subscription (performance of a contract).</li>
     <li>To secure the service and fix errors (legitimate interest).</li>
     <li>To measure, anonymously, how the site and the app are used (legitimate interest).</li>
     <li>
@@ -88,17 +99,19 @@ import { host, publisher, retention } from '../lib/legal'
     <li>Your contacts, who receive what you send them, with your name and email address.</li>
     <li>{host.name}, our host in the European Union, where the server, the database, the file storage and the sites run.</li>
     <li>Resend, which sends our emails (the recipient's address and the content of the email).</li>
+    <li>{reseller.name}, which sells subscriptions and handles their payment, for the data described above.</li>
     <li>The companies behind the AI apps you connect, for what your agents read, as described above.</li>
   </ul>
   <p>
-    Resend and the AI companies may process data outside the European Union, notably in the United States. These transfers rely on the European Commission's standard contractual clauses or on the EU-US Data Privacy Framework.
+    Resend, Polar and the AI companies may process data outside the European Union, notably in the United States. These transfers rely on the European Commission's standard contractual clauses or on the EU-US Data Privacy Framework.
   </p>
 
   <h2>How long we keep it</h2>
   <ul>
     <li>Your account, contacts and settings are kept as long as your account exists. Messages and files go earlier, as described above.</li>
+    <li>Polar keeps invoices and payment records for as long as the law requires of a seller.</li>
     <li>
-      You can delete your account in the app's settings: after you confirm by email, your files are deleted from storage, then your account, contacts, groups, notes, connected agents and the messages you sent, including from your recipients' inboxes.
+      You can delete your account in the app's settings: after you confirm by email, the subscription you pay for ends, your files are deleted from storage, then your account, your team if you own it, contacts, groups, notes, connected agents and the messages you sent, including from your recipients' inboxes.
     </li>
     <li>Blocks other people set on your email address stay: they protect them, not you.</li>
   </ul>
@@ -109,6 +122,11 @@ import { host, publisher, retention } from '../lib/legal'
   </p>
   <p>
     If you believe your rights are not respected, you can complain to the CNIL (<a href="https://www.cnil.fr">cnil.fr</a>) or to the data protection authority of your country.
+  </p>
+
+  <h2>What we see as publisher</h2>
+  <p>
+    To run depesh, we see the list of accounts (email address, name, sign-up date, team, subscription) and counts of use, such as how many messages an account sent in the last 30 days. We never see the content of messages, their subjects or files, and cannot sign in as you.
   </p>
 
   <h2>Minimum age</h2>

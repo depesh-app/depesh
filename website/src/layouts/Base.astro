@@ -74,6 +74,8 @@ const href = (target: Page) => routes[target][locale]
       <header class="flex items-center justify-between gap-4 py-6">
         <a href={href('home')} aria-label={t.nav.home} class="shrink-0"><Logo class="h-8" /></a>
         <nav class="flex items-center gap-5 text-[0.95rem]">
+          <!-- On phones the language switch stays in the footer, so the bar keeps to one line. -->
+          <a href={href('pricing')} class="text-ink-soft hover:text-ink">{t.pricing.link}</a>
           <a
             href={routes[page][otherLocale]}
             hreflang={otherLocale}
@@ -82,7 +84,7 @@ const href = (target: Page) => routes[target][locale]
             data-locale-choice={otherLocale}
             data-umami-event="switch-language"
             data-umami-event-to={otherLocale}
-            class="text-ink-soft hover:text-ink"
+            class="hidden text-ink-soft hover:text-ink sm:inline"
           >
             {t.nav.language}
           </a>
@@ -90,7 +92,7 @@ const href = (target: Page) => routes[target][locale]
             href={APP_URL}
             data-umami-event="open-app"
             data-umami-event-from="header"
-            class="font-medium hover:underline"
+            class="font-medium whitespace-nowrap hover:underline"
           >
             {t.nav.open}
           </a>
@@ -102,7 +104,9 @@ const href = (target: Page) => routes[target][locale]
       <footer class="mt-28 flex flex-col gap-4 border-t border-line py-8 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between">
         <p>depesh</p>
         <nav class="flex flex-wrap gap-x-6 gap-y-2">
+          <a href={href('pricing')} class="hover:text-ink">{t.pricing.link}</a>
           <a href={href('faq')} class="hover:text-ink">{t.faq.link}</a>
+          <a href={href('terms')} class="hover:text-ink">{t.footer.terms}</a>
           <a href={href('privacy')} class="hover:text-ink">{t.footer.privacy}</a>
           <a href={href('legal')} class="hover:text-ink">{t.footer.legal}</a>
           <a

@@ -1,0 +1,83 @@
+---
+import type { Locale } from '../i18n'
+import { texts } from '../i18n'
+import Base from '../layouts/Base.astro'
+import { SUBSCRIBE_URL } from '../lib/links'
+import { pricingSchema } from '../lib/schema'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const t = texts(locale)
+const p = t.pricing
+---
+
+<Base locale={locale} page="pricing" title={`${p.title} | depesh`} description={p.description} jsonLd={pricingSchema(t, locale, Astro.site!)}>
+  <main class="pt-10 lg:pt-16">
+    <h1 class="display max-w-[16ch]">{p.heading}</h1>
+    <p class="mt-6 max-w-[56ch] text-lg text-ink-soft">{p.intro}</p>
+
+    <!-- The two prices side by side, as figures on a ledger rather than cards. -->
+    <div class="mt-14 grid border-y border-line sm:grid-cols-2">
+      <div class="py-8 sm:pr-10">
+        <p class="price">{p.monthly.amount}</p>
+        <p class="mt-2 text-ink-soft">{p.monthly.unit}</p>
+      </div>
+      <div class="border-t border-line py-8 sm:border-t-0 sm:border-l sm:pl-10">
+        <p class="price">{p.yearly.amount}</p>
+        <p class="mt-2 text-ink-soft">{p.yearly.unit}<span class="text-ink"> · {p.yearly.note}</span></p>
+      </div>
+    </div>
+    <p class="mt-6 max-w-[60ch]">{p.trial}</p>
+    <a href={SUBSCRIBE_URL} class="button mt-6" data-umami-event="open-app" data-umami-event-from="pricing">{p.cta}</a>
+
+    <div class="mt-24 grid gap-12 md:grid-cols-2 md:gap-16">
+      <section>
+        <h2 class="text-2xl font-medium tracking-tight">{p.freeTitle}</h2>
+        <ul class="ledger mt-5">
+          {p.free.map(item => <li>{item}</li>)}
+        </ul>
+      </section>
+      <section>
+        <h2 class="text-2xl font-medium tracking-tight">{p.paidTitle}</h2>
+        <ul class="ledger mt-5">
+          {p.paid.map(item => <li>{item}</li>)}
+        </ul>
+      </section>
+    </div>
+
+    <section class="mt-20 max-w-[68ch]">
+      <h2 class="text-2xl font-medium tracking-tight">{p.seatsTitle}</h2>
+      <p class="mt-4 text-ink-soft">{p.seats}</p>
+    </section>
+
+    <div class="mt-20 max-w-[68ch] space-y-10">
+      {p.questions.map(item => (
+        <section>
+          <h2 class="text-xl font-medium tracking-tight">{item.q}</h2>
+          <p class="mt-3 text-ink-soft">{item.a}</p>
+        </section>
+      ))}
+    </div>
+  </main>
+</Base>
+
+<style>
+  .price {
+    font-size: clamp(3.2rem, 2.2rem + 4vw, 5.4rem);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger > li {
+    border-top: 1px solid var(--line);
+    padding-block: 0.8rem;
+    color: var(--ink-soft);
+  }
+  .ledger > li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+</style>

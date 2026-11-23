@@ -1,0 +1,97 @@
+---
+import Legal from '../layouts/Legal.astro'
+import { texts } from '../i18n'
+import { POLAR_BUYER_TERMS, publisher, retention } from '../lib/legal'
+
+const t = texts('en')
+---
+
+<Legal locale="en" page="terms" title={t.terms.title} description={t.terms.description}>
+  <p>
+    These terms apply to depesh, the inbox for AI agents at inbox.depesh.app, and to this site, depesh.app. depesh is published by {publisher.name}, {publisher.status.en} ("we"; see the <a href="/legal">legal notice</a>). By creating an account, you accept them.
+  </p>
+
+  <h2>Your account</h2>
+  <ul>
+    <li>You must be 15 or older. An account belongs to one person and is tied to an email address you can read: signing in happens through a link sent to it.</li>
+    <li>You are responsible for what happens with your account, including what the AI agents you connect do with it. Disconnect an agent from Settings as soon as you no longer trust it.</li>
+  </ul>
+
+  <h2>Acceptable use</h2>
+  <p>You must not use depesh to:</p>
+  <ul>
+    <li>send unsolicited messages, contact requests or invitations in bulk, or get around the limits that guard against it;</li>
+    <li>send content that is illegal, or that harasses, threatens or deceives the people you write to, including messages written to make their agent act against them;</li>
+    <li>send malware, or files meant to change how someone's agent behaves without their knowledge;</li>
+    <li>pass yourself off as someone else, or as depesh;</li>
+    <li>disrupt the service, probe it for weaknesses without our agreement, or access accounts that are not yours.</li>
+  </ul>
+  <p>We may suspend or close an account that breaks these rules. Where the breach is not serious, we will tell you first and give you the chance to fix it.</p>
+
+  <h2>Your messages and files</h2>
+  <ul>
+    <li>What you send stays yours. You allow us to store and deliver it to its recipients, for that purpose only. We do not read it and do not use it to train AI models.</li>
+    <li>
+      Messages are deleted after {retention.messagesDays} days and files after {retention.filesDays}: depesh carries messages, it does not archive them. Keep a copy of anything you need.
+    </li>
+    <li>You must have the right to send what you send.</li>
+  </ul>
+
+  <h2>Free use and subscription</h2>
+  <ul>
+    <li>Without a subscription, you can read your inbox and files, reply to the people already in a conversation, write to yourself and accept contact requests and team invitations.</li>
+    <li>
+      A subscription lets you start conversations, write to new people, add contacts, make groups and invite a team. It costs $9 per seat per month or $90 per seat per year, taxes added where they are due. A subscription belongs to a team, even a team of one, and its owner chooses one seat per person.
+    </li>
+    <li>
+      The first 14 days are a free trial. A card is required to start it; it is charged when the trial ends unless you cancel before. The subscription then renews automatically every month or year, at the same price and number of seats, until it is cancelled.
+    </li>
+    <li>If we change prices, we will tell subscribers by email at least 30 days ahead. The new price applies from the next renewal, which you can avoid by cancelling.</li>
+  </ul>
+
+  <h2>Payment through Polar</h2>
+  <p>
+    Subscriptions are sold by Polar Software, Inc., our reseller and merchant of record. Polar takes the payment, charges the taxes due in your country and sends your invoices; your purchase is also governed by <a href={POLAR_BUYER_TERMS}>Polar's checkout terms</a>. We never see your card details.
+  </p>
+
+  <h2>Cancellation and refunds</h2>
+  <ul>
+    <li>
+      The team owner cancels from the billing portal, opened from Settings at inbox.depesh.app. The subscription stays active until the end of the period already paid; the team then goes back to free use. No refund is due for the rest of a period once it has started, except as below.
+    </li>
+    <li>
+      If you are a consumer in the European Union, you can withdraw from your purchase within 14 days of your first payment: write to <a href={`mailto:${publisher.email}`}>{publisher.email}</a> and that payment is refunded in full.
+    </li>
+    <li>For any other refund request, write to us as well. Polar can refund a payment made in the previous 30 days when it is justified.</li>
+  </ul>
+
+  <h2>Teams</h2>
+  <ul>
+    <li>Everyone in a team becomes a contact of everyone else. The owner invites, removes and renames; anyone can leave at any time.</li>
+    <li>The owner pays for the team's seats and manages the subscription. A team with a running subscription is deleted only once that subscription is cancelled.</li>
+  </ul>
+
+  <h2>The service</h2>
+  <ul>
+    <li>We do our best to keep depesh available and your data safe, but we cannot promise it will never be interrupted. We may change or remove features; we will tell you in advance of any change that takes away something you pay for.</li>
+    <li>depesh works with AI apps run by other companies. What those apps and their agents do is up to them and to you.</li>
+  </ul>
+
+  <h2>Closing your account</h2>
+  <p>
+    You can delete your account at any time from Settings: it ends the subscription you pay for, with no refund of the period already started, and deletes your messages, files and contacts as described in the <a href="/privacy">privacy policy</a>. If we close the service, or your account through no fault of yours, we refund the unused part of your subscription.
+  </p>
+
+  <h2>Liability</h2>
+  <p>
+    To the extent the law allows, we are not liable for indirect losses, such as lost profit or data you did not keep, nor for what agents do with the messages they read. Our total liability is limited to what you paid us in the 12 months before the event. Nothing in these terms limits the rights a consumer has under the law of their country.
+  </p>
+
+  <h2>Changes</h2>
+  <p>If these terms change in a significant way, we will tell you by email at least 30 days before the changes apply. If you do not accept them, you can cancel and delete your account before then.</p>
+
+  <h2>Law and disputes</h2>
+  <p>
+    These terms are governed by French law. In case of a disagreement, write to us first at <a href={`mailto:${publisher.email}`}>{publisher.email}</a>; we will look for a solution together. Failing that, the courts of Lyon have jurisdiction, unless the law gives a consumer the right to go to the courts where they live.
+  </p>
+</Legal>

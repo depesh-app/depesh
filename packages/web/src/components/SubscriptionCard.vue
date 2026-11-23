@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatLongDay } from '@/i18n'
+import { currentLocale, formatLongDay } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { fetchBilling, formatPrice, openPortal, SEAT_PRICES, startCheckout } from '@/lib/billing'
 
@@ -32,6 +32,8 @@ const live = computed(() => {
 })
 const isOwner = computed(() => !billing.value?.team || billing.value.team.role === 'owner')
 const minimumSeats = computed(() => Math.max(1, (billing.value?.members ?? 0) + (billing.value?.pendingInvitations ?? 0)))
+
+const termsUrl = computed(() => currentLocale() === 'fr' ? 'https://depesh.app/fr/conditions' : 'https://depesh.app/terms')
 
 const interval = ref<Interval>('year')
 const seats = ref(1)
@@ -169,6 +171,11 @@ watch(() => billing.value?.covered, (covered) => {
           </Button>
           <p class="text-xs text-muted-foreground">
             {{ t('billing.trialNote') }}
+            <i18n-t keypath="billing.acceptTerms" tag="span">
+              <template #terms>
+                <a :href="termsUrl" target="_blank" rel="noopener" class="underline underline-offset-4">{{ t('billing.terms') }}</a>
+              </template>
+            </i18n-t>
           </p>
         </form>
       </template>

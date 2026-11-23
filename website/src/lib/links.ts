@@ -2,6 +2,8 @@
 export const APP_URL = 'https://inbox.depesh.app'
 /** Where a newcomer starts: it asks to sign in first when needed. */
 export const CONNECT_URL = `${APP_URL}/connect`
+/** Where a subscription starts: the app's settings, after signing in when needed. */
+export const SUBSCRIBE_URL = `${APP_URL}/settings#subscription`
 /** What people paste in their AI app. */
 export const CONNECTOR_URL = `${APP_URL}/mcp`
 export const CONTACT_EMAIL = 'hi@depesh.app'

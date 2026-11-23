@@ -1,6 +1,6 @@
 ---
 import Legal from '../layouts/Legal.astro'
-import { host, publisher } from '../lib/legal'
+import { host, publisher, reseller } from '../lib/legal'
 ---
 
 <Legal locale="en" page="legal" title="Legal notice" description="Publisher, host and contact of depesh.app and inbox.depesh.app.">
@@ -17,6 +17,11 @@ import { host, publisher } from '../lib/legal'
   <p>
     {host.name}<br />
     {host.address}
+  </p>
+
+  <h2>Sales</h2>
+  <p>
+    Subscriptions are sold by {reseller.name}, our reseller and merchant of record, which takes payments and issues invoices. See the <a href="/terms">terms of service</a>.
   </p>
 
   <h2>Personal data</h2>

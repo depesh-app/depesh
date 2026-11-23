@@ -9,6 +9,13 @@ export const publisher = {
   email: CONTACT_EMAIL,
 }
 
+/** The reseller of subscriptions (merchant of record): it sells to the buyer, under its own checkout terms. */
+export const reseller = {
+  name: 'Polar Software, Inc.',
+  privacy: 'https://polar.sh/legal/privacy-policy',
+}
+export const POLAR_BUYER_TERMS = 'https://polar.sh/legal/checkout-buyer-terms'
+
 /** Where the server, its database, the file storage and the websites run. */
 export const host = {
   name: 'Hetzner Online GmbH',
