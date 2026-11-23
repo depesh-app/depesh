@@ -16,6 +16,7 @@ import { requireUser, sameOrigin } from './session.ts'
 
 const inviteBody = z.object({ email: z.string().trim().min(1) })
 const renameBody = z.object({ alias: z.string().nullable() })
+const unblockBody = z.object({ email: z.string().trim().min(1) })
 
 const iso = (date: Date) => date.toISOString()
 
@@ -84,7 +85,11 @@ export const contactsRoute = new Hono()
     await blockUser(c.get('userId'), c.req.param('id'))
     return c.json({ ok: true as const }, 200)
   })
-  .delete('/people/:id/block', sameOrigin, async (c) => {
-    await unblockUser(c.get('userId'), c.req.param('id'))
+  // By address: a block outlives the account it was set on, so there may be no id to name.
+  .delete('/blocks', sameOrigin, validator('json', (value, c) => {
+    const parsed = unblockBody.safeParse(value)
+    return parsed.success ? parsed.data : c.json({ error: 'Invalid address.' }, 400)
+  }), async (c) => {
+    await unblockUser(c.get('userId'), c.req.valid('json').email)
     return c.json({ ok: true as const }, 200)
   })

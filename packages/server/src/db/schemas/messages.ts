@@ -19,15 +19,18 @@ export const contact = pgTable('contact', {
   uniqueIndex('contact_owner_alias_uidx').on(table.ownerId, sql`lower(${table.alias})`).where(sql`${table.alias} is not null`),
 ])
 
-// Created by 20261123200000_create_contact_blocks.ts. A blocked person can no longer reach the blocker, and is told
-// no more than after a declined request.
+// Created by 20261123200000_create_contact_blocks.ts, keyed by address since 20261123230000_block_by_address.ts so
+// that deleting and recreating an account lifts nothing. A permanent block (no expiry) is set from the contacts page;
+// a decline lasts 30 days, and its blocker may have no account (a request declined from its mail). The blocked
+// person is told no more than after a declined request.
 export const contactBlock = pgTable('contact_block', {
-  blockerId: text('blocker_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
-  blockedId: text('blocked_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  blockerEmail: text('blocker_email').notNull(),
+  blockedEmail: text('blocked_email').notNull(),
+  expiresAt: timestamptz('expires_at'),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
 }, table => [
-  primaryKey({ columns: [table.blockerId, table.blockedId] }),
-  index('contact_block_blocked_id_idx').on(table.blockedId),
+  primaryKey({ columns: [table.blockerEmail, table.blockedEmail] }),
+  index('contact_block_expires_at_idx').on(table.expiresAt).where(sql`${table.expiresAt} is not null`),
 ])
 
 export const CONTACT_REQUEST_KINDS = ['link', 'email'] as const

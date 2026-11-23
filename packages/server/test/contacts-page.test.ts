@@ -14,7 +14,7 @@ interface Book {
   received: { id: string, from: { email: string }, subjects: string[] }[]
   sent: { id: string, email: string, waiting: number }[]
   links: { id: string }[]
-  blocked: { id: string, email: string }[]
+  blocked: { name: string, email: string, since: string }[]
 }
 
 function api(agent: Agent | null, method: string, path: string, body?: unknown, origin = BASE) {
@@ -137,9 +137,9 @@ describe('blocking', () => {
     await ok(api(sam, 'POST', `/requests/${request_.id}/block`))
     expect((await book(sam)).blocked.map(b => b.email)).toEqual([uma.email])
 
-    await ok(api(sam, 'DELETE', `/people/${uma.userId}/block`))
+    await ok(api(sam, 'DELETE', '/blocks', { email: uma.email.toUpperCase() }))
     expect((await book(sam)).blocked).toEqual([])
-    expect((await api(sam, 'DELETE', `/people/${uma.userId}/block`)).status).toBe(409)
+    expect((await api(sam, 'DELETE', '/blocks', { email: uma.email })).status).toBe(409)
   })
 })
 

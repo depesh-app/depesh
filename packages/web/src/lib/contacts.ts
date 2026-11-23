@@ -44,6 +44,7 @@ export async function block(id: string) {
   return json(await contacts.people[':id'].block.$post({ param: { id } }))
 }
 
-export async function unblock(id: string) {
-  return json(await contacts.people[':id'].block.$delete({ param: { id } }))
+/** By address: a block outlives the account it was set on. */
+export async function unblock(email: string) {
+  return json(await contacts.blocks.$delete({ json: { email } }))
 }

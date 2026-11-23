@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { getUser } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
-import { attachment, oauthAccessToken, oauthConsent, oauthRefreshToken, session, user, userSettings, verification } from '../db/schemas/index.ts'
+import { attachment, contactBlock, oauthAccessToken, oauthConsent, oauthRefreshToken, session, user, userSettings, verification } from '../db/schemas/index.ts'
 import { storage } from '../files/storage.ts'
 import { env } from '../lib/env.ts'
 import { UserError } from '../lib/errors.ts'
@@ -68,6 +68,8 @@ export async function deleteAccount(userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     // Sign-in links in flight would recreate the account on click. Their address sits in JSON; CASE skips other rows.
     await tx.delete(verification).where(sql`lower(case when ${verification.value} like '{%' then ${verification.value}::jsonb ->> 'email' end) = ${email.toLowerCase()}`)
+    // Blocks are by address, not by account: the ones this user set go with them; the ones set on them stay.
+    await tx.delete(contactBlock).where(eq(contactBlock.blockerEmail, email.toLowerCase()))
     await tx.delete(user).where(eq(user.id, userId))
   })
   logger.info({ files: keys.length }, 'account deleted')

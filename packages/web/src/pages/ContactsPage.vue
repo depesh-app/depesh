@@ -294,11 +294,11 @@ function confirmAction(): void {
         </CardHeader>
         <CardContent>
           <ul class="divide-y">
-            <li v-for="person in book.blocked" :key="person.id" class="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
+            <li v-for="person in book.blocked" :key="person.email" class="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
               <p class="min-w-0 truncate text-sm">
                 {{ label(person) }}
               </p>
-              <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => unblock(person.id))">
+              <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => unblock(person.email))">
                 {{ t('contacts.unblock') }}
               </Button>
             </li>

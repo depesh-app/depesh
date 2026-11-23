@@ -1,7 +1,7 @@
 import type { SQL } from 'drizzle-orm'
 import type { Db } from '../db/index.ts'
 import { createHash, randomBytes } from 'node:crypto'
-import { and, asc, desc, eq, gt, inArray, lte, ne, notExists, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, notExists, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '../db/index.ts'
 import { contact, contactBlock, contactRequest, message, messageRecipient, user } from '../db/schemas/index.ts'
@@ -18,6 +18,8 @@ import { sendRequestMail } from './mail.ts'
 export const REQUEST_RULES = { perDay: 20, pendingLinks: 20, emailTtlDays: 30, linkTtlDays: 7, declineCooldownDays: 30 } as const
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+const lower = (email: string) => email.toLowerCase()
 
 export interface Person {
   id: string
@@ -111,6 +113,11 @@ export async function checkRequestQuota(tx: Tx, senderId: string, wanted: number
 /** Makes a and b contacts, accepts every pending request between them and delivers the messages waiting on those. */
 export async function connect(tx: Tx, a: Person, b: Person): Promise<number> {
   await tx.insert(contact).values([{ ownerId: a.id, contactId: b.id }, { ownerId: b.id, contactId: a.id }]).onConflictDoNothing()
+  // Both sides consented: an old decline, or a block the reader lifts by accepting, no longer stands between them.
+  await tx.delete(contactBlock).where(or(
+    and(eq(contactBlock.blockerEmail, lower(a.email)), eq(contactBlock.blockedEmail, lower(b.email))),
+    and(eq(contactBlock.blockerEmail, lower(b.email)), eq(contactBlock.blockedEmail, lower(a.email))),
+  ))
   const accepted = await tx.update(contactRequest)
     .set({ status: 'accepted', respondedAt: sql`now()`, toUserId: sql`case when ${contactRequest.fromId} = ${a.id} then ${b.id} else ${a.id} end` })
     .where(and(
@@ -132,20 +139,43 @@ export async function connect(tx: Tx, a: Person, b: Person): Promise<number> {
 }
 
 async function decline(tx: Tx, requestId: string): Promise<void> {
-  await tx.update(contactRequest).set({ status: 'declined', respondedAt: sql`now()` }).where(eq(contactRequest.id, requestId))
+  const [request] = await tx.update(contactRequest)
+    .set({ status: 'declined', respondedAt: sql`now()` })
+    .where(eq(contactRequest.id, requestId))
+    .returning({ kind: contactRequest.kind, toEmail: contactRequest.toEmail, fromId: contactRequest.fromId })
+  // By address, so it outlives the sender's account; a declined link has no known reader to protect.
+  if (request?.kind === 'email' && request.toEmail) {
+    const [sender] = await tx.select({ email: user.email }).from(user).where(eq(user.id, request.fromId))
+    await tx.insert(contactBlock)
+      .values({ blockerEmail: lower(request.toEmail), blockedEmail: lower(sender!.email), expiresAt: sql`now() + make_interval(days => ${REQUEST_RULES.declineCooldownDays})` })
+      .onConflictDoUpdate({
+        target: [contactBlock.blockerEmail, contactBlock.blockedEmail],
+        // A permanent block stays permanent.
+        set: { expiresAt: sql`case when ${contactBlock.expiresAt} is null then null else excluded.expires_at end` },
+      })
+  }
   // The waiting messages were never delivered: the recipient said no, so they never will be.
   await tx.delete(messageRecipient).where(and(eq(messageRecipient.requestId, requestId), eq(messageRecipient.state, 'pending_contact')))
 }
 
-/** Whether one of the two blocked the other, seen from `meId`. */
-async function blockBetween(tx: Tx | Db, meId: string, otherId: string): Promise<'by_me' | 'by_them' | null> {
-  const rows = await tx.select({ blockerId: contactBlock.blockerId })
+/** SQL condition: the block is permanent, or a decline still in its 30 days. */
+const activeBlock = or(isNull(contactBlock.expiresAt), gt(contactBlock.expiresAt, sql`now()`))!
+
+/**
+ * Whether one of the two addresses blocked the other, seen from `meEmail`. `by_me` is a permanent block only: having
+ * declined someone does not stop writing to them. `by_them` counts the other side's recent declines too, unless
+ * `withDeclines` is false (an invitation they sent overrides their old decline).
+ */
+async function blockBetween(tx: Tx | Db, meEmail: string, otherEmail: string, withDeclines: boolean): Promise<'by_me' | 'by_them' | null> {
+  const me = lower(meEmail)
+  const other = lower(otherEmail)
+  const rows = await tx.select({ blockerEmail: contactBlock.blockerEmail })
     .from(contactBlock)
     .where(or(
-      and(eq(contactBlock.blockerId, meId), eq(contactBlock.blockedId, otherId)),
-      and(eq(contactBlock.blockerId, otherId), eq(contactBlock.blockedId, meId)),
+      and(eq(contactBlock.blockerEmail, me), eq(contactBlock.blockedEmail, other), isNull(contactBlock.expiresAt)),
+      and(eq(contactBlock.blockerEmail, other), eq(contactBlock.blockedEmail, me), withDeclines ? activeBlock : isNull(contactBlock.expiresAt)),
     ))
-  if (rows.some(row => row.blockerId === meId))
+  if (rows.some(row => row.blockerEmail === me))
     return 'by_me'
   return rows.length ? 'by_them' : null
 }
@@ -163,29 +193,23 @@ export type StrangerPlan
  */
 export async function planStranger(tx: Tx, sender: Person, rawEmail: string): Promise<StrangerPlan> {
   const email = rawEmail.toLowerCase()
-  const [target] = await tx.select({ id: user.id, name: user.name, email: user.email }).from(user).where(eq(user.email, email))
+  // By address, with or without an account behind it: a block outlives the blocked person's account, and a decline
+  // may come from someone who never signed up.
+  const block = await blockBetween(tx, sender.email, email, true)
+  if (block === 'by_me')
+    return { kind: 'blocked', problem: `you blocked ${email}. Unblock them on the contacts page first.`, code: 'you_blocked' }
+  // Worded like any refusal, and no reason given: being blocked or declined is not the sender's to learn.
+  if (block === 'by_them')
+    return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.`, code: 'request_unavailable' }
+  // Writing to someone the sender once declined: their decline no longer applies.
+  await tx.delete(contactBlock).where(and(eq(contactBlock.blockerEmail, lower(sender.email)), eq(contactBlock.blockedEmail, email), sql`${contactBlock.expiresAt} is not null`))
 
+  const [target] = await tx.select({ id: user.id, name: user.name, email: user.email }).from(user).where(eq(user.email, email))
   if (target) {
-    const block = await blockBetween(tx, sender.id, target.id)
-    if (block === 'by_me')
-      return { kind: 'blocked', problem: `you blocked ${email}. Unblock them on the contacts page first.`, code: 'you_blocked' }
-    // Worded like a declined request: being blocked is not the sender's to learn.
-    if (block === 'by_them')
-      return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.`, code: 'request_unavailable' }
     const [reverse] = await tx.select({ id: contactRequest.id }).from(contactRequest).where(and(eq(contactRequest.fromId, target.id), addressedTo(sender), live))
     if (reverse)
       return { kind: 'connected', person: target, delivered: await connect(tx, sender, target) }
   }
-
-  const [declined] = await tx.select({ id: contactRequest.id }).from(contactRequest).where(and(
-    eq(contactRequest.fromId, sender.id),
-    eq(contactRequest.toEmail, email),
-    eq(contactRequest.status, 'declined'),
-    gt(contactRequest.respondedAt, sql`now() - make_interval(days => ${REQUEST_RULES.declineCooldownDays})`),
-  ))
-  // No reason given: whether someone declined is theirs to tell.
-  if (declined)
-    return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.`, code: 'request_unavailable' }
 
   await tx.update(contactRequest).set({ status: 'expired' }).where(and(
     eq(contactRequest.fromId, sender.id),
@@ -333,7 +357,7 @@ export async function receivedRequests(me: Person): Promise<ReceivedRequest[]> {
       eq(contactRequest.kind, 'email'),
       addressedTo(me),
       live,
-      notExists(db.select({ one: sql`1` }).from(contactBlock).where(and(eq(contactBlock.blockerId, me.id), eq(contactBlock.blockedId, contactRequest.fromId)))),
+      notExists(db.select({ one: sql`1` }).from(contactBlock).where(and(eq(contactBlock.blockerEmail, lower(me.email)), eq(contactBlock.blockedEmail, sql`lower(${user.email})`), activeBlock))),
     ))
     .orderBy(desc(contactRequest.createdAt))
   const subjects = rows.length
@@ -358,7 +382,8 @@ export interface ContactBook {
   sent: { id: string, email: string, createdAt: Date, expiresAt: Date, waiting: number }[]
   /** Invitation links not used yet. Their URL was shown once, at creation: only a hash is stored. */
   links: { id: string, createdAt: Date, expiresAt: Date }[]
-  blocked: { id: string, name: string, email: string, since: Date }[]
+  /** By address; `name` is empty once the account behind it is gone. */
+  blocked: { name: string, email: string, since: Date }[]
 }
 
 export async function listContacts(userId: string): Promise<ContactBook> {
@@ -376,17 +401,18 @@ export async function listContacts(userId: string): Promise<ContactBook> {
     .from(contactRequest)
     .where(and(eq(contactRequest.fromId, me.id), eq(contactRequest.kind, 'link'), live))
     .orderBy(desc(contactRequest.createdAt))
-  const blocked = await db.select({ id: user.id, name: user.name, email: user.email, since: contactBlock.createdAt })
+  // The address stays listed after its account is gone: the block still holds, and can still be lifted.
+  const blocked = await db.select({ email: contactBlock.blockedEmail, name: user.name, since: contactBlock.createdAt })
     .from(contactBlock)
-    .innerJoin(user, eq(user.id, contactBlock.blockedId))
-    .where(eq(contactBlock.blockerId, me.id))
+    .leftJoin(user, eq(sql`lower(${user.email})`, contactBlock.blockedEmail))
+    .where(and(eq(contactBlock.blockerEmail, lower(me.email)), isNull(contactBlock.expiresAt)))
     .orderBy(desc(contactBlock.createdAt))
   return {
     contacts,
     received: await receivedRequests(me),
     sent: sent.map(row => ({ ...row, email: row.email! })),
     links,
-    blocked,
+    blocked: blocked.map(row => ({ ...row, name: row.name ?? '' })),
   }
 }
 
@@ -455,7 +481,9 @@ export async function blockUser(userId: string, otherId: string): Promise<void> 
   if (!other)
     throw new UserError('This account no longer exists.')
   await db.transaction(async (tx) => {
-    await tx.insert(contactBlock).values({ blockerId: me.id, blockedId: other.id }).onConflictDoNothing()
+    await tx.insert(contactBlock)
+      .values({ blockerEmail: lower(me.email), blockedEmail: lower(other.email) })
+      .onConflictDoUpdate({ target: [contactBlock.blockerEmail, contactBlock.blockedEmail], set: { expiresAt: null } })
     await tx.delete(contact).where(or(
       and(eq(contact.ownerId, me.id), eq(contact.contactId, other.id)),
       and(eq(contact.ownerId, other.id), eq(contact.contactId, me.id)),
@@ -487,10 +515,11 @@ export async function blockRequester(userId: string, requestId: string): Promise
   await blockUser(userId, request.fromId)
 }
 
-export async function unblockUser(userId: string, otherId: string): Promise<void> {
+export async function unblockUser(userId: string, email: string): Promise<void> {
+  const me = await getUser(userId)
   const removed = await db.delete(contactBlock)
-    .where(and(eq(contactBlock.blockerId, userId), eq(contactBlock.blockedId, otherId)))
-    .returning({ blockedId: contactBlock.blockedId })
+    .where(and(eq(contactBlock.blockerEmail, lower(me.email)), eq(contactBlock.blockedEmail, lower(email)), isNull(contactBlock.expiresAt)))
+    .returning({ email: contactBlock.blockedEmail })
   if (!removed.length)
     throw new UserError('This person is not blocked.', 'not_blocked')
 }
@@ -584,14 +613,11 @@ export async function acceptInvite(token: string, userId: string): Promise<{ fro
   // A request by email holds messages addressed to that mailbox: only its owner may take them.
   if (request.kind === 'email' && request.toEmail !== me.email.toLowerCase())
     throw new UserError(`This request was sent to ${request.toEmail}. Sign in with that address to accept it.`, 'invite_wrong_mailbox', { email: request.toEmail! })
-  const block = await blockBetween(db, me.id, request.fromId)
-  if (block === 'by_them')
+  if (await blockBetween(db, me.email, request.email, false) === 'by_them')
     throw new UserError('This invitation is no longer valid.', 'invite_invalid')
   const from: Person = { id: request.fromId, name: request.name, email: request.email }
+  // Accepting someone's invitation is an explicit choice: connect() lifts a block the reader had set on them.
   const delivered = await db.transaction(async (tx) => {
-    // Accepting someone's invitation is an explicit choice: it lifts a block the reader had set on them.
-    if (block === 'by_me')
-      await tx.delete(contactBlock).where(and(eq(contactBlock.blockerId, me.id), eq(contactBlock.blockedId, request.fromId)))
     // Addressing a link invitation to its reader puts it between the two of them, so connect() closes it.
     await tx.update(contactRequest).set({ toUserId: me.id }).where(eq(contactRequest.id, request.id))
     return connect(tx, me, from)
