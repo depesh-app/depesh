@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatDay, formatSize } from '@/i18n'
+import { track } from '@/lib/analytics'
 import { ApiError } from '@/lib/api'
 import { displayName, fetchThread, fileUrl, identity, markDone, markThreadRead, reopen } from '@/lib/inbox'
 
@@ -38,9 +39,15 @@ function refreshLists() {
 }
 
 // Reading on the web counts as reading: the whole thread is on screen. Then bring the opened message into view.
+// Counted once per message: refetches after marking it done do not open it again.
+const counted = new Set<string>()
 watch(() => thread.data.value, async (data) => {
   if (!data)
     return
+  if (!counted.has(data.id)) {
+    counted.add(data.id)
+    track('open-message')
+  }
   if (data.messages.some(message => message.received && !message.received.readAt)) {
     await markThreadRead(data.id).catch(() => {})
     void refreshLists()
@@ -52,8 +59,15 @@ watch(() => thread.data.value, async (data) => {
 }, { immediate: true })
 
 const toggleDone = useMutation({
-  mutationFn: () => done.value ? reopen(id.value) : markDone(id.value),
-  onSuccess: () => Promise.all([refreshLists(), queryClient.invalidateQueries({ queryKey: ['inbox', 'thread', id.value] })]),
+  mutationFn: async () => {
+    const wasDone = done.value
+    await (wasDone ? reopen(id.value) : markDone(id.value))
+    return wasDone
+  },
+  onSuccess: (wasDone) => {
+    track(wasDone ? 'reopen' : 'mark-done')
+    return Promise.all([refreshLists(), queryClient.invalidateQueries({ queryKey: ['inbox', 'thread', id.value] })])
+  },
 })
 
 /** A subject without its reply prefixes, so replies do not repeat the thread's subject. */
@@ -164,10 +178,10 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
               </div>
               <div v-if="!file.expired" class="-my-0.5 flex shrink-0 items-center">
                 <Button v-if="file.viewable" as-child variant="ghost" size="sm" class="h-7">
-                  <a :href="fileUrl(file.id)" target="_blank" rel="noopener noreferrer">{{ t('message.openFile') }}</a>
+                  <a :href="fileUrl(file.id)" target="_blank" rel="noopener noreferrer" @click="track('open-file', { kind: 'view' })">{{ t('message.openFile') }}</a>
                 </Button>
                 <Button as-child variant="ghost" size="sm" class="h-7">
-                  <a :href="fileUrl(file.id)" download>{{ t('message.download') }}</a>
+                  <a :href="fileUrl(file.id)" download @click="track('open-file', { kind: 'download' })">{{ t('message.download') }}</a>
                 </Button>
               </div>
             </li>

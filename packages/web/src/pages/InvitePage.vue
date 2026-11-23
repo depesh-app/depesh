@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthCard from '@/components/AuthCard.vue'
 import { Button } from '@/components/ui/button'
+import { track } from '@/lib/analytics'
 import { api, errorOf } from '@/lib/api'
 import { currentUser, signOut } from '@/lib/auth'
 
@@ -54,6 +55,7 @@ const respond = useMutation({
   },
   onSuccess: (result) => {
     outcome.value = result.accept ? 'accepted' : 'declined'
+    track(result.accept ? 'invite-accept' : 'invite-decline')
     delivered.value = 'delivered' in result ? result.delivered : 0
     hasAgent.value = 'hasAgent' in result && result.hasAgent === true
   },

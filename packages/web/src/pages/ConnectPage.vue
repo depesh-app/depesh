@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from '@lucide/vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useClipboard, useLocalStorage } from '@vueuse/core'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import claudeDialogEn from '@/assets/onboarding/claude-add-connector-en.png'
@@ -15,6 +16,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { firstName } from '@/i18n'
 import { fetchAgents } from '@/lib/account'
+import { track } from '@/lib/analytics'
 import { currentUser } from '@/lib/auth'
 import { fetchContacts, inviteByEmail } from '@/lib/contacts'
 import { fetchOverview } from '@/lib/inbox'
@@ -39,6 +41,13 @@ type App = (typeof APPS)[number]
 const APP_NAMES: Record<App, string> = { 'claude': 'Claude', 'chatgpt': 'ChatGPT', 'claude-code': 'Claude Code', 'codex': 'Codex', 'cursor': 'Cursor' }
 // Remembered on this device: coming back, people see their app's steps.
 const app = useLocalStorage<App>('depesh.connect.app', 'claude')
+watch(app, to => track('onboarding-app', { app: to }))
+
+/** Copies the connector URL or a setup command, and counts it for the app being set up. */
+function copyConnector(value: string): void {
+  void copy(value)
+  track('copy-connector', { app: app.value })
+}
 
 const commands = computed<Record<App, { text: string, commands: string[], note?: string }>>(() => ({
   'claude': { text: '', commands: [] },
@@ -86,6 +95,26 @@ const invite = useMutation({
 })
 
 const ready = computed(() => connected.value && arrived.value)
+
+// A step counts when it ticks while the page is open, not when it was already done on arrival.
+function countStep(done: Ref<boolean>, loaded: Ref<boolean>, step: string): void {
+  let pending = false
+  watch([done, loaded], ([isDone, isLoaded]) => {
+    if (!isLoaded)
+      return
+    if (!isDone) {
+      pending = true
+    }
+    else if (pending) {
+      pending = false
+      track('onboarding-step', { step })
+    }
+  }, { immediate: true })
+}
+countStep(connected, overview.isSuccess, 'agent-connected')
+countStep(arrived, overview.isSuccess, 'first-message')
+countStep(reached, contacts.isSuccess, 'contact')
+countStep(ready, overview.isSuccess, 'ready')
 </script>
 
 <template>
@@ -159,7 +188,7 @@ const ready = computed(() => connected.value && arrived.value)
                       <InputGroup>
                         <InputGroupInput :model-value="field.value" readonly :aria-label="field.label" class="font-mono text-sm" />
                         <InputGroupAddon align="inline-end">
-                          <InputGroupButton size="icon-xs" :aria-label="isCopied(field.value) ? t('common.copied') : t('common.copy')" @click="copy(field.value)">
+                          <InputGroupButton size="icon-xs" :aria-label="isCopied(field.value) ? t('common.copied') : t('common.copy')" @click="field.value === connectorUrl ? copyConnector(field.value) : copy(field.value)">
                             <CheckIcon v-if="isCopied(field.value)" />
                             <CopyIcon v-else />
                           </InputGroupButton>
@@ -181,7 +210,7 @@ const ready = computed(() => connected.value && arrived.value)
                 <InputGroup v-if="!commands[app].commands.length">
                   <InputGroupInput :model-value="connectorUrl" readonly :aria-label="t('connect.urlLabel')" class="font-mono text-sm" />
                   <InputGroupAddon align="inline-end">
-                    <InputGroupButton size="icon-xs" :aria-label="isCopied(connectorUrl) ? t('common.copied') : t('common.copy')" @click="copy(connectorUrl)">
+                    <InputGroupButton size="icon-xs" :aria-label="isCopied(connectorUrl) ? t('common.copied') : t('common.copy')" @click="copyConnector(connectorUrl)">
                       <CheckIcon v-if="isCopied(connectorUrl)" />
                       <CopyIcon v-else />
                     </InputGroupButton>
@@ -190,7 +219,7 @@ const ready = computed(() => connected.value && arrived.value)
                 <InputGroup v-for="command in commands[app].commands" :key="command">
                   <InputGroupInput :model-value="command" readonly :aria-label="APP_NAMES[app]" class="font-mono text-xs" />
                   <InputGroupAddon align="inline-end">
-                    <InputGroupButton size="icon-xs" :aria-label="isCopied(command) ? t('common.copied') : t('common.copy')" @click="copy(command)">
+                    <InputGroupButton size="icon-xs" :aria-label="isCopied(command) ? t('common.copied') : t('common.copy')" @click="copyConnector(command)">
                       <CheckIcon v-if="isCopied(command)" />
                       <CopyIcon v-else />
                     </InputGroupButton>

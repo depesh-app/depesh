@@ -24,6 +24,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { EXAMPLE_NAME, firstName, formatDay, formatLongDay } from '@/i18n'
+import { track } from '@/lib/analytics'
 import { answerRequest, block, createGroup, createLink, deleteGroup, fetchContacts, inviteByEmail, removeContact, renameGroup, setGroupMembers, unblock, updateContact, withdraw } from '@/lib/contacts'
 
 const { t } = useI18n()
@@ -48,6 +49,7 @@ const email = ref('')
 const sendInvite = useMutation({
   mutationFn: inviteByEmail,
   onSuccess: (result) => {
+    track('invite', { by: 'email' })
     notice.value = t(`contacts.outcome.${result.outcome}`, { email: result.email })
     email.value = ''
     void refresh()
@@ -57,6 +59,7 @@ const link = ref<{ url: string, expiresAt: string } | null>(null)
 const makeLink = useMutation({
   mutationFn: createLink,
   onSuccess: (result) => {
+    track('invite', { by: 'link' })
     link.value = result
     void refresh()
   },
@@ -86,20 +89,24 @@ function ask(confirmation: Confirmation): void {
 const confirmationKeys = { 'remove': 'remove', 'block': 'block', 'block-request': 'blockRequest', 'delete-group': 'deleteGroup' } as const
 
 // Editing keeps its dialog open until saved, so an error (a name already used) shows next to the fields.
-const editing = ref<{ id: string, name: string, current: string } | null>(null)
+const editing = ref<{ id: string, name: string, current: string, alias: string, note: string } | null>(null)
 const editOpen = ref(false)
 const alias = ref('')
 const note = ref('')
 const save = useMutation({
   mutationFn: () => updateContact(editing.value!.id, { alias: alias.value.trim() || null, note: note.value.trim() || null }),
   onSuccess: () => {
+    if (alias.value.trim() !== editing.value!.alias)
+      track('rename')
+    if (note.value.trim() !== editing.value!.note)
+      track('note')
     editOpen.value = false
     void refresh()
   },
 })
 
 function startEdit(person: { id: string, name: string, email: string, alias: string | null, note: string | null }): void {
-  editing.value = { id: person.id, name: person.name || person.email, current: displayName(person) }
+  editing.value = { id: person.id, name: person.name || person.email, current: displayName(person), alias: person.alias ?? '', note: person.note ?? '' }
   alias.value = person.alias ?? ''
   note.value = person.note ?? ''
   save.reset()
@@ -115,10 +122,13 @@ const saveGroup = useMutation({
     const draft = groupDraft.value!
     const name = draft.name.trim()
     let id = draft.id
-    if (!id)
+    if (!id) {
       id = (await createGroup(name)).id
-    else if (name !== draft.original)
+      track('create-group')
+    }
+    else if (name !== draft.original) {
       await renameGroup(id, name)
+    }
     // A group just created stays, even if its members fail to save: the dialog shows the error and saves again.
     draft.id = id
     draft.original = name
@@ -144,6 +154,13 @@ function toggleMember(id: string, checked: boolean): void {
   draft.members = checked ? [...new Set([...draft.members, id])] : draft.members.filter(m => m !== id)
 }
 
+function acceptRequest(id: string): void {
+  act.mutate(async () => {
+    await answerRequest(id, 'accept')
+    track('accept-request')
+  })
+}
+
 function confirmAction(): void {
   const pending = confirming.value
   if (!pending)
@@ -151,6 +168,8 @@ function confirmAction(): void {
   act.mutate(() => {
     if (pending.kind === 'remove')
       return removeContact(pending.id)
+    if (pending.kind === 'block' || pending.kind === 'block-request')
+      track('block')
     if (pending.kind === 'block')
       return block(pending.id)
     if (pending.kind === 'delete-group')
@@ -235,7 +254,7 @@ function confirmAction(): void {
                 {{ t('contacts.waiting', { subjects: request.subjects.map(subject => `"${subject}"`).join(', ') }) }}
               </p>
               <div class="flex gap-2">
-                <Button size="sm" :disabled="act.isPending.value" @click="act.mutate(() => answerRequest(request.id, 'accept'))">
+                <Button size="sm" :disabled="act.isPending.value" @click="acceptRequest(request.id)">
                   {{ t('contacts.accept') }}
                 </Button>
                 <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => answerRequest(request.id, 'decline'))">

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { currentLocale } from '@/i18n'
+import { track } from '@/lib/analytics'
 import { authClient, hasSignedOAuthQuery, magicLinkCallback } from '@/lib/auth'
 
 const { t } = useI18n()
@@ -33,6 +34,7 @@ async function submit(): Promise<void> {
     return
   }
   sentTo.value = email.value.trim()
+  track('sign-in-link', { from: connecting ? 'agent' : 'app' })
 }
 </script>
 

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { firstName } from '@/i18n'
+import { track } from '@/lib/analytics'
 import { authClient, currentUser } from '@/lib/auth'
 import { saveSettings } from '@/lib/settings'
 
@@ -55,6 +56,8 @@ async function decide(accept: boolean): Promise<void> {
     submitting.value = false
     return
   }
+  // Sent before the call: on success the browser leaves for the agent's app (the tracker's request survives it).
+  track('consent', { choice: accept ? 'allow' : 'deny' })
   const { error: failure } = await authClient.oauth2.consent({ accept })
   submitting.value = false
   if (failure)

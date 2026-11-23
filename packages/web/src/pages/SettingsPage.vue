@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { currentLocale, firstName, formatDateTime, formatDay, LOCALES, setLocale } from '@/i18n'
 import { fetchAgents, requestDeletion, revokeAgent } from '@/lib/account'
+import { track } from '@/lib/analytics'
 import { fetchSettings, saveSettings } from '@/lib/settings'
 
 const { t } = useI18n()
@@ -42,6 +43,7 @@ const save = useMutation({
 
 // Shown at once; saved on the account so that mails follow.
 function chooseLocale(locale: (typeof LOCALES)[number]): void {
+  track('language', { to: locale })
   setLocale(locale)
   save.mutate({ locale })
 }
@@ -53,6 +55,7 @@ const revoking = ref<{ clientId: string, name: string } | null>(null)
 const revokeOpen = ref(false)
 const revoke = useMutation({
   mutationFn: (clientId: string) => revokeAgent(clientId),
+  onSuccess: () => track('revoke-agent'),
   onSettled: () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['agents'] }),
     queryClient.invalidateQueries({ queryKey: ['inbox', 'overview'] }),
@@ -64,7 +67,7 @@ function askRevoke(agent: { clientId: string, name: string }): void {
   revokeOpen.value = true
 }
 
-const deletion = useMutation({ mutationFn: requestDeletion })
+const deletion = useMutation({ mutationFn: requestDeletion, onSuccess: () => track('delete-account-request') })
 
 // "Saved." is about the name only: the switch and the language buttons show their own state.
 function saveName(): void {
@@ -123,7 +126,7 @@ function saveName(): void {
               id="email-notifications"
               :model-value="settings.emailNotifications"
               :disabled="save.isPending.value"
-              @update:model-value="(value: boolean) => save.mutate({ emailNotifications: value })"
+              @update:model-value="(value: boolean) => { track('notifications', { to: value ? 'on' : 'off' }); save.mutate({ emailNotifications: value }) }"
             />
           </div>
         </CardContent>
