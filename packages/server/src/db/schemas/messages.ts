@@ -1,6 +1,7 @@
-// Contacts and messages, created by migrations/20261123160000_create_messages.ts.
+// Contacts, contact requests and messages, created by migrations/20261123160000_create_messages.ts
+// and 20261123170000_create_contact_requests.ts.
 import { sql } from 'drizzle-orm'
-import { check, index, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
+import { check, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { user } from './auth.ts'
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true })
@@ -13,6 +14,31 @@ export const contact = pgTable('contact', {
 }, table => [
   primaryKey({ columns: [table.ownerId, table.contactId] }),
   index('contact_contact_id_idx').on(table.contactId),
+])
+
+export const CONTACT_REQUEST_KINDS = ['link', 'email'] as const
+export const CONTACT_REQUEST_STATUSES = ['pending', 'accepted', 'declined', 'expired'] as const
+
+// `link`: a single-use invitation link anyone can open. `email`: a request mailed to `to_email`, only its owner can accept.
+export const contactRequest = pgTable('contact_request', {
+  id: text('id').primaryKey(),
+  fromId: text('from_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  toUserId: text('to_user_id').references(() => user.id, { onDelete: 'cascade' }),
+  toEmail: text('to_email'),
+  tokenHash: text('token_hash').notNull().unique(),
+  kind: text('kind', { enum: CONTACT_REQUEST_KINDS }).notNull(),
+  status: text('status', { enum: CONTACT_REQUEST_STATUSES }).notNull().default('pending'),
+  expiresAt: timestamptz('expires_at').notNull(),
+  createdAt: timestamptz('created_at').defaultNow().notNull(),
+  respondedAt: timestamptz('responded_at'),
+}, table => [
+  index('contact_request_from_id_created_at_idx').on(table.fromId, table.createdAt),
+  uniqueIndex('contact_request_pending_pair_uidx').on(table.fromId, table.toEmail).where(sql`${table.status} = 'pending' and ${table.kind} = 'email'`),
+  index('contact_request_to_email_idx').on(table.toEmail).where(sql`${table.status} = 'pending'`),
+  index('contact_request_to_user_id_idx').on(table.toUserId).where(sql`${table.status} = 'pending'`),
+  check('contact_request_kind_check', sql`${table.kind} in ('link', 'email')`),
+  check('contact_request_status_check', sql`${table.status} in ('pending', 'accepted', 'declined', 'expired')`),
+  check('contact_request_email_check', sql`${table.kind} <> 'email' or ${table.toEmail} is not null`),
 ])
 
 export const thread = pgTable('thread', {
@@ -51,8 +77,11 @@ export const messageRecipient = pgTable('message_recipient', {
   readAt: timestamptz('read_at'),
   doneAt: timestamptz('done_at'),
   notifiedAt: timestamptz('notified_at'),
+  // The request the message waits on while the recipient is not a contact.
+  requestId: text('request_id').references(() => contactRequest.id, { onDelete: 'set null' }),
 }, table => [
   primaryKey({ columns: [table.messageId, table.recipientEmail] }),
+  index('message_recipient_request_id_idx').on(table.requestId).where(sql`${table.requestId} is not null`),
   index('message_recipient_inbox_idx').on(table.recipientId, table.deliveredAt.desc()).where(sql`${table.state} = 'delivered'`),
   check('message_recipient_state_check', sql`${table.state} in ('pending_contact', 'delivered')`),
   check('message_recipient_delivered_check', sql`${table.state} <> 'delivered' or (${table.recipientId} is not null and ${table.deliveredAt} is not null)`),

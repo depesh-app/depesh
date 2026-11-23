@@ -1,21 +1,17 @@
 import type { SQL } from 'drizzle-orm'
+import type { PgInsertValue } from 'drizzle-orm/pg-core'
+import type { CreatedRequest, Person } from '../contacts/service.ts'
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { checkRequestQuota, createEmailRequest, getUser, isEmail, lockRequests, mailRequests, planStranger } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
 import { contact, message, messageRecipient, thread, user } from '../db/schemas/index.ts'
+import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
-
-/** A failure the agent can act on: its message is shown to the model as is. */
-export class UserError extends Error {}
+import { cleanLine } from '../lib/text.ts'
 
 export const LIMITS = { subject: 200, body: 20_000, recipients: 20 } as const
 
 const MESSAGE_TTL = sql`now() + interval '90 days'`
-
-export interface Person {
-  id: string
-  name: string
-  email: string
-}
 
 export type InboxStatus = 'open' | 'unread' | 'done' | 'all'
 
@@ -28,11 +24,7 @@ export function normalizeName(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
 }
 
-// Postgres text cannot hold NUL; control and bidi characters in a one-line field only serve to mislead.
-function cleanLine(value: string): string {
-  return value.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim()
-}
-
+// Postgres text cannot hold NUL.
 function cleanBody(value: string): string {
   return value.replaceAll('\0', '')
 }
@@ -52,22 +44,19 @@ function visibleTo(userId: string): SQL {
   )!
 }
 
-async function getUser(userId: string): Promise<Person> {
-  const [account] = await db.select({ id: user.id, name: user.name, email: user.email }).from(user).where(eq(user.id, userId))
-  if (!account)
-    throw new UserError('this account no longer exists.')
-  return account
-}
-
 function label(person: { name: string, email: string }): string {
   return person.name ? `${person.name} <${person.email}>` : person.email
 }
 
+function failSend(problems: string[]): UserError {
+  return new UserError(`nothing was sent.\n${problems.map(p => `- ${p}`).join('\n')}`)
+}
+
 /**
- * Resolves each entry (email address or contact name) to a contact, or to the sender for their own address.
- * Fails as a whole, listing every entry that did not resolve to exactly one person.
+ * Resolves each entry to a contact (by name or email) or to the sender (their own address); other email addresses
+ * are strangers, reached through a contact request. Fails as a whole on any name that is not exactly one contact.
  */
-export async function resolveRecipients(sender: Person, entries: string[]): Promise<Person[]> {
+export async function resolveRecipients(sender: Person, entries: string[]): Promise<{ contacts: Person[], strangers: string[] }> {
   const contacts = await db.select({ id: user.id, name: user.name, email: user.email })
     .from(contact)
     .innerJoin(user, eq(user.id, contact.contactId))
@@ -75,6 +64,7 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
 
   const problems: string[] = []
   const resolved = new Map<string, Person>()
+  const strangers = new Set<string>()
   for (const raw of entries) {
     const entry = raw.trim()
     if (entry.includes('@')) {
@@ -82,8 +72,10 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
       const person = email === sender.email.toLowerCase() ? sender : contacts.find(c => c.email.toLowerCase() === email)
       if (person)
         resolved.set(person.id, person)
-      // Same answer whether or not the address has an account: no way to probe who uses depesh.
-      else problems.push(`${entry} is not one of your contacts. Only contacts can receive messages.`)
+      else if (isEmail(email))
+        strangers.add(email)
+      else
+        problems.push(`${entry} is not a valid email address.`)
       continue
     }
     const query = normalizeName(entry)
@@ -99,8 +91,8 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
       problems.push(`no contact named "${entry}". Ask the user for their email address.`)
   }
   if (problems.length)
-    throw new UserError(`nothing was sent.\n${problems.map(p => `- ${p}`).join('\n')}`)
-  return [...resolved.values()]
+    throw failSend(problems)
+  return { contacts: [...resolved.values()], strangers: [...strangers] }
 }
 
 interface VisibleMessage {
@@ -124,11 +116,22 @@ export interface SendInput {
   replyTo?: string
 }
 
+export type RecipientState = 'delivered' | 'request_sent' | 'invited'
+
+export interface SentRecipient {
+  /** Empty for a non-contact: their name is not the sender's to see. */
+  name: string
+  email: string
+  state: RecipientState
+  /** The message joined a request sent earlier, so no new mail went out. */
+  existingRequest: boolean
+}
+
 export interface SendResult {
   id: string
   threadId: string
   subject: string
-  recipients: (Person & { state: 'delivered' })[]
+  recipients: SentRecipient[]
 }
 
 export async function sendMessage(senderId: string, input: SendInput): Promise<SendResult> {
@@ -168,24 +171,61 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
   if (subject.length > LIMITS.subject)
     throw new UserError(`the subject is ${subject.length} characters long, the limit is ${LIMITS.subject}.`)
 
-  const recipients = await resolveRecipients(sender, to)
+  const { contacts, strangers } = await resolveRecipients(sender, to)
   const id = newId('msg')
   const finalThreadId = threadId ?? newId('thr')
+  const created: CreatedRequest[] = []
 
-  await db.transaction(async (tx) => {
+  const recipients = await db.transaction(async (tx) => {
+    const rows: PgInsertValue<typeof messageRecipient>[] = []
+    const result: SentRecipient[] = []
+    const deliver = (person: Person) => {
+      rows.push({ messageId: id, recipientId: person.id, recipientEmail: person.email.toLowerCase(), state: 'delivered', deliveredAt: sql`now()` })
+      result.push({ name: person.name, email: person.email, state: 'delivered', existingRequest: false })
+    }
+    contacts.forEach(deliver)
+
+    if (strangers.length) {
+      await lockRequests(tx, sender.id)
+      const problems: string[] = []
+      const waiting: { email: string, recipientId: string | null, state: 'request_sent' | 'invited', requestId?: string }[] = []
+      for (const email of strangers) {
+        const plan = await planStranger(tx, sender, email)
+        if (plan.kind === 'blocked')
+          problems.push(plan.problem)
+        else if (plan.kind === 'connected')
+          deliver(plan.person)
+        else
+          waiting.push({ email, recipientId: plan.recipientId, state: plan.state, requestId: plan.kind === 'existing' ? plan.requestId : undefined })
+      }
+      const quota = await checkRequestQuota(tx, sender.id, waiting.filter(w => !w.requestId).length)
+      if (quota)
+        problems.push(quota)
+      // Rolls back any contacts made by planStranger along with everything else.
+      if (problems.length)
+        throw failSend(problems)
+
+      for (const entry of waiting) {
+        let requestId = entry.requestId
+        if (!requestId) {
+          const request = await createEmailRequest(tx, sender.id, entry.email, entry.recipientId)
+          created.push(request)
+          requestId = request.id
+        }
+        rows.push({ messageId: id, recipientId: entry.recipientId, recipientEmail: entry.email, state: 'pending_contact', requestId })
+        result.push({ name: '', email: entry.email, state: entry.state, existingRequest: Boolean(entry.requestId) })
+      }
+    }
+
     if (!threadId)
       await tx.insert(thread).values({ id: finalThreadId })
     await tx.insert(message).values({ id, threadId: finalThreadId, senderId, subject, body, expiresAt: MESSAGE_TTL })
-    await tx.insert(messageRecipient).values(recipients.map(recipient => ({
-      messageId: id,
-      recipientId: recipient.id,
-      recipientEmail: recipient.email.toLowerCase(),
-      state: 'delivered' as const,
-      deliveredAt: sql`now()`,
-    })))
+    await tx.insert(messageRecipient).values(rows)
+    return result
   })
 
-  return { id, threadId: finalThreadId, subject, recipients: recipients.map(r => ({ ...r, state: 'delivered' as const })) }
+  mailRequests(sender, created, subject)
+  return { id, threadId: finalThreadId, subject, recipients }
 }
 
 export interface InboxEntry {
@@ -336,7 +376,8 @@ export async function getMessage(userId: string, id: string, includeThread: bool
       createdAt: row.createdAt,
       fromMe: row.senderId === userId,
       sender: { name: row.senderName, email: row.senderEmail, contactSince: contactSince.get(row.senderId) ?? null },
-      recipients: own.map(r => ({ name: r.name ?? '', email: r.email, isMe: r.recipientId === userId, state: r.state })),
+      // A recipient who has not accepted yet is not a contact: their account name stays theirs.
+      recipients: own.map(r => ({ name: r.state === 'delivered' ? r.name ?? '' : '', email: r.email, isMe: r.recipientId === userId, state: r.state })),
       received: mine ? { readAt: mine.readAt, doneAt: mine.doneAt } : null,
     }
   })

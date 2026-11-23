@@ -2,6 +2,7 @@ import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } fr
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
+import { invitesRoute } from './api/invites.ts'
 import { auth } from './auth/index.ts'
 import { env } from './lib/env.ts'
 import { mcpRoute } from './mcp/route.ts'
@@ -34,6 +35,7 @@ export const app = new Hono()
   // RFC 9728 metadata (root and /mcp-suffixed), served by the mcp() plugin through the auth handler.
   .on(['GET', 'HEAD'], ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/*'], c => auth.handler(c.req.raw))
   .on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw))
+  .route('/api/invites', invitesRoute)
   .route('/mcp', mcpRoute)
 
 export type AppType = typeof app

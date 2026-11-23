@@ -3,7 +3,7 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { db } from '../src/db/index.ts'
 import { message, messageRecipient, thread } from '../src/db/schemas/index.ts'
-import { purgeExpiredMessages } from '../src/messages/retention.ts'
+import { purgeExpired } from '../src/messages/retention.ts'
 import { connectAgent, jsonRpcResult, makeContacts, mcpCall } from './helpers.ts'
 
 let alice: Agent
@@ -81,13 +81,11 @@ describe('send_message', () => {
     expect((await alice.call('send_message', { to: ['pdurand'], subject: 'Email name', body: 'x' })).text).toContain('pdurand@')
   })
 
-  it('refuses a non-contact without writing anything, whether or not they have an account', async () => {
+  it('refuses an invalid address without writing anything', async () => {
     const before = await messageCount()
-    const toCarol = await alice.call('send_message', { to: ['bob@messages.test', 'carol@messages.test'], subject: 'No', body: 'x' })
-    const toStranger = await alice.call('send_message', { to: ['nobody@messages.test'], subject: 'No', body: 'x' })
-    expect(toCarol.isError).toBe(true)
-    expect(toCarol.text).toContain('carol@messages.test is not one of your contacts')
-    expect(toStranger.text).toContain('nobody@messages.test is not one of your contacts')
+    const result = await alice.call('send_message', { to: ['bob@messages.test', 'nobody@'], subject: 'No', body: 'x' })
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain('nobody@ is not a valid email address')
     expect(await messageCount()).toBe(before)
   })
 
@@ -215,7 +213,7 @@ describe('retention', () => {
     expect((await bob.call('list_inbox', { status: 'all', limit: 100 })).text).not.toContain(id)
     expect((await bob.call('read_message', { id })).isError).toBe(true)
 
-    const purged = await purgeExpiredMessages()
+    const purged = await purgeExpired()
     expect(purged.messages).toBeGreaterThanOrEqual(1)
     expect(purged.threads).toBeGreaterThanOrEqual(1)
     expect(await db.select().from(message).where(eq(message.id, id))).toHaveLength(0)

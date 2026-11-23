@@ -7,10 +7,14 @@ export const router = createRouter({
     { path: '/', name: 'home', component: () => import('@/pages/ConnectPage.vue') },
     { path: '/sign-in', name: 'sign-in', component: () => import('@/pages/SignInPage.vue'), meta: { guest: true } },
     { path: '/consent', name: 'consent', component: () => import('@/pages/ConsentPage.vue') },
+    // Opened from a mail or a shared link, often before the reader has an account.
+    { path: '/invite/:token', name: 'invite', component: () => import('@/pages/InvitePage.vue'), meta: { public: true } },
   ],
 })
 
 router.beforeEach(async (to) => {
+  if (to.meta.public)
+    return undefined
   const user = await currentUser()
   if (to.meta.guest)
     return user ? { name: 'home' } : undefined

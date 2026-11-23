@@ -10,7 +10,7 @@ import { sentMails } from './mail-capture.ts'
 export const BASE = 'http://localhost:5185'
 export const REDIRECT_URI = 'http://127.0.0.1:33418/callback'
 
-export function request(path: string, init: RequestInit = {}) {
+export async function request(path: string, init: RequestInit = {}): Promise<Response> {
   return app.fetch(new Request(new URL(path, BASE), init))
 }
 
@@ -89,6 +89,8 @@ export interface Agent {
   userId: string
   email: string
   token: string
+  /** Web session cookie of the account. */
+  cookie: string
   call: (tool: string, args?: Record<string, unknown>) => Promise<{ text: string, isError: boolean }>
 }
 
@@ -125,6 +127,7 @@ export async function connectAgent(email: string, name = ''): Promise<Agent> {
     userId: account!.id,
     email,
     token,
+    cookie,
     call: async (tool, args = {}) => {
       const result = await jsonRpcResult(await mcpCall(token, 'tools/call', { name: tool, arguments: args }))
       return { text: result.content.map((c: { text: string }) => c.text).join('\n'), isError: result.isError === true }

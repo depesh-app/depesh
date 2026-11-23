@@ -1,0 +1,416 @@
+import type { SQL } from 'drizzle-orm'
+import type { Db } from '../db/index.ts'
+import { createHash, randomBytes } from 'node:crypto'
+import { and, asc, desc, eq, gt, inArray, lte, or, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { db } from '../db/index.ts'
+import { contact, contactRequest, message, messageRecipient, user } from '../db/schemas/index.ts'
+import { env } from '../lib/env.ts'
+import { UserError } from '../lib/errors.ts'
+import { newId } from '../lib/ids.ts'
+import { sendRequestMail } from './mail.ts'
+
+export const REQUEST_RULES = { perDay: 10, emailTtlDays: 30, linkTtlDays: 7, declineCooldownDays: 30 } as const
+
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+export interface Person {
+  id: string
+  name: string
+  email: string
+}
+
+export async function getUser(userId: string): Promise<Person> {
+  const [account] = await db.select({ id: user.id, name: user.name, email: user.email }).from(user).where(eq(user.id, userId))
+  if (!account)
+    throw new UserError('this account no longer exists.')
+  return account
+}
+
+export function isEmail(value: string): boolean {
+  return z.email().safeParse(value).success
+}
+
+export function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex')
+}
+
+export function inviteUrl(token: string): string {
+  return `${env.BASE_URL}/invite/${token}`
+}
+
+function newToken(): { token: string, tokenHash: string } {
+  const token = randomBytes(24).toString('base64url')
+  return { token, tokenHash: hashToken(token) }
+}
+
+/** Requests addressed to this person: by account once known, by email before. */
+function addressedTo(to: Person): SQL {
+  return or(eq(contactRequest.toUserId, to.id), eq(contactRequest.toEmail, to.email.toLowerCase()))!
+}
+
+const live = and(eq(contactRequest.status, 'pending'), gt(contactRequest.expiresAt, sql`now()`))!
+
+const waitingMessages = sql<number>`(
+  select count(*) from ${messageRecipient}
+  join ${message} on ${message.id} = ${messageRecipient.messageId}
+  where ${messageRecipient.requestId} = ${contactRequest.id}
+    and ${messageRecipient.state} = 'pending_contact'
+    and ${message.expiresAt} > now()
+)`.mapWith(Number)
+
+/** Serializes one sender's request creations, so the daily limit and the one-pending-per-pair rule hold under concurrency. */
+export async function lockRequests(tx: Tx, senderId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`contact_request:${senderId}`}))`)
+}
+
+async function requestsSentToday(tx: Tx, senderId: string): Promise<number> {
+  const [row] = await tx.select({ count: sql<number>`count(*)`.mapWith(Number) })
+    .from(contactRequest)
+    .where(and(eq(contactRequest.fromId, senderId), gt(contactRequest.createdAt, sql`now() - interval '1 day'`)))
+  return row?.count ?? 0
+}
+
+export async function checkRequestQuota(tx: Tx, senderId: string, wanted: number): Promise<string | null> {
+  if (!wanted)
+    return null
+  const sent = await requestsSentToday(tx, senderId)
+  if (sent + wanted <= REQUEST_RULES.perDay)
+    return null
+  return `this needs ${wanted} new contact request${wanted === 1 ? '' : 's'}, and ${sent} of the ${REQUEST_RULES.perDay} allowed per 24 hours are used. Try again later.`
+}
+
+/** Makes a and b contacts, accepts every pending request between them and delivers the messages waiting on those. */
+export async function connect(tx: Tx, a: Person, b: Person): Promise<number> {
+  await tx.insert(contact).values([{ ownerId: a.id, contactId: b.id }, { ownerId: b.id, contactId: a.id }]).onConflictDoNothing()
+  const accepted = await tx.update(contactRequest)
+    .set({ status: 'accepted', respondedAt: sql`now()`, toUserId: sql`case when ${contactRequest.fromId} = ${a.id} then ${b.id} else ${a.id} end` })
+    .where(and(
+      eq(contactRequest.status, 'pending'),
+      or(and(eq(contactRequest.fromId, a.id), addressedTo(b)), and(eq(contactRequest.fromId, b.id), addressedTo(a))),
+    ))
+    .returning({ id: contactRequest.id, toUserId: contactRequest.toUserId })
+
+  let delivered = 0
+  for (const request of accepted) {
+    const rows = await tx.update(messageRecipient)
+      .set({ state: 'delivered', recipientId: request.toUserId, deliveredAt: sql`now()` })
+      .where(and(eq(messageRecipient.requestId, request.id), eq(messageRecipient.state, 'pending_contact')))
+      .returning({ messageId: messageRecipient.messageId })
+    delivered += rows.length
+  }
+  return delivered
+}
+
+async function decline(tx: Tx, requestId: string): Promise<void> {
+  await tx.update(contactRequest).set({ status: 'declined', respondedAt: sql`now()` }).where(eq(contactRequest.id, requestId))
+  // The waiting messages were never delivered: the recipient said no, so they never will be.
+  await tx.delete(messageRecipient).where(and(eq(messageRecipient.requestId, requestId), eq(messageRecipient.state, 'pending_contact')))
+}
+
+export type StrangerPlan
+  = | { kind: 'connected', person: Person, delivered: number }
+    | { kind: 'existing', requestId: string, recipientId: string | null, state: 'request_sent' | 'invited' }
+    | { kind: 'new', email: string, recipientId: string | null, state: 'request_sent' | 'invited' }
+    | { kind: 'blocked', problem: string }
+
+/**
+ * What reaching a non-contact by email takes: nothing if they already asked (both sides consent, so they become
+ * contacts), the pending request if there is one, a new request otherwise, unless they declined recently.
+ */
+export async function planStranger(tx: Tx, sender: Person, rawEmail: string): Promise<StrangerPlan> {
+  const email = rawEmail.toLowerCase()
+  const [target] = await tx.select({ id: user.id, name: user.name, email: user.email }).from(user).where(eq(user.email, email))
+
+  if (target) {
+    const [reverse] = await tx.select({ id: contactRequest.id }).from(contactRequest).where(and(eq(contactRequest.fromId, target.id), addressedTo(sender), live))
+    if (reverse)
+      return { kind: 'connected', person: target, delivered: await connect(tx, sender, target) }
+  }
+
+  const [declined] = await tx.select({ id: contactRequest.id }).from(contactRequest).where(and(
+    eq(contactRequest.fromId, sender.id),
+    eq(contactRequest.toEmail, email),
+    eq(contactRequest.status, 'declined'),
+    gt(contactRequest.respondedAt, sql`now() - make_interval(days => ${REQUEST_RULES.declineCooldownDays})`),
+  ))
+  // No reason given: whether someone declined is theirs to tell.
+  if (declined)
+    return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.` }
+
+  const state = target ? 'request_sent' : 'invited'
+  await tx.update(contactRequest).set({ status: 'expired' }).where(and(
+    eq(contactRequest.fromId, sender.id),
+    eq(contactRequest.toEmail, email),
+    eq(contactRequest.status, 'pending'),
+    lte(contactRequest.expiresAt, sql`now()`),
+  ))
+  const [existing] = await tx.select({ id: contactRequest.id }).from(contactRequest).where(and(
+    eq(contactRequest.fromId, sender.id),
+    eq(contactRequest.toEmail, email),
+    eq(contactRequest.kind, 'email'),
+    eq(contactRequest.status, 'pending'),
+  ))
+  if (existing)
+    return { kind: 'existing', requestId: existing.id, recipientId: target?.id ?? null, state }
+  return { kind: 'new', email, recipientId: target?.id ?? null, state }
+}
+
+export interface CreatedRequest {
+  id: string
+  token: string
+  toEmail: string
+  expiresAt: Date
+}
+
+export async function createEmailRequest(tx: Tx, senderId: string, toEmail: string, toUserId: string | null): Promise<CreatedRequest> {
+  const { token, tokenHash } = newToken()
+  const id = newId('req')
+  const [row] = await tx.insert(contactRequest).values({
+    id,
+    fromId: senderId,
+    toUserId,
+    toEmail,
+    tokenHash,
+    kind: 'email',
+    expiresAt: sql`now() + make_interval(days => ${REQUEST_RULES.emailTtlDays})`,
+  }).returning({ expiresAt: contactRequest.expiresAt })
+  return { id, token, toEmail, expiresAt: row!.expiresAt }
+}
+
+/** Mails each new request once the transaction that created it has committed. */
+export function mailRequests(sender: Person, requests: CreatedRequest[], subject?: string): void {
+  for (const request of requests)
+    sendRequestMail({ sender, to: request.toEmail, url: inviteUrl(request.token), expiresAt: request.expiresAt, subject })
+}
+
+export type InviteResult
+  = | { kind: 'link', url: string, expiresAt: Date }
+    | { kind: 'already_contact', email: string }
+    | { kind: 'connected', person: Person, delivered: number }
+    | { kind: 'request', email: string, state: 'request_sent' | 'invited', existing: boolean }
+
+export async function invite(userId: string, rawEmail?: string): Promise<InviteResult> {
+  const sender = await getUser(userId)
+
+  if (!rawEmail) {
+    const { token, tokenHash } = newToken()
+    const expiresAt = await db.transaction(async (tx) => {
+      await lockRequests(tx, sender.id)
+      const problem = await checkRequestQuota(tx, sender.id, 1)
+      if (problem)
+        throw new UserError(problem)
+      const [row] = await tx.insert(contactRequest).values({
+        id: newId('req'),
+        fromId: sender.id,
+        tokenHash,
+        kind: 'link',
+        expiresAt: sql`now() + make_interval(days => ${REQUEST_RULES.linkTtlDays})`,
+      }).returning({ expiresAt: contactRequest.expiresAt })
+      return row!.expiresAt
+    })
+    return { kind: 'link', url: inviteUrl(token), expiresAt }
+  }
+
+  const email = rawEmail.trim().toLowerCase()
+  if (!isEmail(email))
+    throw new UserError(`${rawEmail} is not an email address.`)
+  if (email === sender.email.toLowerCase())
+    throw new UserError('that is your own address.')
+
+  let created: CreatedRequest | undefined
+  const result = await db.transaction(async (tx): Promise<InviteResult> => {
+    const [existingContact] = await tx.select({ id: user.id }).from(contact).innerJoin(user, eq(user.id, contact.contactId)).where(and(eq(contact.ownerId, sender.id), eq(user.email, email)))
+    if (existingContact)
+      return { kind: 'already_contact', email }
+    await lockRequests(tx, sender.id)
+    const plan = await planStranger(tx, sender, email)
+    switch (plan.kind) {
+      case 'blocked':
+        throw new UserError(plan.problem)
+      case 'connected':
+        return plan
+      case 'existing':
+        return { kind: 'request', email, state: plan.state, existing: true }
+      case 'new': {
+        const problem = await checkRequestQuota(tx, sender.id, 1)
+        if (problem)
+          throw new UserError(problem)
+        created = await createEmailRequest(tx, sender.id, email, plan.recipientId)
+        return { kind: 'request', email, state: plan.state, existing: false }
+      }
+    }
+  })
+  if (created)
+    mailRequests(sender, [created])
+  return result
+}
+
+export interface ReceivedRequest {
+  id: string
+  from: { name: string, email: string }
+  createdAt: Date
+  waiting: number
+  subjects: string[]
+}
+
+/** Pending requests by email addressed to the user, with the subjects of the messages waiting on them. */
+export async function receivedRequests(me: Person): Promise<ReceivedRequest[]> {
+  const rows = await db.select({
+    id: contactRequest.id,
+    name: user.name,
+    email: user.email,
+    createdAt: contactRequest.createdAt,
+    waiting: waitingMessages,
+  })
+    .from(contactRequest)
+    .innerJoin(user, eq(user.id, contactRequest.fromId))
+    .where(and(eq(contactRequest.kind, 'email'), addressedTo(me), live))
+    .orderBy(desc(contactRequest.createdAt))
+  const subjects = rows.length
+    ? await db.select({ requestId: messageRecipient.requestId, subject: message.subject })
+        .from(messageRecipient)
+        .innerJoin(message, eq(message.id, messageRecipient.messageId))
+        .where(and(inArray(messageRecipient.requestId, rows.map(r => r.id)), eq(messageRecipient.state, 'pending_contact'), gt(message.expiresAt, sql`now()`)))
+        .orderBy(asc(message.createdAt))
+    : []
+  return rows.map(row => ({
+    id: row.id,
+    from: { name: row.name, email: row.email },
+    createdAt: row.createdAt,
+    waiting: row.waiting,
+    subjects: subjects.filter(s => s.requestId === row.id).map(s => s.subject),
+  }))
+}
+
+export interface ContactBook {
+  contacts: { name: string, email: string, since: Date }[]
+  received: ReceivedRequest[]
+  sent: { email: string, createdAt: Date, expiresAt: Date, waiting: number }[]
+  openLinks: number
+}
+
+export async function listContacts(userId: string): Promise<ContactBook> {
+  const me = await getUser(userId)
+  const contacts = await db.select({ name: user.name, email: user.email, since: contact.createdAt })
+    .from(contact)
+    .innerJoin(user, eq(user.id, contact.contactId))
+    .where(eq(contact.ownerId, me.id))
+    .orderBy(asc(sql`lower(${user.name})`), asc(user.email))
+  const sent = await db.select({ email: contactRequest.toEmail, createdAt: contactRequest.createdAt, expiresAt: contactRequest.expiresAt, waiting: waitingMessages })
+    .from(contactRequest)
+    .where(and(eq(contactRequest.fromId, me.id), eq(contactRequest.kind, 'email'), live))
+    .orderBy(desc(contactRequest.createdAt))
+  const [links] = await db.select({ count: sql<number>`count(*)`.mapWith(Number) })
+    .from(contactRequest)
+    .where(and(eq(contactRequest.fromId, me.id), eq(contactRequest.kind, 'link'), live))
+  return {
+    contacts,
+    received: await receivedRequests(me),
+    sent: sent.map(row => ({ ...row, email: row.email! })),
+    openLinks: links?.count ?? 0,
+  }
+}
+
+export async function respondToRequest(userId: string, requestId: string, accept: boolean): Promise<{ from: Person, delivered: number }> {
+  const me = await getUser(userId)
+  const [request] = await db.select({ id: contactRequest.id, fromId: user.id, name: user.name, email: user.email })
+    .from(contactRequest)
+    .innerJoin(user, eq(user.id, contactRequest.fromId))
+    .where(and(eq(contactRequest.id, requestId), eq(contactRequest.kind, 'email'), addressedTo(me), live))
+  if (!request)
+    throw new UserError(`no pending contact request ${requestId}. list_contacts shows the ones waiting.`)
+  const from: Person = { id: request.fromId, name: request.name, email: request.email }
+  const delivered = await db.transaction(async (tx) => {
+    if (!accept) {
+      await decline(tx, request.id)
+      return 0
+    }
+    await tx.update(contactRequest).set({ toUserId: me.id }).where(eq(contactRequest.id, request.id))
+    return connect(tx, me, from)
+  })
+  return { from, delivered }
+}
+
+export interface InviteView {
+  kind: 'link' | 'email'
+  status: 'pending' | 'accepted' | 'declined' | 'expired'
+  from: { name: string, email: string }
+  toEmail: string | null
+  expiresAt: Date
+  subjects: string[]
+}
+
+async function findByToken(token: string) {
+  const [row] = await db.select({
+    id: contactRequest.id,
+    kind: contactRequest.kind,
+    status: contactRequest.status,
+    expired: sql<boolean>`${contactRequest.expiresAt} <= now()`,
+    expiresAt: contactRequest.expiresAt,
+    toEmail: contactRequest.toEmail,
+    fromId: user.id,
+    name: user.name,
+    email: user.email,
+  })
+    .from(contactRequest)
+    .innerJoin(user, eq(user.id, contactRequest.fromId))
+    .where(eq(contactRequest.tokenHash, hashToken(token)))
+  if (!row)
+    return undefined
+  return { ...row, status: row.status === 'pending' && row.expired ? 'expired' as const : row.status }
+}
+
+/** What the invitation page shows. Holding the token is enough to see it: it was mailed or handed to the reader. */
+export async function getInvite(token: string): Promise<InviteView | null> {
+  const row = await findByToken(token)
+  if (!row)
+    return null
+  const subjects = row.kind === 'email' && row.status === 'pending'
+    ? await db.select({ subject: message.subject })
+        .from(messageRecipient)
+        .innerJoin(message, eq(message.id, messageRecipient.messageId))
+        .where(and(eq(messageRecipient.requestId, row.id), eq(messageRecipient.state, 'pending_contact'), gt(message.expiresAt, sql`now()`)))
+        .orderBy(asc(message.createdAt))
+        .limit(5)
+    : []
+  return {
+    kind: row.kind,
+    status: row.status,
+    from: { name: row.name, email: row.email },
+    toEmail: row.toEmail,
+    expiresAt: row.expiresAt,
+    subjects: subjects.map(s => s.subject),
+  }
+}
+
+async function pendingByToken(token: string) {
+  const row = await findByToken(token)
+  if (!row)
+    throw new UserError('This invitation does not exist.')
+  if (row.status !== 'pending')
+    throw new UserError(row.status === 'expired' ? 'This invitation has expired.' : 'This invitation was already answered.')
+  return row
+}
+
+export async function acceptInvite(token: string, userId: string): Promise<{ from: Person, delivered: number }> {
+  const me = await getUser(userId)
+  const request = await pendingByToken(token)
+  if (request.fromId === me.id)
+    throw new UserError('This is your own invitation: send the link to the person you want to add.')
+  // A request by email holds messages addressed to that mailbox: only its owner may take them.
+  if (request.kind === 'email' && request.toEmail !== me.email.toLowerCase())
+    throw new UserError(`This request was sent to ${request.toEmail}. Sign in with that address to accept it.`)
+  const from: Person = { id: request.fromId, name: request.name, email: request.email }
+  const delivered = await db.transaction(async (tx) => {
+    // Addressing a link invitation to its reader puts it between the two of them, so connect() closes it.
+    await tx.update(contactRequest).set({ toUserId: me.id }).where(eq(contactRequest.id, request.id))
+    return connect(tx, me, from)
+  })
+  return { from, delivered }
+}
+
+export async function declineInvite(token: string): Promise<void> {
+  const request = await pendingByToken(token)
+  await db.transaction(tx => decline(tx, request.id))
+}
