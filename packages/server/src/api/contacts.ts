@@ -7,15 +7,15 @@ import {
   invite,
   listContacts,
   removeContact,
-  renameContact,
   respondToRequest,
   unblockUser,
+  updateContact,
   withdrawRequest,
 } from '../contacts/service.ts'
 import { requireUser, sameOrigin } from './session.ts'
 
 const inviteBody = z.object({ email: z.string().trim().min(1) })
-const renameBody = z.object({ alias: z.string().nullable() })
+const contactBody = z.object({ alias: z.string().nullable().optional(), note: z.string().nullable().optional() })
 const unblockBody = z.object({ email: z.string().trim().min(1) })
 
 const iso = (date: Date) => date.toISOString()
@@ -70,12 +70,12 @@ export const contactsRoute = new Hono()
     await withdrawRequest(c.get('userId'), c.req.param('id'))
     return c.json({ ok: true as const }, 200)
   })
-  // The name only the user sees for this contact; null or empty clears it.
+  // What only the user sees about this contact: the name they gave them and their note. Null or empty clears either.
   .patch('/people/:id', sameOrigin, validator('json', (value, c) => {
-    const parsed = renameBody.safeParse(value)
-    return parsed.success ? parsed.data : c.json({ error: 'Invalid name.' }, 400)
+    const parsed = contactBody.safeParse(value)
+    return parsed.success ? parsed.data : c.json({ error: 'Invalid contact details.' }, 400)
   }), async (c) => {
-    return c.json(await renameContact(c.get('userId'), c.req.param('id'), c.req.valid('json').alias), 200)
+    return c.json(await updateContact(c.get('userId'), c.req.param('id'), c.req.valid('json')), 200)
   })
   .delete('/people/:id', sameOrigin, async (c) => {
     await removeContact(c.get('userId'), c.req.param('id'))

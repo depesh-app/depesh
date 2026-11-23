@@ -12,6 +12,9 @@ export const contact = pgTable('contact', {
   contactId: text('contact_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   // The name the owner gave this contact (20261123220000_add_contact_alias.ts). Only the owner sees it.
   alias: text('alias'),
+  // The owner's private note about this contact (20261124090000_add_contact_note.ts): context for their agent, which
+  // can read it but never write it.
+  note: text('note'),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
 }, table => [
   primaryKey({ columns: [table.ownerId, table.contactId] }),

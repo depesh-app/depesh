@@ -36,8 +36,9 @@ export async function removeContact(id: string) {
 }
 
 /** The name only the user sees for this contact; null clears it. */
-export async function renameContact(id: string, alias: string | null) {
-  return json(await contacts.people[':id'].$patch({ param: { id }, json: { alias } }))
+/** What only the user sees about a contact: the name they give them and their note. Null clears either. */
+export async function updateContact(id: string, changes: { alias?: string | null, note?: string | null }) {
+  return json(await contacts.people[':id'].$patch({ param: { id }, json: changes }))
 }
 
 export async function block(id: string) {

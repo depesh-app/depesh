@@ -34,7 +34,7 @@ beforeAll(async () => {
 
 describe('names the user gives contacts', () => {
   it('renames a contact, and sends to that name', async () => {
-    expect(await (await rename(olga, paulMartin.userId, '  Paul   compta ')).json()).toEqual({ alias: 'Paul compta' })
+    expect(await (await rename(olga, paulMartin.userId, '  Paul   compta ')).json()).toEqual({ alias: 'Paul compta', note: null })
     expect((await contactsOf(olga)).find(c => c.id === paulMartin.userId)?.alias).toBe('Paul compta')
     // Only the owner sees it.
     expect((await contactsOf(paulMartin)).find(c => c.id === olga.userId)?.alias).toBeNull()
@@ -73,12 +73,12 @@ describe('names the user gives contacts', () => {
   })
 
   it('clears the name', async () => {
-    expect(await (await rename(olga, paulMartin.userId, '')).json()).toEqual({ alias: null })
+    expect(await (await rename(olga, paulMartin.userId, '')).json()).toEqual({ alias: null, note: null })
     expect((await contactsOf(olga)).find(c => c.id === paulMartin.userId)?.alias).toBeNull()
   })
 
   it('cannot be changed by an agent', async () => {
     const { tools } = await jsonRpcResult(await mcpCall(olga.token, 'tools/list'))
-    expect(tools.map((tool: { name: string }) => tool.name).filter((name: string) => /rename|alias|block|remove/.test(name))).toEqual([])
+    expect(tools.map((tool: { name: string }) => tool.name).filter((name: string) => /rename|alias|note|block|remove/.test(name))).toEqual([])
   })
 })

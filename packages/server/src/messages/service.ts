@@ -462,8 +462,9 @@ export interface MessageView {
   body: string
   createdAt: Date
   fromMe: boolean
-  sender: { name: string, email: string, alias: string | null, contactSince: Date | null }
-  recipients: { name: string, email: string, alias: string | null, isMe: boolean, state: 'pending_contact' | 'delivered' }[]
+  /** `alias` and `note` are the user's own, about their contacts. */
+  sender: { name: string, email: string, alias: string | null, note: string | null, contactSince: Date | null }
+  recipients: { name: string, email: string, alias: string | null, note: string | null, isMe: boolean, state: 'pending_contact' | 'delivered' }[]
   /** Set when the user received it. */
   received: { readAt: Date | null, doneAt: Date | null } | null
   files: AttachmentInfo[]
@@ -511,11 +512,11 @@ export async function getMessage(userId: string, id: string, includeThread: bool
     .leftJoin(user, eq(user.id, messageRecipient.recipientId))
     .where(inArray(messageRecipient.messageId, ids))
 
-  // The user's own contact rows for everyone in these messages: since when, and the name the user gave them.
+  // The user's own contact rows for everyone in these messages: since when, the name the user gave them, their note.
   const people = [...new Set([...rows.map(row => row.senderId), ...recipientRows.map(r => r.recipientId)])]
     .filter((personId): personId is string => Boolean(personId) && personId !== userId)
   const contactRows = people.length
-    ? await db.select({ id: contact.contactId, since: contact.createdAt, alias: contact.alias }).from(contact).where(and(eq(contact.ownerId, userId), inArray(contact.contactId, people)))
+    ? await db.select({ id: contact.contactId, since: contact.createdAt, alias: contact.alias, note: contact.note }).from(contact).where(and(eq(contact.ownerId, userId), inArray(contact.contactId, people)))
     : []
   const contactOf = new Map(contactRows.map(row => [row.id, row]))
   const files = await listAttachments(ids)
@@ -534,12 +535,13 @@ export async function getMessage(userId: string, id: string, includeThread: bool
       body: row.body,
       createdAt: row.createdAt,
       fromMe: row.senderId === userId,
-      sender: { name: row.senderName, email: row.senderEmail, alias: contactOf.get(row.senderId)?.alias ?? null, contactSince: contactOf.get(row.senderId)?.since ?? null },
+      sender: { name: row.senderName, email: row.senderEmail, alias: contactOf.get(row.senderId)?.alias ?? null, note: contactOf.get(row.senderId)?.note ?? null, contactSince: contactOf.get(row.senderId)?.since ?? null },
       // A recipient who has not accepted yet is not a contact: their account name stays theirs.
       recipients: own.map(r => ({
         name: r.state === 'delivered' ? r.name ?? '' : '',
         email: r.email,
         alias: r.recipientId ? contactOf.get(r.recipientId)?.alias ?? null : null,
+        note: r.recipientId ? contactOf.get(r.recipientId)?.note ?? null : null,
         isMe: r.recipientId === userId,
         state: r.state,
       })),
