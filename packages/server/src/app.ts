@@ -9,6 +9,7 @@ import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
 import { contactsRoute } from './api/contacts.ts'
 import { filesRoute } from './api/files.ts'
+import { inboxRoute } from './api/inbox.ts'
 import { invitesRoute } from './api/invites.ts'
 import { redactPath, requestLogger } from './api/request-logger.ts'
 import { notificationsRoute, settingsRoute } from './api/settings.ts'
@@ -74,6 +75,7 @@ export const app = new Hono()
   .on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw))
   .route('/api/invites', invitesRoute)
   .route('/api/contacts', contactsRoute)
+  .route('/api/inbox', inboxRoute)
   .route('/api/settings', settingsRoute)
   .route('/api/notifications', notificationsRoute)
   .route('/files', filesRoute)

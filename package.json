@@ -19,7 +19,8 @@
     "lint:fix": "eslint . --fix",
     "test:integration": "pnpm --filter @depesh/server test:integration",
     "notify": "pnpm --filter @depesh/server notify",
-    "purge": "pnpm --filter @depesh/server purge"
+    "purge": "pnpm --filter @depesh/server purge",
+    "test": "pnpm --filter @depesh/web test"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",

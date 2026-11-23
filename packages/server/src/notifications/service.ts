@@ -115,7 +115,8 @@ function buildMail(items: Pending[]) {
       shortName: name || first.senderEmail,
       subjects: items.slice(0, LISTED_SUBJECTS).map(item => `"${defang(cleanLine(item.subject))}"`),
       count: items.length,
-      baseUrl: env.BASE_URL,
+      readUrl: items.length === 1 ? `${env.BASE_URL}/inbox/${first.messageId}` : `${env.BASE_URL}/inbox`,
+      connectUrl: `${env.BASE_URL}/connect`,
       unsubscribeUrl: unsubscribePageUrl(first.recipientId),
     }),
     headers: {

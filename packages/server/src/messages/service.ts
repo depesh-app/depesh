@@ -21,7 +21,7 @@ const MESSAGE_TTL = sql`now() + interval '90 days'`
 export type InboxStatus = 'open' | 'unread' | 'done' | 'all'
 
 export function notFound(id: string): UserError {
-  return new UserError(`no message ${id} in this inbox. It may have expired: messages are kept 90 days.`)
+  return new UserError(`no message ${id} in this inbox. It may have expired: messages are kept 90 days.`, 'message_not_found')
 }
 
 // Postgres text cannot hold NUL.
@@ -370,12 +370,42 @@ const STATUS_FILTERS: Record<InboxStatus, SQL | undefined> = {
   all: undefined,
 }
 
-export async function listInbox(userId: string, status: InboxStatus, limit: number): Promise<Inbox> {
-  const received = and(
+/** SQL condition on message_recipient joined with message: delivered to the user and not expired. */
+function receivedBy(userId: string): SQL {
+  return and(
     eq(messageRecipient.recipientId, userId),
     eq(messageRecipient.state, 'delivered'),
     gt(message.expiresAt, sql`now()`),
-  )
+  )!
+}
+
+export interface InboxCounts {
+  open: number
+  unread: number
+  /** Every message kept in the inbox, done ones included. */
+  total: number
+}
+
+export async function inboxCounts(userId: string): Promise<InboxCounts> {
+  const [counts] = await db.select({
+    open: sql<number>`count(*) filter (where ${messageRecipient.doneAt} is null)`.mapWith(Number),
+    unread: sql<number>`count(*) filter (where ${messageRecipient.doneAt} is null and ${messageRecipient.readAt} is null)`.mapWith(Number),
+    total: sql<number>`count(*)`.mapWith(Number),
+  })
+    .from(messageRecipient)
+    .innerJoin(message, eq(message.id, messageRecipient.messageId))
+    .where(receivedBy(userId))
+  return { open: counts?.open ?? 0, unread: counts?.unread ?? 0, total: counts?.total ?? 0 }
+}
+
+/** `before` is the id of the last message of the previous page. */
+export async function listInbox(userId: string, status: InboxStatus, limit: number, before?: string): Promise<Inbox> {
+  // Compared with the cursor's own row, not a timestamp sent back by the client: Postgres keeps microseconds, JS does not.
+  const after = before
+    ? sql`(${messageRecipient.deliveredAt}, ${messageRecipient.messageId}) < (
+        select cursor.delivered_at, cursor.message_id from ${messageRecipient} cursor
+        where cursor.message_id = ${before} and cursor.recipient_id = ${userId} and cursor.state = 'delivered')`
+    : undefined
   const rows = await db.select({
     id: message.id,
     threadId: message.threadId,
@@ -392,18 +422,11 @@ export async function listInbox(userId: string, status: InboxStatus, limit: numb
     .innerJoin(message, eq(message.id, messageRecipient.messageId))
     .innerJoin(user, eq(user.id, message.senderId))
     .leftJoin(contact, and(eq(contact.ownerId, userId), eq(contact.contactId, message.senderId)))
-    .where(and(received, STATUS_FILTERS[status]))
-    .orderBy(desc(messageRecipient.deliveredAt), desc(message.id))
+    .where(and(receivedBy(userId), STATUS_FILTERS[status], after))
+    .orderBy(desc(messageRecipient.deliveredAt), desc(messageRecipient.messageId))
     .limit(limit + 1)
 
-  const [counts] = await db.select({
-    open: sql<number>`count(*) filter (where ${messageRecipient.doneAt} is null)`.mapWith(Number),
-    unread: sql<number>`count(*) filter (where ${messageRecipient.doneAt} is null and ${messageRecipient.readAt} is null)`.mapWith(Number),
-  })
-    .from(messageRecipient)
-    .innerJoin(message, eq(message.id, messageRecipient.messageId))
-    .where(received)
-
+  const counts = await inboxCounts(userId)
   return {
     entries: rows.slice(0, limit).map(row => ({
       id: row.id,
@@ -416,8 +439,8 @@ export async function listInbox(userId: string, status: InboxStatus, limit: numb
       files: row.files,
     })),
     hasMore: rows.length > limit,
-    open: counts?.open ?? 0,
-    unread: counts?.unread ?? 0,
+    open: counts.open,
+    unread: counts.unread,
   }
 }
 
@@ -538,11 +561,49 @@ export async function markDone(userId: string, id: string): Promise<{ alreadyDon
     .from(messageRecipient)
     .where(and(eq(messageRecipient.messageId, id), eq(messageRecipient.recipientId, userId), eq(messageRecipient.state, 'delivered')))
   if (!row)
-    throw new UserError(`${id} is a message you sent: only received messages can be marked done.`)
+    throw new UserError(`${id} is a message you sent: only received messages can be marked done.`, 'message_sent_by_you')
   if (row.doneAt)
     return { alreadyDone: true }
   await db.update(messageRecipient)
     .set({ doneAt: sql`now()`, readAt: sql`coalesce(${messageRecipient.readAt}, now())` })
     .where(and(eq(messageRecipient.messageId, id), eq(messageRecipient.recipientId, userId)))
   return { alreadyDone: false }
+}
+
+/** Marks read every message of the thread the user received: the web shows the whole thread at once. */
+export async function markThreadRead(userId: string, id: string): Promise<void> {
+  const target = await findVisibleMessage(userId, id)
+  if (!target)
+    throw notFound(id)
+  const thread = db.select({ id: message.id }).from(message).where(and(eq(message.threadId, target.threadId), gt(message.expiresAt, sql`now()`)))
+  await db.update(messageRecipient)
+    .set({ readAt: sql`now()` })
+    .where(and(
+      inArray(messageRecipient.messageId, thread),
+      eq(messageRecipient.recipientId, userId),
+      eq(messageRecipient.state, 'delivered'),
+      isNull(messageRecipient.readAt),
+    ))
+}
+
+/** Puts a message marked done back in the open inbox. Web only: a misclick on "done" must be recoverable. */
+export async function reopen(userId: string, id: string): Promise<void> {
+  const found = await findVisibleMessage(userId, id)
+  if (!found)
+    throw notFound(id)
+  const reopened = await db.update(messageRecipient)
+    .set({ doneAt: null })
+    .where(and(eq(messageRecipient.messageId, id), eq(messageRecipient.recipientId, userId), eq(messageRecipient.state, 'delivered')))
+    .returning({ id: messageRecipient.messageId })
+  if (!reopened.length)
+    throw new UserError(`${id} is a message you sent: only received messages can be reopened.`, 'message_sent_by_you')
+}
+
+/** Whether the user can see the message carrying this file. */
+export async function canSeeAttachment(userId: string, attachmentId: string): Promise<boolean> {
+  const [row] = await db.select({ id: attachment.id })
+    .from(attachment)
+    .innerJoin(message, eq(message.id, attachment.messageId))
+    .where(and(eq(attachment.id, attachmentId), visibleTo(userId)))
+  return Boolean(row)
 }

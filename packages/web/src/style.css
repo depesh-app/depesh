@@ -123,3 +123,64 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Rendered message bodies (lib/markdown.ts): plain typography, no remote content. */
+@layer components {
+  .message-body {
+    @apply text-sm leading-relaxed break-words;
+  }
+  .message-body > * + * {
+    @apply mt-3;
+  }
+  .message-body :is(h1, h2, h3, h4, h5, h6) {
+    @apply font-semibold tracking-tight;
+  }
+  .message-body h1 {
+    @apply text-lg;
+  }
+  .message-body h2 {
+    @apply text-base;
+  }
+  .message-body :is(ul, ol) {
+    @apply space-y-1 pl-5;
+  }
+  .message-body ul {
+    @apply list-disc;
+  }
+  .message-body ol {
+    @apply list-decimal;
+  }
+  .message-body :is(li > ul, li > ol) {
+    @apply mt-1;
+  }
+  .message-body a {
+    @apply font-medium underline underline-offset-4;
+  }
+  .message-body .link-destination {
+    @apply text-xs text-muted-foreground;
+  }
+  .message-body blockquote {
+    @apply border-l-2 pl-3 text-muted-foreground;
+  }
+  .message-body code {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+  }
+  .message-body pre {
+    @apply overflow-x-auto rounded-md bg-muted p-3 text-xs;
+  }
+  .message-body pre code {
+    @apply bg-transparent p-0;
+  }
+  .message-body hr {
+    @apply border-t;
+  }
+  .message-body table {
+    @apply block w-max max-w-full overflow-x-auto border-collapse text-left;
+  }
+  .message-body :is(th, td) {
+    @apply border px-2 py-1;
+  }
+  .message-body th {
+    @apply font-semibold;
+  }
+}

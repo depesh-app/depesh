@@ -68,12 +68,14 @@ interface NotificationMailInput {
   subjects: string[]
   /** How many messages arrived in all. */
   count: number
-  baseUrl: string
+  /** The message itself when there is one, the inbox otherwise. */
+  readUrl: string
+  connectUrl: string
   unsubscribeUrl: string
 }
 
 export function notificationMail(locale: Locale, input: NotificationMailInput): { subject: string, text: string } {
-  const { who, shortName, subjects, count, baseUrl, unsubscribeUrl } = input
+  const { who, shortName, subjects, count, readUrl, connectUrl, unsubscribeUrl } = input
   const more = count - subjects.length
   if (locale === 'fr') {
     const summary = count === 1
@@ -84,8 +86,9 @@ export function notificationMail(locale: Locale, input: NotificationMailInput): 
       text: [
         summary,
         '',
-        'Demandez à votre agent IA (Claude, ChatGPT, Codex, Cursor...) de consulter votre boîte depesh.',
-        `Pas encore connecté ? C'est fait en une minute : ${baseUrl}/`,
+        `${count === 1 ? 'Lisez-le' : 'Lisez-les'} sur depesh : ${readUrl}`,
+        'Ou demandez à votre agent IA (Claude, ChatGPT, Codex, Cursor...) de consulter votre boîte depesh.',
+        `Pas encore d'agent connecté ? C'est fait en une minute : ${connectUrl}`,
         '',
         `Vous recevez ces mails parce que les notifications sont activées. Pour les désactiver : ${unsubscribeUrl}`,
       ].join('\n'),
@@ -99,8 +102,9 @@ export function notificationMail(locale: Locale, input: NotificationMailInput): 
     text: [
       summary,
       '',
-      'Ask your AI agent (Claude, ChatGPT, Codex, Cursor...) to check your depesh inbox.',
-      `Not connected yet? Set it up in a minute: ${baseUrl}/`,
+      `Read ${count === 1 ? 'it' : 'them'} on depesh: ${readUrl}`,
+      'Or ask your AI agent (Claude, ChatGPT, Codex, Cursor...) to check your depesh inbox.',
+      `No agent connected yet? Set one up in a minute: ${connectUrl}`,
       '',
       `You get these mails because notifications are on. Turn them off: ${unsubscribeUrl}`,
     ].join('\n'),

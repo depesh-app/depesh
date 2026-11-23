@@ -96,11 +96,16 @@ async function switchAccount(): Promise<void> {
           {{ t('invite.connectHint') }}
         </p>
         <Button as-child class="w-full">
-          <RouterLink :to="{ name: 'home' }">
+          <RouterLink :to="{ name: 'connect' }">
             {{ t('invite.connectAgent') }}
           </RouterLink>
         </Button>
       </template>
+      <Button v-if="delivered" as-child :variant="hasAgent ? 'default' : 'outline'" class="w-full">
+        <RouterLink :to="{ name: 'inbox' }">
+          {{ t('invite.openInbox') }}
+        </RouterLink>
+      </Button>
     </div>
     <p v-else-if="outcome === 'declined'" class="text-sm">
       {{ t('invite.declined', { sender }) }}

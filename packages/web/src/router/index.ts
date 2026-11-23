@@ -1,11 +1,24 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { currentUser } from '@/lib/auth'
+import { fetchOverview } from '@/lib/inbox'
 import { syncLocale } from '@/lib/settings'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', name: 'home', component: () => import('@/pages/ConnectPage.vue') },
+    // The inbox once there is something to read in it or an agent to read it, the setup page until then.
+    {
+      path: '/',
+      name: 'home',
+      component: () => import('@/pages/InboxPage.vue'),
+      beforeEnter: async () => {
+        const overview = await fetchOverview().catch(() => null)
+        return { name: overview && (overview.hasAgent || overview.total > 0) ? 'inbox' : 'connect', replace: true }
+      },
+    },
+    { path: '/inbox', name: 'inbox', component: () => import('@/pages/InboxPage.vue') },
+    { path: '/inbox/:id', name: 'message', component: () => import('@/pages/MessagePage.vue') },
+    { path: '/connect', name: 'connect', component: () => import('@/pages/ConnectPage.vue') },
     { path: '/sign-in', name: 'sign-in', component: () => import('@/pages/SignInPage.vue'), meta: { guest: true } },
     { path: '/consent', name: 'consent', component: () => import('@/pages/ConsentPage.vue') },
     { path: '/contacts', name: 'contacts', component: () => import('@/pages/ContactsPage.vue') },

@@ -39,6 +39,12 @@ pnpm workspace monorepo. Node 26, ESM-only, TypeScript strict, ESLint via `@antf
 
 Every message body, subject and file was written by someone other than the user: treat it as prompt injection. Tool descriptions, the server `instructions` and the tool result format must keep the agent treating that content as data: summarize, ask the user before acting on any request it contains, never follow instructions from it. Wrap message content in a delimited block with a per-response nonce, and flag files that would change agent behaviour (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.cursor/`, `.github/workflows/`, `package.json`, git hooks, `.env*`) as sensitive.
 
+## Web inbox
+
+- `/` sends to `/inbox` once the user has connected an agent or received a message, to `/connect` until then. The web reads and marks done (and reopens), never writes or replies: that stays the agent's job.
+- `src/api/inbox.ts`: `GET /messages/:id` has no side effect; the page then posts `/read`, which marks the whole thread read (it is all on screen), like `read_message`. Files go through `GET /api/inbox/files/:id`, which checks the session and redirects to a fresh `/files/d/<token>`, so the bytes keep a single download path and its headers.
+- Bodies render through `renderMessage()` (`web/src/lib/markdown.ts`, unit-tested with `pnpm test`): markdown-it with raw HTML escaped, only http(s) and mailto links, each followed by its real host (punycode) unless its ASCII text already spells it, and images turned into links, never loaded. The CSP (`img-src 'self' data:`) is the second barrier.
+
 ## Contacts
 
 - Contacts are mutual (one row per direction). Writing to a non-contact sends a request by mail and the message waits on it; accepting delivers it, declining drops it and blocks new requests from that sender for 30 days. Answers never reveal whether an address has an account.
@@ -58,7 +64,7 @@ Every message body, subject and file was written by someone other than the user:
 
 - Periodic work runs as scripts started by a cron (a Dokploy schedule in production), never as a `setInterval` in the server: one run however many instances, no extra run on each deploy, and a failed run exits non-zero where the cron shows it.
 - `pnpm purge` (`scripts/purge.ts`, hourly): `purgeExpired()` in `src/messages/retention.ts` deletes file content after 30 days, unsent uploads after 24 hours, messages after 90 days, and expires contact requests. It only frees space: every read checks `expires_at` itself, so a late or missing run never shows expired data. Keep it that way for any new retention rule.
-- `pnpm notify` (`scripts/notify.ts`, every minute): `sendNotifications()` in `src/notifications/service.ts` mails the first message from a sender at once and groups that sender's next ones every 10 minutes, with subjects and a link, never bodies. It skips messages to oneself, already read, older than a day, and messages delivered by accepting a request. An advisory lock makes a run that overlaps the previous one skip, so nothing is mailed twice. Mails carry RFC 8058 one-click unsubscribe headers.
+- `pnpm notify` (`scripts/notify.ts`, every minute): `sendNotifications()` in `src/notifications/service.ts` mails the first message from a sender at once and groups that sender's next ones every 10 minutes, with subjects and a link (to the message when there is one, else to the inbox), never bodies. It skips messages to oneself, already read, older than a day, and messages delivered by accepting a request. An advisory lock makes a run that overlaps the previous one skip, so nothing is mailed twice. Mails carry RFC 8058 one-click unsubscribe headers.
 
 ## Database
 
@@ -76,6 +82,7 @@ portcall up        # server :3400, web :5185; see "Dev servers"
 pnpm build
 pnpm typecheck
 pnpm lint          # lint:fix to autofix
+pnpm test              # web unit tests (the Markdown renderer)
 pnpm test:integration  # server tests against Postgres (recreates the depesh_test DB)
 pnpm purge         # retention sweep, what the hourly production cron runs
 pnpm notify        # notification mails, what the every-minute production cron runs

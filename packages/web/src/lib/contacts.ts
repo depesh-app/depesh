@@ -1,13 +1,4 @@
-import { api, errorOf } from '@/lib/api'
-
-type Success<R> = Extract<R, { ok: true }> extends { json: () => Promise<infer T> } ? T : never
-
-/** The typed body of a successful answer; the API's error message otherwise. */
-async function json<R extends Response>(res: R): Promise<Success<R>> {
-  if (!res.ok)
-    throw new Error(await errorOf(res))
-  return res.json() as Promise<Success<R>>
-}
+import { api, json } from '@/lib/api'
 
 const contacts = api.api.contacts
 

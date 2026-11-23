@@ -38,12 +38,14 @@ beforeAll(async () => {
 
 describe('notification mails', () => {
   it('mails the first message at once, then groups a sender\'s next ones every 10 minutes', async () => {
-    await send(nia, owen, 'Hello')
+    const hello = await send(nia, owen, 'Hello')
     const [first, ...others] = await notify(owen)
     expect(others).toHaveLength(0)
     expect(first!.subject).toBe('Nia www[.]evil[.]example sent you a message on depesh')
     expect(first!.text).toContain('Nia www[.]evil[.]example (nia@notify.test) sent you a message on depesh: "Hello".')
     expect(first!.text).not.toContain('BODY NEVER MAILED')
+    expect(first!.text).toContain(`Read it on depesh: ${BASE}/inbox/${hello}\n`)
+    expect(first!.text).toContain(`${BASE}/connect`)
     expect(first!.headers!['List-Unsubscribe']).toMatch(/^<http:\/\/localhost:5185\/api\/notifications\/unsubscribe\?token=[\w-]+\.[\w-]+>$/)
     expect(first!.headers!['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
 
@@ -65,6 +67,7 @@ describe('notification mails', () => {
     expect(rest).toHaveLength(0)
     expect(digest!.subject).toBe('Nia www[.]evil[.]example sent you 2 messages on depesh')
     expect(digest!.text).toContain('- "Second"\n- "Third"')
+    expect(digest!.text).toContain(`Read them on depesh: ${BASE}/inbox\n`)
     const marked = await db.select({ notifiedAt: messageRecipient.notifiedAt }).from(messageRecipient).where(inArray(messageRecipient.messageId, [second, third]))
     expect(marked.every(row => row.notifiedAt)).toBe(true)
 
