@@ -110,13 +110,14 @@ async function decline(tx: Tx, requestId: string): Promise<void> {
 
 export type StrangerPlan
   = | { kind: 'connected', person: Person, delivered: number }
-    | { kind: 'existing', requestId: string, recipientId: string | null, state: 'request_sent' | 'invited' }
-    | { kind: 'new', email: string, recipientId: string | null, state: 'request_sent' | 'invited' }
+    | { kind: 'existing', requestId: string, recipientId: string | null }
+    | { kind: 'new', email: string, recipientId: string | null }
     | { kind: 'blocked', problem: string }
 
 /**
  * What reaching a non-contact by email takes: nothing if they already asked (both sides consent, so they become
  * contacts), the pending request if there is one, a new request otherwise, unless they declined recently.
+ * The outcome never tells the sender whether the address has a depesh account.
  */
 export async function planStranger(tx: Tx, sender: Person, rawEmail: string): Promise<StrangerPlan> {
   const email = rawEmail.toLowerCase()
@@ -138,7 +139,6 @@ export async function planStranger(tx: Tx, sender: Person, rawEmail: string): Pr
   if (declined)
     return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.` }
 
-  const state = target ? 'request_sent' : 'invited'
   await tx.update(contactRequest).set({ status: 'expired' }).where(and(
     eq(contactRequest.fromId, sender.id),
     eq(contactRequest.toEmail, email),
@@ -152,8 +152,8 @@ export async function planStranger(tx: Tx, sender: Person, rawEmail: string): Pr
     eq(contactRequest.status, 'pending'),
   ))
   if (existing)
-    return { kind: 'existing', requestId: existing.id, recipientId: target?.id ?? null, state }
-  return { kind: 'new', email, recipientId: target?.id ?? null, state }
+    return { kind: 'existing', requestId: existing.id, recipientId: target?.id ?? null }
+  return { kind: 'new', email, recipientId: target?.id ?? null }
 }
 
 export interface CreatedRequest {
@@ -188,7 +188,7 @@ export type InviteResult
   = | { kind: 'link', url: string, expiresAt: Date }
     | { kind: 'already_contact', email: string }
     | { kind: 'connected', person: Person, delivered: number }
-    | { kind: 'request', email: string, state: 'request_sent' | 'invited', existing: boolean }
+    | { kind: 'request', email: string, existing: boolean }
 
 export async function invite(userId: string, rawEmail?: string): Promise<InviteResult> {
   const sender = await getUser(userId)
@@ -231,13 +231,13 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
       case 'connected':
         return plan
       case 'existing':
-        return { kind: 'request', email, state: plan.state, existing: true }
+        return { kind: 'request', email, existing: true }
       case 'new': {
         const problem = await checkRequestQuota(tx, sender.id, 1)
         if (problem)
           throw new UserError(problem)
         created = await createEmailRequest(tx, sender.id, email, plan.recipientId)
-        return { kind: 'request', email, state: plan.state, existing: false }
+        return { kind: 'request', email, existing: false }
       }
     }
   })

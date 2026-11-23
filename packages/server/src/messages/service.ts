@@ -116,7 +116,7 @@ export interface SendInput {
   replyTo?: string
 }
 
-export type RecipientState = 'delivered' | 'request_sent' | 'invited'
+export type RecipientState = 'delivered' | 'request_sent'
 
 export interface SentRecipient {
   /** Empty for a non-contact: their name is not the sender's to see. */
@@ -188,7 +188,7 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
     if (strangers.length) {
       await lockRequests(tx, sender.id)
       const problems: string[] = []
-      const waiting: { email: string, recipientId: string | null, state: 'request_sent' | 'invited', requestId?: string }[] = []
+      const waiting: { email: string, recipientId: string | null, requestId?: string }[] = []
       for (const email of strangers) {
         const plan = await planStranger(tx, sender, email)
         if (plan.kind === 'blocked')
@@ -196,7 +196,7 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
         else if (plan.kind === 'connected')
           deliver(plan.person)
         else
-          waiting.push({ email, recipientId: plan.recipientId, state: plan.state, requestId: plan.kind === 'existing' ? plan.requestId : undefined })
+          waiting.push({ email, recipientId: plan.recipientId, requestId: plan.kind === 'existing' ? plan.requestId : undefined })
       }
       const quota = await checkRequestQuota(tx, sender.id, waiting.filter(w => !w.requestId).length)
       if (quota)
@@ -213,7 +213,7 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
           requestId = request.id
         }
         rows.push({ messageId: id, recipientId: entry.recipientId, recipientEmail: entry.email, state: 'pending_contact', requestId })
-        result.push({ name: '', email: entry.email, state: entry.state, existingRequest: Boolean(entry.requestId) })
+        result.push({ name: '', email: entry.email, state: 'request_sent', existingRequest: Boolean(entry.requestId) })
       }
     }
 

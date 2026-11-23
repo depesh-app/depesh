@@ -1,5 +1,5 @@
 import { sendMail } from '../lib/mailer.ts'
-import { cleanLine, cleanName, formatDay } from '../lib/text.ts'
+import { cleanLine, cleanName, defang, formatDay } from '../lib/text.ts'
 
 interface RequestMail {
   sender: { name: string, email: string }
@@ -11,10 +11,11 @@ interface RequestMail {
 }
 
 export function sendRequestMail({ sender, to, url, expiresAt, subject }: RequestMail): void {
-  const name = cleanName(sender.name)
+  // The verified address is depesh's to show as is; the name and subject are the sender's, defanged.
+  const name = defang(cleanName(sender.name))
   const who = name ? `${name} (${sender.email})` : sender.email
   const intro = subject
-    ? `${who} wants to add you as a contact on depesh and sent you a message: "${cleanLine(subject)}".`
+    ? `${who} wants to add you as a contact on depesh and sent you a message: "${defang(cleanLine(subject))}".`
     : `${who} wants to add you as a contact on depesh.`
   sendMail({
     to,

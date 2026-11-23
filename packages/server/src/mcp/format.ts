@@ -21,14 +21,12 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
 
+// Same wording whether or not the address has an account: the sender must not learn who uses depesh.
 const STATE_TEXT = {
   delivered: () => 'delivered',
   request_sent: (existing: boolean) => existing
     ? 'not a contact yet: a contact request is already pending, this message waits with it until they accept'
-    : 'not a contact yet: a contact request was mailed to them, the message is delivered once they accept',
-  invited: (existing: boolean) => existing
-    ? 'not on depesh yet: an invitation is already pending, this message waits with it until they join and accept'
-    : 'not on depesh yet: an invitation was mailed to them, the message is delivered once they join and accept',
+    : 'not a contact yet: a contact request was mailed to them (with an invitation to join depesh if needed), the message is delivered once they accept',
 } as const
 
 export function formatSent(result: SendResult): string {
@@ -115,9 +113,7 @@ export function formatInvite(result: InviteResult): string {
     case 'request':
       if (result.existing)
         return `A contact request to ${result.email} is already pending. No new mail was sent.`
-      return result.state === 'invited'
-        ? `${result.email} is not on depesh yet: an invitation was mailed to them. They become a contact once they join and accept.`
-        : `A contact request was mailed to ${result.email}. They become a contact once they accept.`
+      return `A contact request was mailed to ${result.email} (with an invitation to join depesh if needed). They become a contact once they accept.`
   }
 }
 

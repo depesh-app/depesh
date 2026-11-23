@@ -107,7 +107,8 @@ describe('sending to a non-contact', () => {
 
   it('invites someone without an account, who joins and accepts on the web', async () => {
     const sent = await ana.call('send_message', { to: ['dan@contacts.test'], subject: 'Welcome', body: 'Hello Dan' })
-    expect(sent.text).toContain('dan@contacts.test: invited')
+    // Same answer as for an address with an account.
+    expect(sent.text).toContain('dan@contacts.test: request_sent (not a contact yet: a contact request was mailed to them')
     const token = tokenOf(mailsTo('dan@contacts.test')[0]!)
 
     const view = await request(`/api/invites/${token}`)
@@ -146,6 +147,16 @@ describe('sending to a non-contact', () => {
 
     expect((await answerInvite(token, 'decline')).status).toBe(200)
     expect((await request(`/api/invites/${token}`).then(res => res.json()) as { status: string }).status).toBe('declined')
+  })
+
+  it('defangs links in the sender\'s name and subject before mailing them', async () => {
+    const lou = await connectAgent('lou@contacts.test', 'PayPal Security www.evil.example')
+    await lou.call('send_message', { to: ['mia@contacts.test'], subject: 'Account locked, go to https://evil.example/login', body: 'x' })
+    const [mail] = mailsTo('mia@contacts.test')
+    expect(mail!.subject).toBe('PayPal Security www[.]evil[.]example sent you a message on depesh')
+    expect(mail!.text).toContain('PayPal Security www[.]evil[.]example (lou@contacts.test)')
+    expect(mail!.text).toContain('"Account locked, go to https[:]//evil[.]example/login"')
+    expect(mail!.text).not.toMatch(/evil\.example/)
   })
 
   it('connects at once when the other person already asked', async () => {
@@ -214,7 +225,7 @@ describe('limits and expiry', () => {
     expect(expired!.status).toBe('expired')
 
     const again = await ana.call('send_message', { to: ['kim@contacts.test'], subject: 'Second try', body: 'x' })
-    expect(again.text).toContain('an invitation was mailed to them')
+    expect(again.text).toContain('kim@contacts.test: request_sent')
     expect(mailsTo('kim@contacts.test')).toHaveLength(2)
   })
 })
