@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { currentUser, signOut } from '@/lib/auth'
 
 const router = useRouter()
+const { t } = useI18n()
 const email = ref('')
 
 onMounted(async () => {
@@ -12,9 +14,9 @@ onMounted(async () => {
 })
 
 const links = [
-  { name: 'home', label: 'Connect' },
-  { name: 'contacts', label: 'Contacts' },
-  { name: 'settings', label: 'Settings' },
+  { name: 'home', label: 'nav.connect' },
+  { name: 'contacts', label: 'nav.contacts' },
+  { name: 'settings', label: 'nav.settings' },
 ] as const
 
 async function leave(): Promise<void> {
@@ -31,14 +33,14 @@ async function leave(): Promise<void> {
       </RouterLink>
       <Button v-for="link in links" :key="link.name" as-child variant="ghost" size="sm">
         <RouterLink :to="{ name: link.name }" active-class="bg-accent text-accent-foreground">
-          {{ link.label }}
+          {{ t(link.label) }}
         </RouterLink>
       </Button>
     </nav>
     <div class="flex items-center gap-2 text-sm text-muted-foreground">
       <span class="truncate">{{ email }}</span>
       <Button variant="ghost" size="sm" @click="leave">
-        Sign out
+        {{ t('common.signOut') }}
       </Button>
     </div>
   </header>

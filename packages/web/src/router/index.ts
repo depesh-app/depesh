@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { currentUser } from '@/lib/auth'
+import { syncLocale } from '@/lib/settings'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -23,5 +24,6 @@ router.beforeEach(async (to) => {
     return user ? { name: 'home' } : undefined
   if (!user)
     return { name: 'sign-in', query: to.fullPath === '/' ? undefined : { redirect: to.fullPath } }
+  await syncLocale()
   return undefined
 })

@@ -84,7 +84,7 @@ app.onError((err, c) => {
   if (err instanceof HTTPException)
     return err.getResponse()
   if (err instanceof UserError)
-    return c.json({ error: err.message }, 409)
+    return c.json({ error: err.message, ...(err.code && { code: err.code, params: err.params }) }, 409)
   logger.error({ err, method: c.req.method, path: redactPath(c.req.path) }, 'request failed')
   Sentry.captureException(sanitizeError(err))
   return c.json({ error: 'Something went wrong. Try again.' }, 500)

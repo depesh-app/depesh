@@ -121,17 +121,17 @@ describe('settings api', () => {
 
   it('reads and updates the name and notifications', async () => {
     const res = await request('/api/settings', { headers: { cookie: pia.cookie } })
-    expect(await res.json()).toEqual({ name: 'Pia', email: 'pia@notify.test', emailNotifications: true })
+    expect(await res.json()).toEqual({ name: 'Pia', email: 'pia@notify.test', emailNotifications: true, locale: null })
 
     const updated = await patch(pia, { name: '  Pia   Lund ', emailNotifications: false })
-    expect(await updated.json()).toEqual({ name: 'Pia Lund', email: 'pia@notify.test', emailNotifications: false })
+    expect(await updated.json()).toEqual({ name: 'Pia Lund', email: 'pia@notify.test', emailNotifications: false, locale: null })
     expect((await owen.call('list_contacts')).text).toContain('Pia Lund <pia@notify.test>')
   })
 
   it('refuses names that pass for addresses, and requests without session or from another site', async () => {
     const bad = await patch(pia, { name: 'support@bank.com' })
     expect(bad.status).toBe(409)
-    expect(await bad.json()).toEqual({ error: 'Your name cannot contain "@", "<" or ">".' })
+    expect(await bad.json()).toEqual({ error: 'Your name cannot contain "@", "<" or ">".', code: 'name_characters' })
     expect((await patch(pia, { name: '   ' })).status).toBe(409)
     expect((await patch(null, { name: 'x' })).status).toBe(401)
     expect((await patch(pia, { name: 'x' }, 'https://evil.example')).status).toBe(403)

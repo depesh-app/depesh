@@ -8,6 +8,9 @@ import { contact, contactBlock, contactRequest, message, messageRecipient, user 
 import { env } from '../lib/env.ts'
 import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
+import { DEFAULT_LOCALE } from '../lib/locale.ts'
+import { logger } from '../lib/logger.ts'
+import { savedLocales } from '../settings/locale.ts'
 import { sendRequestMail } from './mail.ts'
 
 export const REQUEST_RULES = { perDay: 10, emailTtlDays: 30, linkTtlDays: 7, declineCooldownDays: 30 } as const
@@ -128,7 +131,7 @@ export type StrangerPlan
   = | { kind: 'connected', person: Person, delivered: number }
     | { kind: 'existing', requestId: string, recipientId: string | null }
     | { kind: 'new', email: string, recipientId: string | null }
-    | { kind: 'blocked', problem: string }
+    | { kind: 'blocked', problem: string, code: 'you_blocked' | 'request_unavailable' }
 
 /**
  * What reaching a non-contact by email takes: nothing if they already asked (both sides consent, so they become
@@ -142,10 +145,10 @@ export async function planStranger(tx: Tx, sender: Person, rawEmail: string): Pr
   if (target) {
     const block = await blockBetween(tx, sender.id, target.id)
     if (block === 'by_me')
-      return { kind: 'blocked', problem: `you blocked ${email}. Unblock them on the contacts page first.` }
+      return { kind: 'blocked', problem: `you blocked ${email}. Unblock them on the contacts page first.`, code: 'you_blocked' }
     // Worded like a declined request: being blocked is not the sender's to learn.
     if (block === 'by_them')
-      return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.` }
+      return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.`, code: 'request_unavailable' }
     const [reverse] = await tx.select({ id: contactRequest.id }).from(contactRequest).where(and(eq(contactRequest.fromId, target.id), addressedTo(sender), live))
     if (reverse)
       return { kind: 'connected', person: target, delivered: await connect(tx, sender, target) }
@@ -159,7 +162,7 @@ export async function planStranger(tx: Tx, sender: Person, rawEmail: string): Pr
   ))
   // No reason given: whether someone declined is theirs to tell.
   if (declined)
-    return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.` }
+    return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.`, code: 'request_unavailable' }
 
   await tx.update(contactRequest).set({ status: 'expired' }).where(and(
     eq(contactRequest.fromId, sender.id),
@@ -182,6 +185,8 @@ export interface CreatedRequest {
   id: string
   token: string
   toEmail: string
+  /** The account behind the address, when there is one. */
+  toUserId: string | null
   expiresAt: Date
 }
 
@@ -197,13 +202,28 @@ export async function createEmailRequest(tx: Tx, senderId: string, toEmail: stri
     kind: 'email',
     expiresAt: sql`now() + make_interval(days => ${REQUEST_RULES.emailTtlDays})`,
   }).returning({ expiresAt: contactRequest.expiresAt })
-  return { id, token, toEmail, expiresAt: row!.expiresAt }
+  return { id, token, toEmail, toUserId, expiresAt: row!.expiresAt }
 }
 
-/** Mails each new request once the transaction that created it has committed. */
-export function mailRequests(sender: Person, requests: CreatedRequest[], subject?: string): void {
-  for (const request of requests)
-    sendRequestMail({ sender, to: request.toEmail, url: inviteUrl(request.token), expiresAt: request.expiresAt, subject })
+/**
+ * Mails each new request once the transaction that created it has committed, in the recipient's language when they
+ * have an account that saved one, else in the sender's: they know each other, so it is the likeliest guess.
+ */
+export async function mailRequests(sender: Person, requests: CreatedRequest[], subject?: string): Promise<void> {
+  if (!requests.length)
+    return
+  try {
+    const recipients = requests.map(r => r.toUserId).filter((id): id is string => Boolean(id))
+    const locales = await savedLocales([sender.id, ...recipients])
+    for (const request of requests) {
+      const locale = (request.toUserId && locales.get(request.toUserId)) || locales.get(sender.id) || DEFAULT_LOCALE
+      sendRequestMail(locale, { sender, to: request.toEmail, url: inviteUrl(request.token), expiresAt: request.expiresAt, subject })
+    }
+  }
+  catch (err) {
+    // The requests are committed: a failed lookup must not turn a successful send into an error.
+    logger.error({ err }, 'could not mail contact requests')
+  }
 }
 
 export type InviteResult
@@ -221,7 +241,7 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
       await lockRequests(tx, sender.id)
       const problem = await checkRequestQuota(tx, sender.id, 1)
       if (problem)
-        throw new UserError(problem)
+        throw new UserError(problem, 'request_quota', { limit: REQUEST_RULES.perDay })
       const [row] = await tx.insert(contactRequest).values({
         id: newId('req'),
         fromId: sender.id,
@@ -236,9 +256,9 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
 
   const email = rawEmail.trim().toLowerCase()
   if (!isEmail(email))
-    throw new UserError(`${rawEmail} is not an email address.`)
+    throw new UserError(`${rawEmail} is not an email address.`, 'not_an_email', { email: rawEmail })
   if (email === sender.email.toLowerCase())
-    throw new UserError('that is your own address.')
+    throw new UserError('that is your own address.', 'own_address')
 
   let created: CreatedRequest | undefined
   const result = await db.transaction(async (tx): Promise<InviteResult> => {
@@ -249,7 +269,7 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
     const plan = await planStranger(tx, sender, email)
     switch (plan.kind) {
       case 'blocked':
-        throw new UserError(plan.problem)
+        throw new UserError(plan.problem, plan.code, { email })
       case 'connected':
         return plan
       case 'existing':
@@ -257,14 +277,14 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
       case 'new': {
         const problem = await checkRequestQuota(tx, sender.id, 1)
         if (problem)
-          throw new UserError(problem)
+          throw new UserError(problem, 'request_quota', { limit: REQUEST_RULES.perDay })
         created = await createEmailRequest(tx, sender.id, email, plan.recipientId)
         return { kind: 'request', email, existing: false }
       }
     }
   })
   if (created)
-    mailRequests(sender, [created])
+    await mailRequests(sender, [created])
   return result
 }
 
@@ -359,7 +379,7 @@ export async function withdrawRequest(userId: string, requestId: string): Promis
       .where(and(eq(contactRequest.id, requestId), eq(contactRequest.fromId, userId), eq(contactRequest.status, 'pending')))
       .returning({ id: contactRequest.id })
     if (!withdrawn)
-      throw new UserError('This request is no longer pending.')
+      throw new UserError('This request is no longer pending.', 'request_not_pending')
     await tx.delete(messageRecipient).where(and(eq(messageRecipient.requestId, requestId), eq(messageRecipient.state, 'pending_contact')))
   })
 }
@@ -373,7 +393,7 @@ export async function removeContact(userId: string, contactId: string): Promise<
     ))
     .returning({ ownerId: contact.ownerId })
   if (!removed.length)
-    throw new UserError('This person is not one of your contacts.')
+    throw new UserError('This person is not one of your contacts.', 'not_a_contact')
 }
 
 /**
@@ -382,7 +402,7 @@ export async function removeContact(userId: string, contactId: string): Promise<
  */
 export async function blockUser(userId: string, otherId: string): Promise<void> {
   if (userId === otherId)
-    throw new UserError('You cannot block yourself.')
+    throw new UserError('You cannot block yourself.', 'block_self')
   const me = await getUser(userId)
   const [other] = await db.select({ id: user.id, email: user.email }).from(user).where(eq(user.id, otherId))
   if (!other)
@@ -416,7 +436,7 @@ export async function blockRequester(userId: string, requestId: string): Promise
     .from(contactRequest)
     .where(and(eq(contactRequest.id, requestId), eq(contactRequest.kind, 'email'), addressedTo(me), eq(contactRequest.status, 'pending')))
   if (!request)
-    throw new UserError('This request is no longer pending.')
+    throw new UserError('This request is no longer pending.', 'request_not_pending')
   await blockUser(userId, request.fromId)
 }
 
@@ -425,7 +445,7 @@ export async function unblockUser(userId: string, otherId: string): Promise<void
     .where(and(eq(contactBlock.blockerId, userId), eq(contactBlock.blockedId, otherId)))
     .returning({ blockedId: contactBlock.blockedId })
   if (!removed.length)
-    throw new UserError('This person is not blocked.')
+    throw new UserError('This person is not blocked.', 'not_blocked')
 }
 
 export async function respondToRequest(userId: string, requestId: string, accept: boolean): Promise<{ from: Person, delivered: number }> {
@@ -435,7 +455,7 @@ export async function respondToRequest(userId: string, requestId: string, accept
     .innerJoin(user, eq(user.id, contactRequest.fromId))
     .where(and(eq(contactRequest.id, requestId), eq(contactRequest.kind, 'email'), addressedTo(me), live))
   if (!request)
-    throw new UserError(`no pending contact request ${requestId}: it may have been answered, withdrawn or expired.`)
+    throw new UserError(`no pending contact request ${requestId}: it may have been answered, withdrawn or expired.`, 'request_not_pending')
   const from: Person = { id: request.fromId, name: request.name, email: request.email }
   const delivered = await db.transaction(async (tx) => {
     if (!accept) {
@@ -503,9 +523,9 @@ export async function getInvite(token: string): Promise<InviteView | null> {
 async function pendingByToken(token: string) {
   const row = await findByToken(token)
   if (!row)
-    throw new UserError('This invitation does not exist.')
+    throw new UserError('This invitation does not exist.', 'invite_not_found')
   if (row.status !== 'pending')
-    throw new UserError(row.status === 'expired' ? 'This invitation has expired.' : 'This invitation was already answered.')
+    throw new UserError(row.status === 'expired' ? 'This invitation has expired.' : 'This invitation was already answered.', row.status === 'expired' ? 'invite_expired' : 'invite_answered')
   return row
 }
 
@@ -513,13 +533,13 @@ export async function acceptInvite(token: string, userId: string): Promise<{ fro
   const me = await getUser(userId)
   const request = await pendingByToken(token)
   if (request.fromId === me.id)
-    throw new UserError('This is your own invitation: send the link to the person you want to add.')
+    throw new UserError('This is your own invitation: send the link to the person you want to add.', 'invite_own')
   // A request by email holds messages addressed to that mailbox: only its owner may take them.
   if (request.kind === 'email' && request.toEmail !== me.email.toLowerCase())
-    throw new UserError(`This request was sent to ${request.toEmail}. Sign in with that address to accept it.`)
+    throw new UserError(`This request was sent to ${request.toEmail}. Sign in with that address to accept it.`, 'invite_wrong_mailbox', { email: request.toEmail! })
   const block = await blockBetween(db, me.id, request.fromId)
   if (block === 'by_them')
-    throw new UserError('This invitation is no longer valid.')
+    throw new UserError('This invitation is no longer valid.', 'invite_invalid')
   const from: Person = { id: request.fromId, name: request.name, email: request.email }
   const delivered = await db.transaction(async (tx) => {
     // Accepting someone's invitation is an explicit choice: it lifts a block the reader had set on them.

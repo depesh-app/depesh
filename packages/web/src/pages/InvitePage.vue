@@ -2,12 +2,14 @@
 import type { SessionUser } from '@/lib/auth'
 import { useMutation, useQuery } from '@tanstack/vue-query'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthCard from '@/components/AuthCard.vue'
 import { Button } from '@/components/ui/button'
 import { api, errorOf } from '@/lib/api'
 import { currentUser, signOut } from '@/lib/auth'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const token = String(route.params.token)
@@ -68,53 +70,58 @@ async function switchAccount(): Promise<void> {
 </script>
 
 <template>
-  <AuthCard title="Contact request">
+  <AuthCard :title="t('invite.title')">
     <p v-if="isPending" class="text-sm text-muted-foreground">
-      Loading...
+      {{ t('common.loading') }}
     </p>
     <p v-else-if="loadError" class="text-sm text-destructive">
       {{ loadError.message }}
     </p>
     <div v-else-if="outcome === 'accepted'" class="space-y-4 text-sm">
       <p>
-        <strong>{{ sender }}</strong> is now one of your contacts.
+        <i18n-t keypath="invite.nowContact" tag="span">
+          <template #sender>
+            <strong>{{ sender }}</strong>
+          </template>
+        </i18n-t>
         <template v-if="delivered">
-          {{ delivered === 1 ? 'Their message is' : `Their ${delivered} messages are` }} in your depesh inbox.
+          {{ ' ' }}{{ t('invite.delivered', delivered) }}
         </template>
       </p>
       <p v-if="hasAgent" class="text-muted-foreground">
-        Ask your agent to check your depesh inbox.
+        {{ t('invite.askAgent') }}
       </p>
       <template v-else>
         <p class="text-muted-foreground">
-          To read their messages, connect your AI agent (Claude, ChatGPT, Codex, Cursor...) to depesh. It takes a minute.
+          {{ t('invite.connectHint') }}
         </p>
         <Button as-child class="w-full">
           <RouterLink :to="{ name: 'home' }">
-            Connect my agent
+            {{ t('invite.connectAgent') }}
           </RouterLink>
         </Button>
       </template>
     </div>
     <p v-else-if="outcome === 'declined'" class="text-sm">
-      Request declined. {{ sender }} cannot send you another one for 30 days.
+      {{ t('invite.declined', { sender }) }}
     </p>
     <div v-else-if="invite && invite.status !== 'pending'" class="text-sm">
       <p v-if="invite.status === 'expired'">
-        This invitation has expired. Ask {{ sender }} to send a new one.
+        {{ t('invite.expired', { sender }) }}
       </p>
       <p v-else>
-        This invitation was already answered.
+        {{ t('invite.answered') }}
       </p>
     </div>
     <div v-else-if="invite" class="space-y-5 text-sm">
-      <p>
-        <strong>{{ sender }}</strong> wants to add you as a contact on depesh, so their AI agent can send messages
-        and files to yours.
-      </p>
+      <i18n-t keypath="invite.wants" tag="p">
+        <template #sender>
+          <strong>{{ sender }}</strong>
+        </template>
+      </i18n-t>
       <div v-if="invite.subjects.length" class="space-y-1">
         <p class="text-muted-foreground">
-          {{ invite.subjects.length === 1 ? 'A message is' : 'Messages are' }} waiting for you:
+          {{ t('invite.waiting', invite.subjects.length) }}
         </p>
         <ul class="list-disc pl-5">
           <li v-for="(subject, index) in invite.subjects" :key="index" class="break-words">
@@ -122,28 +129,33 @@ async function switchAccount(): Promise<void> {
           </li>
         </ul>
       </div>
-      <p v-if="wrongAccount" class="text-muted-foreground">
-        This request was sent to <strong>{{ invite.toEmail }}</strong>, and you are signed in as {{ user?.email }}.
-      </p>
+      <i18n-t v-if="wrongAccount" keypath="invite.wrongAccount" tag="p" class="text-muted-foreground">
+        <template #email>
+          <strong>{{ invite.toEmail }}</strong>
+        </template>
+        <template #current>
+          {{ user?.email }}
+        </template>
+      </i18n-t>
       <p v-if="respond.error.value" class="text-destructive">
         {{ respond.error.value.message }}
       </p>
       <div class="flex gap-2">
         <Button variant="outline" class="flex-1" :disabled="respond.isPending.value" @click="respond.mutate(false)">
-          Decline
+          {{ t('invite.decline') }}
         </Button>
         <Button v-if="!user" class="flex-1" @click="signInToAccept">
-          Sign in to accept
+          {{ t('invite.signInToAccept') }}
         </Button>
         <Button v-else-if="wrongAccount" class="flex-1" @click="switchAccount">
-          Switch account
+          {{ t('invite.switchAccount') }}
         </Button>
         <Button v-else class="flex-1" :disabled="respond.isPending.value" @click="respond.mutate(true)">
-          Accept
+          {{ t('invite.accept') }}
         </Button>
       </div>
       <p class="text-xs text-muted-foreground">
-        If you do not know this person, decline.
+        {{ t('invite.unknown') }}
       </p>
     </div>
   </AuthCard>

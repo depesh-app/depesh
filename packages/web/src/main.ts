@@ -1,6 +1,7 @@
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createApp } from 'vue'
 import App from './App.vue'
+import { i18n } from './i18n'
 import { initSentry } from './lib/sentry'
 import { router } from './router'
 import './style.css'
@@ -11,4 +12,4 @@ const queryClient = new QueryClient({
 
 const app = createApp(App)
 initSentry(app)
-app.use(router).use(VueQueryPlugin, { queryClient }).mount('#app')
+app.use(i18n).use(router).use(VueQueryPlugin, { queryClient }).mount('#app')

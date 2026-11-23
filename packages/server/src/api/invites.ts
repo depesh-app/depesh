@@ -8,7 +8,7 @@ export const invitesRoute = new Hono()
   .get('/:token', async (c) => {
     const invite = await getInvite(c.req.param('token'))
     if (!invite)
-      return c.json({ error: 'This invitation does not exist.' }, 404)
+      return c.json({ error: 'This invitation does not exist.', code: 'invite_not_found' }, 404)
     return c.json({ ...invite, expiresAt: invite.expiresAt.toISOString() }, 200, { 'Cache-Control': 'no-store' })
   })
   .post('/:token/accept', sameOrigin, requireUser, async (c) => {

@@ -19,6 +19,13 @@ pnpm workspace monorepo. Node 26, ESM-only, TypeScript strict, ESLint via `@antf
   - Add shadcn components through the CLI (`pnpm dlx shadcn-vue@latest add <name> --yes` from `packages/web`), never by hand. Run `pnpm lint:fix` afterwards.
 - One origin serves everything: the web app, `/api`, `/api/auth/*` (better-auth), OAuth discovery under `/.well-known/*` and `/mcp`.
 
+## Languages
+
+- The web app and the mails exist in English and French. Web texts live in `packages/web/src/i18n/{en,fr}.ts` (vue-i18n); `fr.ts` is typed from `en.ts`, so a missing key fails typecheck. vue-i18n reads `@ { } | $` as syntax: pass emails and the like as parameters. Mails live in `packages/server/src/lib/mail-texts.ts`.
+- The language comes from the browser, then from the account once signed in (`user_settings.locale`, set from Settings, or saved from the browser on first visit). Mails follow the recipient's saved language; a contact request to someone unknown uses the sender's; the sign-in mail uses the page's.
+- MCP tool descriptions, results and the anti-injection wording stay in English: models read them, and agents already answer in the user's language.
+- Errors the web app shows carry a `code` (and `params`) next to the English `error`: `UserError(message, code, params)`. Add the code to `errors` in both locale files; an unknown code falls back to the English message.
+
 ## Auth and MCP
 
 - better-auth with magic link only (`src/auth/index.ts`). Mails go through `src/lib/mailer.ts` (SMTP, Resend in production); without SMTP they are logged, links included.

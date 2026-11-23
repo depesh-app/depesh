@@ -1,8 +1,11 @@
+import type { Locale } from '../lib/locale.ts'
 import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '../db/index.ts'
 import { message, messageRecipient, user, userSettings } from '../db/schemas/index.ts'
 import { env } from '../lib/env.ts'
+import { DEFAULT_LOCALE } from '../lib/locale.ts'
+import { notificationMail } from '../lib/mail-texts.ts'
 import { deliverMail } from '../lib/mailer.ts'
 import { cleanLine, cleanName, defang } from '../lib/text.ts'
 import { oneClickUnsubscribeUrl, unsubscribePageUrl } from '../settings/service.ts'
@@ -21,6 +24,8 @@ interface Pending {
   senderName: string
   senderEmail: string
   subject: string
+  /** The recipient's language, null until they saved one. */
+  locale: Locale | null
 }
 
 /**
@@ -38,6 +43,7 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
     senderName: senderUser.name,
     senderEmail: senderUser.email,
     subject: message.subject,
+    locale: userSettings.locale,
   })
     .from(messageRecipient)
     .innerJoin(message, eq(message.id, messageRecipient.messageId))
@@ -78,7 +84,7 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
   let mails = 0
   let messages = 0
   for (const items of groups.values()) {
-    const delivered = await deliverMail(notificationMail(items))
+    const delivered = await deliverMail(buildMail(items))
     if (!delivered)
       continue
     await db.update(messageRecipient)
@@ -93,27 +99,20 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
   return { mails, messages }
 }
 
-function notificationMail(items: Pending[]) {
+function buildMail(items: Pending[]) {
   const first = items[0]!
   // The sender chose their name and subjects; the mail goes out from depesh's domain.
   const name = defang(cleanName(first.senderName))
-  const who = name ? `${name} (${first.senderEmail})` : first.senderEmail
-  const subjects = items.slice(0, LISTED_SUBJECTS).map(item => `"${defang(cleanLine(item.subject))}"`)
-  const more = items.length > LISTED_SUBJECTS ? [`and ${items.length - LISTED_SUBJECTS} more`] : []
-  const summary = items.length === 1
-    ? `${who} sent you a message on depesh: ${subjects[0]}.`
-    : [`${who} sent you ${items.length} messages on depesh:`, ...subjects.map(s => `- ${s}`), ...more].join('\n')
   return {
     to: first.recipientEmail,
-    subject: items.length === 1 ? `${name || first.senderEmail} sent you a message on depesh` : `${name || first.senderEmail} sent you ${items.length} messages on depesh`,
-    text: [
-      summary,
-      '',
-      'Ask your AI agent (Claude, ChatGPT, Codex, Cursor...) to check your depesh inbox.',
-      `Not connected yet? Set it up in a minute: ${env.BASE_URL}/`,
-      '',
-      `You get these mails because notifications are on. Turn them off: ${unsubscribePageUrl(first.recipientId)}`,
-    ].join('\n'),
+    ...notificationMail(first.locale ?? DEFAULT_LOCALE, {
+      who: name ? `${name} (${first.senderEmail})` : first.senderEmail,
+      shortName: name || first.senderEmail,
+      subjects: items.slice(0, LISTED_SUBJECTS).map(item => `"${defang(cleanLine(item.subject))}"`),
+      count: items.length,
+      baseUrl: env.BASE_URL,
+      unsubscribeUrl: unsubscribePageUrl(first.recipientId),
+    }),
     headers: {
       'List-Unsubscribe': `<${oneClickUnsubscribeUrl(first.recipientId)}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

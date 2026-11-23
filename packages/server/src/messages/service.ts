@@ -340,7 +340,7 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
     throw err
   })
 
-  mailRequests(sender, created, subject)
+  await mailRequests(sender, created, subject)
   const files = [...uploads, ...staged]
     .map(file => ({ path: file.path, size: file.size, sensitive: isSensitive(file.path) }))
     .sort((a, b) => a.path.localeCompare(b.path))

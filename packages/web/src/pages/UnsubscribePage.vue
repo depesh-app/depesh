@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { useMutation } from '@tanstack/vue-query'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AuthCard from '@/components/AuthCard.vue'
 import { Button } from '@/components/ui/button'
 import { api, errorOf } from '@/lib/api'
 
+const { t } = useI18n()
 const route = useRoute()
 const token = typeof route.query.token === 'string' ? route.query.token : ''
 
@@ -19,17 +21,17 @@ const unsubscribe = useMutation({
 </script>
 
 <template>
-  <AuthCard title="Email notifications">
+  <AuthCard :title="t('unsubscribe.title')">
     <p v-if="unsubscribe.isSuccess.value" class="text-sm">
-      Done: you will not get mails about new messages anymore. Turn them back on in your settings.
+      {{ t('unsubscribe.done') }}
     </p>
     <div v-else class="space-y-4 text-sm">
-      <p>Stop getting a mail when someone sends you a message on depesh? Your agent still sees every message.</p>
+      <p>{{ t('unsubscribe.question') }}</p>
       <p v-if="unsubscribe.error.value" class="text-destructive">
         {{ unsubscribe.error.value.message }}
       </p>
       <Button class="w-full" :disabled="!token || unsubscribe.isPending.value" @click="unsubscribe.mutate()">
-        Turn off notifications
+        {{ t('unsubscribe.turnOff') }}
       </Button>
     </div>
   </AuthCard>

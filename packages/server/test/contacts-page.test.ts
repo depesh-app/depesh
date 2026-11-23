@@ -120,7 +120,7 @@ describe('blocking', () => {
     const samToken = samLink.split('/invite/')[1]!
     const refused = await request(`/api/invites/${samToken}/accept`, { method: 'POST', headers: { origin: BASE, cookie: rita.cookie } })
     expect(refused.status).toBe(409)
-    expect(await refused.json()).toEqual({ error: 'This invitation is no longer valid.' })
+    expect(await refused.json()).toEqual({ error: 'This invitation is no longer valid.', code: 'invite_invalid' })
 
     const ritaLink = (await ok(api(rita, 'POST', '/links')) as { url: string }).url
     const ritaToken = ritaLink.split('/invite/')[1]!

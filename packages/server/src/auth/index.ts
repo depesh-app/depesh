@@ -6,6 +6,8 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { jwt, magicLink } from 'better-auth/plugins'
 import { db } from '../db/index.ts'
 import { env, MCP_RESOURCE } from '../lib/env.ts'
+import { asLocale, DEFAULT_LOCALE } from '../lib/locale.ts'
+import { signInMail } from '../lib/mail-texts.ts'
 import { sendMail } from '../lib/mailer.ts'
 
 /** The only resource scope: full access to the user's own inbox and contacts. */
@@ -21,12 +23,10 @@ export const auth = betterAuth({
   ...(env.CLIENT_IP_HEADER && { advanced: { ipAddress: { ipAddressHeaders: [env.CLIENT_IP_HEADER] } } }),
   plugins: [
     magicLink({
-      sendMagicLink: ({ email, url }) => {
-        sendMail({
-          to: email,
-          subject: 'Your depesh sign-in link',
-          text: `Sign in to depesh:\n\n${url}\n\nThe link expires in 5 minutes. If you did not ask for it, ignore this mail.`,
-        })
+      // The sign-in page sends its own language as metadata; no lookup by email, which would time differently for
+      // an address that has an account.
+      sendMagicLink: ({ email, url, metadata }) => {
+        sendMail({ to: email, ...signInMail(asLocale(metadata?.locale) ?? DEFAULT_LOCALE, url) })
       },
     }),
     jwt({ disableSettingJwtHeader: true }),
