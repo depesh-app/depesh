@@ -1,4 +1,5 @@
 import type { CallToolResult, McpServer } from '@modelcontextprotocol/server'
+import * as Sentry from '@sentry/node'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { getUser, invite, listContacts, receivedRequests, respondToRequest } from '../contacts/service.ts'
@@ -7,6 +8,7 @@ import { user } from '../db/schemas/index.ts'
 import { FILE_LIMITS, prepareUploads, readFile } from '../files/service.ts'
 import { UserError } from '../lib/errors.ts'
 import { logger } from '../lib/logger.ts'
+import { sanitizeError } from '../lib/scrub.ts'
 import { person } from '../lib/text.ts'
 import { getMessage, LIMITS, listInbox, markDone, markRead, requireVisible, sendMessage } from '../messages/service.ts'
 import { formatContacts, formatFileChunk, formatInbox, formatInvite, formatPrepared, formatResponse, formatSent, formatThread } from './format.ts'
@@ -26,15 +28,24 @@ function fail(message: string): CallToolResult {
   return { content: [{ type: 'text', text: `depesh: ${message}` }], isError: true }
 }
 
+// One log line per call: the tool, how long it took and how it ended, never its arguments (message bodies, files).
 async function run(tool: string, handler: () => Promise<CallToolResult>): Promise<CallToolResult> {
+  const start = performance.now()
+  const done = (outcome: 'ok' | 'refused' | 'failed', result: CallToolResult) => {
+    const durationMs = Math.round(performance.now() - start)
+    logger[outcome === 'failed' ? 'error' : 'info']({ tool, outcome, durationMs }, `tool ${tool} ${outcome}`)
+    return result
+  }
   try {
-    return await handler()
+    const result = await handler()
+    return done(result.isError ? 'refused' : 'ok', result)
   }
   catch (err) {
     if (err instanceof UserError)
-      return fail(err.message)
+      return done('refused', fail(err.message))
     logger.error({ err, tool }, 'tool failed')
-    return fail('internal error, nothing was changed. Try again in a moment.')
+    Sentry.captureException(sanitizeError(err), { tags: { tool } })
+    return done('failed', fail('internal error, nothing was changed. Try again in a moment.'))
   }
 }
 

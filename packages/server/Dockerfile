@@ -7,9 +7,24 @@ WORKDIR /repo
 
 # The web app talks to its own origin, so its build needs no URL baked in.
 FROM base AS web
+# Error reports to Sonar: the DSN and the commit are baked in; both empty = no reports.
+ARG VITE_SENTRY_DSN
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
+ARG VITE_SENTRY_RELEASE
+ENV VITE_SENTRY_RELEASE=$VITE_SENTRY_RELEASE
+# Source map upload: Sonar's URL, org and project are not secret; the token comes as a BuildKit secret so it
+# never lands in a layer. No token = no upload.
+ARG SENTRY_URL
+ENV SENTRY_URL=$SENTRY_URL
+ARG SENTRY_ORG
+ENV SENTRY_ORG=$SENTRY_ORG
+ARG SENTRY_PROJECT
+ENV SENTRY_PROJECT=$SENTRY_PROJECT
 COPY . .
 RUN pnpm install --frozen-lockfile --filter @depesh/web...
-RUN pnpm --filter @depesh/web build
+RUN --mount=type=secret,id=sentry_auth_token \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
+    pnpm --filter @depesh/web build
 
 FROM base AS deps
 COPY . .

@@ -1,15 +1,22 @@
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider'
 import { serveStatic } from '@hono/node-server/serve-static'
+import * as Sentry from '@sentry/node'
+import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { contextStorage } from 'hono/context-storage'
 import { HTTPException } from 'hono/http-exception'
+import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
 import { filesRoute } from './api/files.ts'
 import { invitesRoute } from './api/invites.ts'
+import { redactPath, requestLogger } from './api/request-logger.ts'
 import { notificationsRoute, settingsRoute } from './api/settings.ts'
 import { auth } from './auth/index.ts'
+import { db } from './db/index.ts'
 import { env } from './lib/env.ts'
 import { UserError } from './lib/errors.ts'
 import { logger } from './lib/logger.ts'
+import { sanitizeError } from './lib/scrub.ts'
 import { mcpRoute } from './mcp/route.ts'
 
 // The issuer is BASE_URL/api/auth, so RFC 8414 clients look for its metadata at the root with the issuer path appended.
@@ -18,7 +25,18 @@ const discoveryHeaders = { 'Access-Control-Allow-Origin': '*' }
 const authServerMetadata = oauthProviderAuthServerMetadata(auth, { headers: discoveryHeaders })
 const openIdConfigMetadata = oauthProviderOpenIdConfigMetadata(auth, { headers: discoveryHeaders })
 
+// The web app reports its errors to Sonar, the same instance as the server's DSN.
+const sonarOrigin = env.SENTRY_DSN ? [new URL(env.SENTRY_DSN).origin] : []
+
 export const app = new Hono()
+  .use(contextStorage())
+  .use(requestId())
+  // Each request's errors carry the id its logs have; a scope of its own so concurrent requests never share it.
+  .use((c, next) => Sentry.withIsolationScope((scope) => {
+    scope.setTag('requestId', c.get('requestId'))
+    return next()
+  }))
+  .use(requestLogger)
   .use(secureHeaders({
     // The SPA only talks to its own origin; inline styles come from Vue bindings and Reka UI positioning.
     contentSecurityPolicy: {
@@ -27,14 +45,24 @@ export const app = new Hono()
       styleSrc: ['\'self\'', '\'unsafe-inline\''],
       imgSrc: ['\'self\'', 'data:'],
       fontSrc: ['\'self\''],
-      connectSrc: ['\'self\''],
+      connectSrc: ['\'self\'', ...sonarOrigin],
       frameAncestors: ['\'none\''],
       baseUri: ['\'self\''],
       // The consent form posts, then the browser follows the redirect to the MCP client's callback.
       formAction: ['\'self\'', 'https:', 'http://localhost:*', 'http://127.0.0.1:*'],
     },
   }))
-  .get('/health', c => c.json({ status: 'ok' }))
+  // Public: only a status goes out, the error stays in the logs.
+  .get('/health', async (c) => {
+    try {
+      await db.execute(sql`select 1`)
+      return c.json({ status: 'ok' })
+    }
+    catch (err) {
+      logger.error({ err }, 'health: database unreachable')
+      return c.json({ status: 'error' }, 503)
+    }
+  })
   .get(`/.well-known/oauth-authorization-server${ISSUER_PATH}`, c => authServerMetadata(c.req.raw))
   .get(`/.well-known/openid-configuration${ISSUER_PATH}`, c => openIdConfigMetadata(c.req.raw))
   // RFC 9728 metadata (root and /mcp-suffixed), served by the mcp() plugin through the auth handler.
@@ -52,7 +80,8 @@ app.onError((err, c) => {
     return err.getResponse()
   if (err instanceof UserError)
     return c.json({ error: err.message }, 409)
-  logger.error({ err, path: c.req.path }, 'request failed')
+  logger.error({ err, method: c.req.method, path: redactPath(c.req.path) }, 'request failed')
+  Sentry.captureException(sanitizeError(err))
   return c.json({ error: 'Something went wrong. Try again.' }, 500)
 })
 

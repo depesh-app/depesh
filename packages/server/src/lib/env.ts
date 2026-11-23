@@ -34,6 +34,8 @@ const envSchema = z.object({
   S3_BUCKET: z.string().optional().transform(v => v || undefined),
   S3_ACCESS_KEY_ID: z.string().optional().transform(v => v || undefined),
   S3_SECRET_ACCESS_KEY: z.string().optional().transform(v => v || undefined),
+  // DSN of the "depesh-backend" project in Sonar (Sentry-compatible). Unset: no error reports.
+  SENTRY_DSN: z.string().optional().transform(v => v || undefined),
 })
 
 export type Env = z.input<typeof envSchema>

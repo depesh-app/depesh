@@ -81,9 +81,16 @@ Dev servers run under portcall (config: `portcall.json`). Never start them yours
 - `portcall logs <service> --errors`, `--since 2m`, `--grep <regex>`, `-n 200`: server output.
 - Leave servers running when you are done.
 
+## Observability (Sonar)
+
+- Logs: pino JSON on stdout, collected by Vector from the `sonar.service` container labels. Every line logged during a request carries `requestId` and `userId` (`hono/context-storage` + the logger's mixin). One line per request (`src/api/request-logger.ts`, `/health` skipped) and one per MCP tool call (name, outcome, duration).
+- Never log or report users' content or credentials: no tool arguments, no message bodies, no query strings, and paths go through `redactPath()` (file URLs and invitations are bearer tokens). Database errors quote the values that failed (Drizzle's params, Postgres's "invalid input" and "Failing row contains"): the logger's error serializer and every `Sentry.captureException` go through `sanitizeError()` (`src/lib/scrub.ts`), which keeps the query text, the Postgres code and the constraint/table/column names only.
+- Errors: `@sentry/node` to Sonar when `SENTRY_DSN` is set (`src/instrument.ts`, loaded first by `src/index.ts` and the cron scripts), `@sentry/vue` in the web app with its DSN baked in at build, source maps uploaded then deleted. The CSP's `connect-src` allows the Sonar origin of `SENTRY_DSN` so the browser can report.
+- Uptime: `/health` checks the database and answers 503 when it is down.
+
 ## Deploy
 
 - One image (`packages/server/Dockerfile`) serves everything on `https://inbox.depesh.app`: API, `/mcp`, OAuth, `/files` and the built web app (`WEB_DIST_DIR`). Keep it one origin: the OAuth sign-in and consent pages read the session the API sets, CSRF checks compare against `BASE_URL`, and the MCP URL (`BASE_URL/mcp`) is the audience of every token, so changing the domain breaks every connector already added. The landing (`depesh.app`, later) is a separate deployable.
 - `.github/workflows/deploy.yml` runs by hand (`workflow_dispatch`): it builds and pushes the image, then triggers the Dokploy compose deploy, whose run command pulls the image, runs `node scripts/migrate.ts` and restarts.
 - Dokploy also runs, in the same image: `node scripts/purge.ts` hourly and `node scripts/notify.ts` every minute (see "Retention and periodic jobs").
-- Production env: `BASE_URL=https://inbox.depesh.app`, `AUTH_SECRET`, Postgres, SMTP (Resend), `S3_*` (Hetzner), `CLIENT_IP_HEADER` when behind a proxy that sets one.
+- Production env: `BASE_URL=https://inbox.depesh.app`, `AUTH_SECRET`, Postgres, SMTP (Resend), `S3_*` (Hetzner), `SENTRY_DSN`, `CLIENT_IP_HEADER` when behind a proxy that sets one. GitHub vars for the web build: `WEB_SENTRY_DSN`, `SENTRY_URL`, `SENTRY_ORG`, `WEB_SENTRY_PROJECT`, and the `SENTRY_AUTH_TOKEN` secret.

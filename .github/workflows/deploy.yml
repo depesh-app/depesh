@@ -42,6 +42,15 @@ jobs:
           tags: |
             ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.SERVER_IMAGE }}:latest
             ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.SERVER_IMAGE }}:${{ github.sha }}
+          # The image also builds the web app: its error reports and source maps go to Sonar.
+          build-args: |
+            VITE_SENTRY_DSN=${{ vars.WEB_SENTRY_DSN }}
+            VITE_SENTRY_RELEASE=${{ github.sha }}
+            SENTRY_URL=${{ vars.SENTRY_URL }}
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ vars.WEB_SENTRY_PROJECT }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
 
   deploy-server:
     needs: [build-server]
