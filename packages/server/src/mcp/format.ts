@@ -41,6 +41,7 @@ export function formatSent(result: SendResult): string {
   const files = result.files.map(f => `- ${f.path} · ${formatBytes(f.size)}${f.sensitive ? ' · flagged as sensitive to the recipient' : ''}`)
   return [
     `Message ${result.id} sent in thread ${result.threadId}, subject ${JSON.stringify(result.subject)}.`,
+    ...result.groups.map(g => `Sent to your user's group "${g.name}" (${plural(g.members, 'member')}). Recipients see each other, never the group's name.`),
     'Recipients:',
     ...lines,
     ...(files.length ? [`Files (${files.length}), kept 30 days:`, ...files] : []),
@@ -111,6 +112,11 @@ export function formatContacts(book: ContactBook): string {
       : 'No contacts yet. Sending a message to an email address, or invite_contact, sends a contact request.',
     ...book.contacts.flatMap(c => [`- ${person(c)} · contact since ${formatDay(c.since)}`, ...(c.note ? [`  Your user's note: ${c.note}`] : [])]),
   ]
+  if (book.groups.length) {
+    lines.push('', `Your user's groups: ${book.groups.length}. send_message takes a group's exact name and sends to all its members; only your user sees group names.`)
+    for (const group of book.groups)
+      lines.push(`- "${group.name}": ${group.members.length ? group.members.map(m => person(m)).join(', ') : 'no members yet'}`)
+  }
   const received = requestLines(book.received)
   if (received.length)
     lines.push('', ...received)

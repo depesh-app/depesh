@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
+import { createGroup, deleteGroup, renameGroup, setMembers } from '../contacts/groups.ts'
 import {
   blockRequester,
   blockUser,
@@ -17,6 +18,8 @@ import { requireUser, sameOrigin } from './session.ts'
 const inviteBody = z.object({ email: z.string().trim().min(1) })
 const contactBody = z.object({ alias: z.string().nullable().optional(), note: z.string().nullable().optional() })
 const unblockBody = z.object({ email: z.string().trim().min(1) })
+const groupBody = z.object({ name: z.string() })
+const membersBody = z.object({ contactIds: z.array(z.string()).max(100) })
 
 const iso = (date: Date) => date.toISOString()
 
@@ -32,6 +35,7 @@ export const contactsRoute = new Hono()
       sent: book.sent.map(item => ({ ...item, createdAt: iso(item.createdAt), expiresAt: iso(item.expiresAt) })),
       links: book.links.map(item => ({ ...item, createdAt: iso(item.createdAt), expiresAt: iso(item.expiresAt) })),
       blocked: book.blocked.map(item => ({ ...item, since: iso(item.since) })),
+      groups: book.groups,
     }, 200, { 'Cache-Control': 'no-store' })
   })
   .post('/invites', sameOrigin, async (c) => {
@@ -91,5 +95,29 @@ export const contactsRoute = new Hono()
     return parsed.success ? parsed.data : c.json({ error: 'Invalid address.' }, 400)
   }), async (c) => {
     await unblockUser(c.get('userId'), c.req.valid('json').email)
+    return c.json({ ok: true as const }, 200)
+  })
+  // Groups are managed here only, like names and blocks: a message must never get an agent to change who one reaches.
+  .post('/groups', sameOrigin, validator('json', (value, c) => {
+    const parsed = groupBody.safeParse(value)
+    return parsed.success ? parsed.data : c.json({ error: 'Invalid group.' }, 400)
+  }), async (c) => {
+    return c.json(await createGroup(c.get('userId'), c.req.valid('json').name), 200)
+  })
+  .patch('/groups/:id', sameOrigin, validator('json', (value, c) => {
+    const parsed = groupBody.safeParse(value)
+    return parsed.success ? parsed.data : c.json({ error: 'Invalid group.' }, 400)
+  }), async (c) => {
+    return c.json(await renameGroup(c.get('userId'), c.req.param('id'), c.req.valid('json').name), 200)
+  })
+  .delete('/groups/:id', sameOrigin, async (c) => {
+    await deleteGroup(c.get('userId'), c.req.param('id'))
+    return c.json({ ok: true as const }, 200)
+  })
+  .put('/groups/:id/members', sameOrigin, validator('json', (value, c) => {
+    const parsed = membersBody.safeParse(value)
+    return parsed.success ? parsed.data : c.json({ error: 'Invalid members.' }, 400)
+  }), async (c) => {
+    await setMembers(c.get('userId'), c.req.param('id'), c.req.valid('json').contactIds)
     return c.json({ ok: true as const }, 200)
   })

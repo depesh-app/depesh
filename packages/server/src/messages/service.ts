@@ -4,6 +4,7 @@ import type { CreatedRequest, Person } from '../contacts/service.ts'
 import type { AttachmentInfo, StagedFile, UploadToAttach } from '../files/service.ts'
 import { Buffer } from 'node:buffer'
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { listGroups } from '../contacts/groups.ts'
 import { checkRequestQuota, createEmailRequest, getUser, isEmail, lockRequests, mailRequests, planStranger } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
 import { attachment, contact, message, messageRecipient, thread, user } from '../db/schemas/index.ts'
@@ -49,15 +50,18 @@ function failSend(problems: string[]): UserError {
 }
 
 /**
- * Resolves each entry to a contact (by name or email) or to the sender (their own address); other email addresses
- * are strangers, reached through a contact request. Fails as a whole on any name that is not exactly one contact.
+ * Resolves each entry to a contact (by name or email), to the members of one of the sender's groups (its exact name
+ * only), or to the sender (their own address); other email addresses are strangers, reached through a contact
+ * request. Fails as a whole on any name that is not exactly one contact or one group.
  */
-export async function resolveRecipients(sender: Person, entries: string[]): Promise<{ contacts: Person[], strangers: string[] }> {
+export async function resolveRecipients(sender: Person, entries: string[]): Promise<{ contacts: Person[], strangers: string[], groups: { name: string, members: number }[] }> {
   const contacts = await db.select({ id: user.id, name: user.name, email: user.email, alias: contact.alias })
     .from(contact)
     .innerJoin(user, eq(user.id, contact.contactId))
     .where(eq(contact.ownerId, sender.id))
 
+  const groups = entries.some(entry => !entry.includes('@')) ? await listGroups(sender.id) : []
+  const usedGroups: { name: string, members: number }[] = []
   const problems: string[] = []
   const resolved = new Map<string, Person>()
   const strangers = new Set<string>()
@@ -80,6 +84,22 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
     const leading = (name: string | null) => Boolean(name) && normalizeName(name!).startsWith(`${query} `)
     const byAlias = contacts.filter(c => c.alias && normalizeName(c.alias) === query)
     const byFullName = contacts.filter(c => normalizeName(c.name) === query)
+    const group = groups.find(g => normalizeName(g.name) === query)
+    if (group) {
+      // Group names are refused when they match a contact, but a contact can rename themselves since.
+      const clash = [...byAlias, ...byFullName]
+      if (clash.length) {
+        problems.push(`"${entry}" is both your user's group "${group.name}" and the contact ${person(clash[0]!)}. Ask the user which one they mean; for the contact, pass their email address.`)
+      }
+      else if (!group.members.length) {
+        problems.push(`your user's group "${group.name}" has no members yet. They add members on the depesh website.`)
+      }
+      else {
+        group.members.forEach(member => resolved.set(member.id, member))
+        usedGroups.push({ name: group.name, members: group.members.length })
+      }
+      continue
+    }
     const byLeadingWords = contacts.filter(c => leading(c.alias) || leading(c.name))
     const byEmailName = contacts.filter(c => c.email.toLowerCase().split('@')[0] === query)
     const candidates = [byAlias, byFullName, byLeadingWords, byEmailName].find(list => list.length > 0) ?? []
@@ -92,7 +112,7 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
   }
   if (problems.length)
     throw failSend(problems)
-  return { contacts: [...resolved.values()], strangers: [...strangers] }
+  return { contacts: [...resolved.values()], strangers: [...strangers], groups: usedGroups }
 }
 
 interface VisibleMessage {
@@ -244,6 +264,8 @@ export interface SendResult {
   threadId: string
   subject: string
   recipients: SentRecipient[]
+  /** The sender's groups the message went to, expanded into `recipients`. */
+  groups: { name: string, members: number }[]
   files: { path: string, size: number, sensitive: boolean }[]
 }
 
@@ -289,7 +311,10 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
   if (subject.length > LIMITS.subject)
     throw new UserError(`the subject is ${subject.length} characters long, the limit is ${LIMITS.subject}.`)
 
-  const { contacts, strangers } = await resolveRecipients(sender, to)
+  const { contacts, strangers, groups } = await resolveRecipients(sender, to)
+  const total = contacts.length + strangers.length
+  if (total > LIMITS.recipients)
+    throw failSend([`${groups.length ? `with ${groups.map(g => `the group "${g.name}" (${g.members})`).join(' and ')}, ` : ''}that makes ${total} recipients, the limit is ${LIMITS.recipients}.`])
   const { staged, uploads, problems: fileProblems } = await prepareFiles(senderId, input)
   if (fileProblems.length)
     throw failSend(fileProblems)
@@ -353,7 +378,7 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
   const files = [...uploads, ...staged]
     .map(file => ({ path: file.path, size: file.size, sensitive: isSensitive(file.path) }))
     .sort((a, b) => a.path.localeCompare(b.path))
-  return { id, threadId: finalThreadId, subject, recipients, files }
+  return { id, threadId: finalThreadId, subject, recipients, groups, files }
 }
 
 export interface InboxEntry {

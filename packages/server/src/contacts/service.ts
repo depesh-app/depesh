@@ -1,5 +1,6 @@
 import type { SQL } from 'drizzle-orm'
 import type { Db } from '../db/index.ts'
+import type { Group } from './groups.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, notExists, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -12,6 +13,7 @@ import { DEFAULT_LOCALE } from '../lib/locale.ts'
 import { logger } from '../lib/logger.ts'
 import { cleanLine, normalizeName } from '../lib/text.ts'
 import { savedLocales } from '../settings/locale.ts'
+import { groupNamed, listGroups } from './groups.ts'
 import { sendRequestMail } from './mail.ts'
 
 // perDay counts mailed requests nobody accepted: what spam looks like. Links send no mail and have their own cap.
@@ -384,6 +386,8 @@ export interface ContactBook {
   links: { id: string, createdAt: Date, expiresAt: Date }[]
   /** By address; `name` is empty once the account behind it is gone. */
   blocked: { name: string, email: string, since: Date }[]
+  /** Private to the user: recipients never see a group's name. */
+  groups: Group[]
 }
 
 export async function listContacts(userId: string): Promise<ContactBook> {
@@ -413,6 +417,7 @@ export async function listContacts(userId: string): Promise<ContactBook> {
     sent: sent.map(row => ({ ...row, email: row.email! })),
     links,
     blocked: blocked.map(row => ({ ...row, name: row.name ?? '' })),
+    groups: await listGroups(me.id),
   }
 }
 
@@ -466,6 +471,9 @@ export async function updateContact(userId: string, contactId: string, changes: 
     const taken = alias && others.find(other => other.id !== contactId && other.alias && normalizeName(other.alias) === normalizeName(alias!))
     if (taken)
       throw new UserError(`You already call another contact "${taken.alias}".`, 'alias_taken', { name: taken.alias! })
+    const group = alias && await groupNamed(userId, alias)
+    if (group)
+      throw new UserError(`You already have a group called "${group}".`, 'alias_is_group', { name: group })
   }
 
   let note = current.note

@@ -45,6 +45,23 @@ export async function block(id: string) {
   return json(await contacts.people[':id'].block.$post({ param: { id } }))
 }
 
+export async function createGroup(name: string) {
+  return json(await contacts.groups.$post({ json: { name } }))
+}
+
+export async function renameGroup(id: string, name: string) {
+  return json(await contacts.groups[':id'].$patch({ param: { id }, json: { name } }))
+}
+
+export async function deleteGroup(id: string) {
+  return json(await contacts.groups[':id'].$delete({ param: { id } }))
+}
+
+/** Replaces the group's members. */
+export async function setGroupMembers(id: string, contactIds: string[]) {
+  return json(await contacts.groups[':id'].members.$put({ param: { id }, json: { contactIds } }))
+}
+
 /** By address: a block outlives the account it was set on. */
 export async function unblock(email: string) {
   return json(await contacts.blocks.$delete({ json: { email } }))

@@ -17,13 +17,14 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { EXAMPLE_NAME, firstName, formatDay, formatLongDay } from '@/i18n'
-import { answerRequest, block, createLink, fetchContacts, inviteByEmail, removeContact, unblock, updateContact, withdraw } from '@/lib/contacts'
+import { answerRequest, block, createGroup, createLink, deleteGroup, fetchContacts, inviteByEmail, removeContact, renameGroup, setGroupMembers, unblock, updateContact, withdraw } from '@/lib/contacts'
 
 const { t } = useI18n()
 const queryClient = useQueryClient()
@@ -72,6 +73,7 @@ type Confirmation
   = | { kind: 'remove', id: string, who: string }
     | { kind: 'block', id: string, who: string }
     | { kind: 'block-request', id: string, who: string }
+    | { kind: 'delete-group', id: string, who: string }
 // Kept apart from the dialog's open state: the dialog closes before its action's click handler runs.
 const confirming = ref<Confirmation | null>(null)
 const dialogOpen = ref(false)
@@ -81,7 +83,7 @@ function ask(confirmation: Confirmation): void {
   dialogOpen.value = true
 }
 
-const confirmationKeys = { 'remove': 'remove', 'block': 'block', 'block-request': 'blockRequest' } as const
+const confirmationKeys = { 'remove': 'remove', 'block': 'block', 'block-request': 'blockRequest', 'delete-group': 'deleteGroup' } as const
 
 // Editing keeps its dialog open until saved, so an error (a name already used) shows next to the fields.
 const editing = ref<{ id: string, name: string, current: string } | null>(null)
@@ -104,6 +106,44 @@ function startEdit(person: { id: string, name: string, email: string, alias: str
   editOpen.value = true
 }
 
+// One dialog creates or edits a group: its name and its members, saved together.
+const GROUP_MAX = 20
+const groupDraft = ref<{ id: string | null, name: string, original: string, members: string[] } | null>(null)
+const groupOpen = ref(false)
+const saveGroup = useMutation({
+  mutationFn: async () => {
+    const draft = groupDraft.value!
+    const name = draft.name.trim()
+    let id = draft.id
+    if (!id)
+      id = (await createGroup(name)).id
+    else if (name !== draft.original)
+      await renameGroup(id, name)
+    // A group just created stays, even if its members fail to save: the dialog shows the error and saves again.
+    draft.id = id
+    draft.original = name
+    await setGroupMembers(id, draft.members)
+  },
+  onSuccess: () => {
+    groupOpen.value = false
+    void refresh()
+  },
+  onError: () => void refresh(),
+})
+
+function startGroup(group?: { id: string, name: string, members: { id: string }[] }): void {
+  groupDraft.value = group
+    ? { id: group.id, name: group.name, original: group.name, members: group.members.map(m => m.id) }
+    : { id: null, name: '', original: '', members: [] }
+  saveGroup.reset()
+  groupOpen.value = true
+}
+
+function toggleMember(id: string, checked: boolean): void {
+  const draft = groupDraft.value!
+  draft.members = checked ? [...new Set([...draft.members, id])] : draft.members.filter(m => m !== id)
+}
+
 function confirmAction(): void {
   const pending = confirming.value
   if (!pending)
@@ -113,6 +153,8 @@ function confirmAction(): void {
       return removeContact(pending.id)
     if (pending.kind === 'block')
       return block(pending.id)
+    if (pending.kind === 'delete-group')
+      return deleteGroup(pending.id)
     return answerRequest(pending.id, 'block')
   })
 }
@@ -255,6 +297,45 @@ function confirmAction(): void {
         </CardContent>
       </Card>
 
+      <Card v-if="book.contacts.length || book.groups.length">
+        <CardHeader>
+          <CardTitle>{{ t('contacts.groupsTitle') }}</CardTitle>
+          <CardDescription>{{ t('contacts.groupsDescription', { group: book.groups[0]?.name ?? t('contacts.groupExample') }) }}</CardDescription>
+        </CardHeader>
+        <CardContent class="space-y-3">
+          <ul v-if="book.groups.length" class="divide-y">
+            <li v-for="group in book.groups" :key="group.id" class="flex items-center justify-between gap-2 py-3 first:pt-0">
+              <div class="min-w-0 text-sm">
+                <p class="truncate font-medium">
+                  {{ group.name }}
+                </p>
+                <p class="text-muted-foreground break-words">
+                  {{ group.members.length ? group.members.map(displayName).join(', ') : t('contacts.groupEmpty') }}
+                </p>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                  <Button variant="ghost" size="icon" :aria-label="t('contacts.actionsFor', { name: group.name })">
+                    <EllipsisIcon />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem @select="startGroup(group)">
+                    {{ t('contacts.edit') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" @select="ask({ kind: 'delete-group', id: group.id, who: group.name })">
+                    {{ t('contacts.deleteGroup') }}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </li>
+          </ul>
+          <Button variant="outline" size="sm" :disabled="!book.contacts.length" @click="startGroup()">
+            {{ t('contacts.newGroup') }}
+          </Button>
+        </CardContent>
+      </Card>
+
       <Card v-if="book.sent.length || book.links.length">
         <CardHeader>
           <CardTitle>{{ t('contacts.sentTitle') }}</CardTitle>
@@ -343,6 +424,51 @@ function confirmAction(): void {
               {{ t('common.cancel') }}
             </AlertDialogCancel>
             <Button type="submit" :disabled="save.isPending.value">
+              {{ t('common.save') }}
+            </Button>
+          </AlertDialogFooter>
+        </form>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog v-model:open="groupOpen">
+      <AlertDialogContent v-if="groupDraft && book">
+        <form class="space-y-4" @submit.prevent="saveGroup.mutate()">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{{ groupDraft.id ? t('contacts.editGroupTitle', { name: groupDraft.original }) : t('contacts.newGroup') }}</AlertDialogTitle>
+            <AlertDialogDescription>{{ t('contacts.groupPrivate') }}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div class="space-y-2">
+            <Label for="group-name">{{ t('contacts.groupNameLabel') }}</Label>
+            <Input id="group-name" v-model="groupDraft.name" :placeholder="t('contacts.groupExample')" maxlength="80" required autofocus />
+          </div>
+          <fieldset class="space-y-2">
+            <legend class="flex w-full items-center justify-between text-sm font-medium">
+              <span>{{ t('contacts.groupMembers') }}</span>
+              <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ groupDraft.members.length }}/{{ GROUP_MAX }}</span>
+            </legend>
+            <ul class="max-h-64 space-y-1 overflow-y-auto rounded-md border p-2">
+              <li v-for="person in book.contacts" :key="person.id">
+                <Label class="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 font-normal hover:bg-accent/50">
+                  <Checkbox
+                    :model-value="groupDraft.members.includes(person.id)"
+                    :disabled="!groupDraft.members.includes(person.id) && groupDraft.members.length >= GROUP_MAX"
+                    @update:model-value="(checked) => toggleMember(person.id, checked === true)"
+                  />
+                  <span class="min-w-0 truncate">{{ displayName(person) }}</span>
+                  <span class="min-w-0 truncate text-xs text-muted-foreground">{{ person.email }}</span>
+                </Label>
+              </li>
+            </ul>
+          </fieldset>
+          <p v-if="saveGroup.error.value" class="text-sm text-destructive">
+            {{ saveGroup.error.value.message }}
+          </p>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">
+              {{ t('common.cancel') }}
+            </AlertDialogCancel>
+            <Button type="submit" :disabled="saveGroup.isPending.value">
               {{ t('common.save') }}
             </Button>
           </AlertDialogFooter>

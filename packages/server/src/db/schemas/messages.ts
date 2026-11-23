@@ -1,7 +1,7 @@
 // Contacts, contact requests, messages and attachments, created by migrations/20261123160000_create_messages.ts,
 // 20261123170000_create_contact_requests.ts and 20261123180000_create_attachments.ts.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from 'drizzle-orm/pg-core'
 import { user } from './auth.ts'
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true })
@@ -20,6 +20,30 @@ export const contact = pgTable('contact', {
   primaryKey({ columns: [table.ownerId, table.contactId] }),
   index('contact_contact_id_idx').on(table.contactId),
   uniqueIndex('contact_owner_alias_uidx').on(table.ownerId, sql`lower(${table.alias})`).where(sql`${table.alias} is not null`),
+])
+
+// Created by 20261124100000_create_contact_groups.ts. Private to their owner: recipients never see a group's name.
+export const contactGroup = pgTable('contact_group', {
+  id: text('id').primaryKey(),
+  ownerId: text('owner_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  createdAt: timestamptz('created_at').defaultNow().notNull(),
+}, table => [
+  unique('contact_group_id_owner_uidx').on(table.id, table.ownerId),
+  uniqueIndex('contact_group_owner_name_uidx').on(table.ownerId, sql`lower(${table.name})`),
+])
+
+// Points at the owner's contact row: a contact removed, blocked or gone leaves every group by cascade.
+export const contactGroupMember = pgTable('contact_group_member', {
+  groupId: text('group_id').notNull(),
+  ownerId: text('owner_id').notNull(),
+  contactId: text('contact_id').notNull(),
+  createdAt: timestamptz('created_at').defaultNow().notNull(),
+}, table => [
+  primaryKey({ columns: [table.groupId, table.contactId] }),
+  foreignKey({ columns: [table.groupId, table.ownerId], foreignColumns: [contactGroup.id, contactGroup.ownerId] }).onDelete('cascade'),
+  foreignKey({ columns: [table.ownerId, table.contactId], foreignColumns: [contact.ownerId, contact.contactId] }).onDelete('cascade'),
+  index('contact_group_member_contact_idx').on(table.ownerId, table.contactId),
 ])
 
 // Created by 20261123200000_create_contact_blocks.ts, keyed by address since 20261123230000_block_by_address.ts so
