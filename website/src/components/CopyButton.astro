@@ -1,0 +1,39 @@
+---
+interface Props {
+  value: string
+  label: string
+  copied: string
+  /** Sonar event sent on click, with its properties. */
+  event: string
+  eventData?: Record<string, string>
+}
+
+const { value, label, copied, event, eventData = {} } = Astro.props
+const eventAttributes = Object.fromEntries(Object.entries(eventData).map(([key, v]) => [`data-umami-event-${key}`, v]))
+---
+
+<button
+  type="button"
+  data-copy={value}
+  data-copied={copied}
+  data-umami-event={event}
+  {...eventAttributes}
+  class="shrink-0 rounded-md px-3 py-1.5 text-sm font-medium text-ink hover:bg-tint"
+>
+  {label}
+</button>
+
+<script>
+  // Shows "Copied" for a moment; the label itself is announced to screen readers.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    const label = button.textContent?.trim() ?? ''
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy ?? '')
+        button.textContent = button.dataset.copied ?? label
+        setTimeout(() => (button.textContent = label), 1800)
+      }
+      catch {}
+    })
+  }
+</script>

@@ -1,0 +1,238 @@
+---
+import type { Locale } from '../i18n'
+import { texts } from '../i18n'
+import Base from '../layouts/Base.astro'
+import { CONNECT_URL } from '../lib/links'
+import Clients from './Clients.astro'
+import ConnectorUrl from './ConnectorUrl.astro'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const t = texts(locale)
+const s = t.story
+---
+
+<Base locale={locale} page="home" title={t.meta.title} description={t.meta.description}>
+  <main>
+    <!-- One message's journey, down the thread that then carries the rest of the page. -->
+    <section data-scene id="story" class="pt-8 lg:pt-14">
+      <p class="text-ink-soft" data-step="1" data-wait="100">{s.intro}</p>
+      <p class="quote mt-3" data-step="2" data-wait="250" data-type>{s.ask}</p>
+
+      <ol class="thread thread-story mt-10" data-step="3" data-wait="150">
+        <li class="station" data-step="3.5" data-wait="250">
+          <time class="stamp">14:02</time>
+          <code class="font-mono text-sm text-ink-soft">{s.sendTool}</code>
+        </li>
+        <li class="station strip-row" data-step="4" data-wait="250" aria-hidden="true">
+          <span class="stamp"></span>
+          <span class="strip">{s.strip}</span>
+        </li>
+        <li class="station" data-step="5" data-wait="800">
+          <time class="stamp">14:02</time>
+          <span>{s.mail}</span>
+        </li>
+        <li class="station" data-step="6" data-wait="600">
+          <time class="stamp">14:17</time>
+          <span>{s.recipientAsk}</span>
+        </li>
+        <li class="station" data-step="7" data-wait="350">
+          <time class="stamp">14:17</time>
+          <code class="font-mono text-sm text-ink-soft">{s.readTool}</code>
+        </li>
+      </ol>
+
+      <p class="mt-10 text-ink-soft" data-step="8" data-wait="400">{s.replyIntro}</p>
+      <p class="quote quote-reply mt-3" data-step="9" data-wait="150" data-type>{s.reply}</p>
+    </section>
+
+    <div class="thread mt-16">
+      <section class="station station-top">
+        <span class="stamp"></span>
+        <div class="min-w-0">
+          <h1 class="display max-w-[18ch]">{s.title}</h1>
+          <p class="lead mt-5 max-w-[46ch]">{s.lead}</p>
+          <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <a href={CONNECT_URL} class="button" data-umami-event="open-app" data-umami-event-from="hero">{t.hero.cta}</a>
+            <button type="button" id="replay" class="text-ink-soft underline-offset-4 hover:text-ink hover:underline" data-umami-event="replay">{s.replay}</button>
+          </div>
+          <div class="mt-8">
+            <ConnectorUrl locale={locale} from="hero" />
+          </div>
+        </div>
+      </section>
+
+      <section class="mt-24">
+        <h2 class="heading thread-heading">{t.steps.title}</h2>
+        <ol class="mt-6 space-y-8">
+          {t.steps.items.map((step, index) => (
+            <li class="station station-top">
+              <span class="stamp">{index + 1}</span>
+              <div class="max-w-[58ch]">
+                <h3 class="font-medium">{step.title}</h3>
+                <p class="mt-1 text-ink-soft">{step.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="mt-24">
+        <h2 class="heading thread-heading">{t.clients.title}</h2>
+        <div class="thread-body mt-8">
+          <Clients locale={locale} />
+        </div>
+      </section>
+
+      <section class="mt-24">
+        <h2 class="heading thread-heading">{t.safety.title}</h2>
+        <ul class="thread-body mt-6 max-w-[62ch] space-y-4">
+          {t.safety.items.map(item => <li>{item}</li>)}
+        </ul>
+      </section>
+
+      <section class="station station-top station-end mt-24">
+        <span class="stamp"></span>
+        <div>
+          <h2 class="display max-w-[16ch] text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">{t.closing.title}</h2>
+          <a href={CONNECT_URL} class="button mt-8" data-umami-event="open-app" data-umami-event-from="closing">{t.closing.cta}</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</Base>
+
+<style>
+  /* The thread: a gutter for times and numbers, then the line, then the content. */
+  .thread {
+    --gutter: 3.25rem;
+    --rail: 1.5rem;
+    position: relative;
+  }
+  @media (min-width: 640px) {
+    .thread {
+      --gutter: 4.75rem;
+      --rail: 2rem;
+    }
+  }
+  .thread::before {
+    content: '';
+    position: absolute;
+    top: 0.3rem;
+    bottom: 0;
+    left: calc(var(--gutter) + 0.45rem);
+    width: 2px;
+    background: var(--signal-line);
+  }
+  /* While the scene plays, the thread draws itself down to Alex. */
+  .thread-story::before {
+    transform-origin: top;
+    transition: transform 2.6s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  :global(.motion) [data-scene] .thread-story:not(:global(.is-shown))::before {
+    transform: scaleY(0);
+  }
+  .station {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--gutter) var(--rail) minmax(0, 1fr);
+    align-items: baseline;
+    padding-block: 0.45rem;
+  }
+  .station > :last-child {
+    grid-column: 3;
+  }
+  .station::before {
+    content: '';
+    position: absolute;
+    top: 1.05rem;
+    left: calc(var(--gutter) + 0.45rem - 4px);
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--signal);
+    box-shadow: 0 0 0 3px var(--paper);
+  }
+  .station-top {
+    align-items: start;
+  }
+  .station-top::before {
+    top: 0.55rem;
+  }
+  .station-end::after {
+    /* The thread stops here. */
+    content: '';
+    position: absolute;
+    top: 1.1rem;
+    bottom: 0;
+    left: calc(var(--gutter) + 0.45rem - 1px);
+    width: 4px;
+    background: var(--paper);
+  }
+  .stamp {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .thread-heading,
+  .thread-body {
+    margin-left: calc(var(--gutter) + var(--rail));
+  }
+  .quote {
+    font-size: clamp(2.3rem, 1.3rem + 4.6vw, 5.4rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    font-weight: 500;
+    max-width: 17ch;
+    text-wrap: balance;
+  }
+  .quote-reply {
+    font-size: clamp(1.7rem, 1.1rem + 2.6vw, 3.2rem);
+    line-height: 1.1;
+    max-width: 24ch;
+  }
+  .strip-row::before {
+    display: none;
+  }
+  .strip {
+    justify-self: start;
+    display: inline-block;
+    padding: 0.35rem 0.8rem;
+    margin-left: -0.15rem;
+    border-radius: 6px;
+    background: var(--signal);
+    color: var(--signal-ink);
+    font-weight: 500;
+    font-size: 0.95rem;
+    box-shadow: 0 10px 22px -12px rgb(0 0 0 / 0.45);
+  }
+  :global(.motion) .strip-row:global(.is-shown) .strip {
+    animation: travel 1.1s cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  @keyframes travel {
+    from {
+      transform: translateY(-2.75rem);
+    }
+    to {
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  import { play } from '../lib/sequence'
+
+  const scene = document.querySelector<HTMLElement>('#story')
+  if (scene) {
+    let stop = play(scene)
+    document.querySelector('#replay')?.addEventListener('click', () => {
+      stop()
+      scene.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      stop = play(scene)
+    })
+  }
+</script>

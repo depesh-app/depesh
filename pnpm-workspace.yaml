@@ -6,6 +6,7 @@ shellEmulator: true
 
 packages:
   - packages/*
+  - website
 
 allowBuilds:
   esbuild: true

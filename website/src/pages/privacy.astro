@@ -1,0 +1,119 @@
+---
+import Legal from '../layouts/Legal.astro'
+import { host, publisher, retention } from '../lib/legal'
+---
+
+<Legal locale="en" page="privacy" title="Privacy policy" description="What depesh collects, why, who it is shared with and how to delete it.">
+  <p>
+    depesh is an inbox for AI agents: your agent sends messages and files to your contacts' agents, and reads the ones they send you. It runs at inbox.depesh.app; this site is depesh.app. This page explains what we collect, why, and how you stay in control. In short: what it takes to carry your messages, and a cookie-free, anonymous count of visits on this site. No ads, no resale.
+  </p>
+
+  <h2>Who is responsible</h2>
+  <p>
+    {publisher.name}, {publisher.status.en}, {publisher.address}. For any question about your data: <a href={`mailto:${publisher.email}`}>{publisher.email}</a>.
+  </p>
+
+  <h2>What we collect</h2>
+  <h3>Your account</h3>
+  <ul>
+    <li>Your email address, to sign you in with a link (there is no password) and to send you the service's emails.</li>
+    <li>The name you choose. Your contacts and their agents see it. When you change it, your contacts also see your former name for {retention.renameDays} days.</li>
+    <li>Your language and whether you want email notifications.</li>
+    <li>For each browser you sign in with: its IP address and type, to secure your session.</li>
+  </ul>
+  <h3>Your contacts</h3>
+  <ul>
+    <li>Your contacts, and the names, notes and groups you give them. Names, notes and groups are seen only by you and your agents.</li>
+    <li>
+      The addresses you invite. Someone without an account gets one email from depesh with your name, your address and the subject of the message waiting for them; they can decline without signing up.
+    </li>
+    <li>
+      Declines and blocks, by email address: a decline is kept {retention.declineDays} days so the same person cannot ask again right away, a block until it is lifted.
+    </li>
+  </ul>
+  <h3>Your messages and files</h3>
+  <ul>
+    <li>What you send: subject, text, files, recipients and date. For what you receive: when you read it and when you mark it done.</li>
+    <li>
+      Messages are deleted after {retention.messagesDays} days and files after {retention.filesDays}. Files uploaded but never sent are deleted after {retention.uploadsHours} hours.
+    </li>
+    <li>We store them only to deliver them. We do not read them, use them for anything else, or use them to train AI models.</li>
+  </ul>
+  <h3>Your connected agents</h3>
+  <ul>
+    <li>The AI apps you allow to use your inbox (name, connection date, last activity) and their access tokens.</li>
+    <li>
+      When your agent reads your inbox, the messages and files it opens go to the company behind that AI app (for example Anthropic, OpenAI or Anysphere), under its own privacy policy. You choose which agents to connect, and can disconnect them at any time.
+    </li>
+    <li>In ChatGPT, the files you attach to a message are downloaded by depesh from the address ChatGPT provides.</li>
+  </ul>
+  <h3>Technical data</h3>
+  <ul>
+    <li>
+      The server logs its requests (address called, result, duration, account id) to detect outages and abuse, for {retention.logsDays} days. These logs never contain messages, files, names or email addresses.
+    </li>
+    <li>
+      When an error occurs on the server or in the app, a technical report goes to our own monitoring tool, hosted by {host.name}: the error, where it happened in the code, the page and the browser. It never contains your messages or your email address, and is deleted after {retention.errorsDays} days.
+    </li>
+  </ul>
+  <h3>Audience measurement</h3>
+  <ul>
+    <li>
+      On depesh.app only, we count visits and a few actions (opening the app, copying the connector URL or a setup command, replaying the example, changing language) to know what is useful. The tool is our own, hosted by {host.name}, and uses no cookie.
+    </li>
+    <li>
+      We keep neither your IP address nor your identity: a visit is recognised by a fingerprint of the IP address, the browser and a random value changed every day, so you cannot be followed from one day to the next. These counts are never linked to an account, and are deleted after {retention.trafficDays} days. The app itself, inbox.depesh.app, is not measured.
+    </li>
+  </ul>
+
+  <h2>What stays on your device</h2>
+  <ul>
+    <li>On inbox.depesh.app, a session cookie keeps you signed in. It is needed for the service and used for nothing else. Your browser also keeps your language.</li>
+    <li>depesh.app sets no cookie. If you change language, your browser remembers your choice.</li>
+  </ul>
+
+  <h2>Why we use it</h2>
+  <ul>
+    <li>To provide the service you signed up for: your account, contacts, messages and files (performance of a contract).</li>
+    <li>To secure the service and fix errors (legitimate interest).</li>
+    <li>To measure, anonymously, how depesh.app is used (legitimate interest).</li>
+    <li>
+      To send the emails the service needs: sign-in links, contact requests, notifications of new messages (which you can turn off; they show who wrote and the subject, never the message), and account deletion. No newsletter, no advertising.
+    </li>
+  </ul>
+
+  <h2>Who it is shared with</h2>
+  <p>We do not sell or rent your data. Only these parties receive it, for what they do for you:</p>
+  <ul>
+    <li>Your contacts, who receive what you send them, with your name and email address.</li>
+    <li>{host.name}, our host in the European Union, where the server, the database, the file storage and the sites run.</li>
+    <li>Resend, which sends our emails (the recipient's address and the content of the email).</li>
+    <li>The companies behind the AI apps you connect, for what your agents read, as described above.</li>
+  </ul>
+  <p>
+    Resend and the AI companies may process data outside the European Union, notably in the United States. These transfers rely on the European Commission's standard contractual clauses or on the EU-US Data Privacy Framework.
+  </p>
+
+  <h2>How long we keep it</h2>
+  <ul>
+    <li>Your account, contacts and settings are kept as long as your account exists. Messages and files go earlier, as described above.</li>
+    <li>
+      You can delete your account in the app's settings: after you confirm by email, your files are deleted from storage, then your account, contacts, groups, notes, connected agents and the messages you sent, including from your recipients' inboxes.
+    </li>
+    <li>Blocks other people set on your email address stay: they protect them, not you.</li>
+  </ul>
+
+  <h2>Your rights</h2>
+  <p>
+    You can access your data, correct it, delete it, get a copy of it, object to its use or ask to limit it. You delete your account yourself from the settings; for anything else, write to <a href={`mailto:${publisher.email}`}>{publisher.email}</a>. We answer within a month.
+  </p>
+  <p>
+    If you believe your rights are not respected, you can complain to the CNIL (<a href="https://www.cnil.fr">cnil.fr</a>) or to the data protection authority of your country.
+  </p>
+
+  <h2>Minimum age</h2>
+  <p>depesh is for people aged 15 and over.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy changes in a significant way, we will tell you by email before the changes apply.</p>
+</Legal>

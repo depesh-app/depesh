@@ -10,6 +10,10 @@
       "command": "pnpm dev:web",
       "port": 5185
     },
+    "website": {
+      "command": "pnpm dev:website",
+      "port": 5186
+    },
     "db": {
       "port": 5442
     }

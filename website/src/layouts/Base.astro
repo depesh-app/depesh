@@ -1,0 +1,136 @@
+---
+import type { Locale, Page } from '../i18n'
+import '../styles/global.css'
+import { LOCALES, other, routes, texts } from '../i18n'
+import { APP_URL, SONAR_WEBSITE_ID } from '../lib/links'
+
+interface Props {
+  locale: Locale
+  page: Page
+  title: string
+  description: string
+  /** Pages that must not be indexed nor paired with another language, like the 404. */
+  noindex?: boolean
+}
+
+const { locale, page, title, description, noindex = false } = Astro.props
+const t = texts(locale)
+const otherLocale = other(locale)
+const canonical = new URL(routes[page][locale], Astro.site)
+const href = (target: Page) => routes[target][locale]
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    {!noindex && <link rel="canonical" href={canonical} />}
+    {!noindex && LOCALES.map(l => <link rel="alternate" hreflang={l} href={new URL(routes[page][l], Astro.site)} />)}
+    {!noindex && <link rel="alternate" hreflang="x-default" href={new URL(routes[page].en, Astro.site)} />}
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)" />
+    <script is:inline>
+      // Scenes hide their steps before the first paint only when they will play (see sequence.ts).
+      if (matchMedia('(prefers-reduced-motion: no-preference)').matches)
+        document.documentElement.classList.add('motion')
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={locale === 'fr' ? 'fr_FR' : 'en_US'} />
+    <meta property="og:site_name" content="depesh" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {
+      // The English home is the default address: a French browser goes to /fr, unless the person picked a language.
+      Astro.url.pathname === '/' && (
+        <script is:inline>
+          try {
+            if (!localStorage.getItem('depesh.locale') && navigator.languages.some(l => l.toLowerCase().startsWith('fr')))
+              location.replace('/fr')
+          }
+          catch {}
+        </script>
+      )
+    }
+  </head>
+  <body class="min-h-dvh">
+    <div class="mx-auto max-w-6xl px-5 sm:px-8">
+      <header class="flex items-center justify-between gap-4 py-6">
+        <a href={href('home')} aria-label={t.nav.home} class="text-lg font-medium tracking-tight">depesh</a>
+        <nav class="flex items-center gap-5 text-[0.95rem]">
+          <a
+            href={routes[page][otherLocale]}
+            hreflang={otherLocale}
+            lang={otherLocale}
+            aria-label={t.nav.languageLabel}
+            data-locale-choice={otherLocale}
+            data-umami-event="switch-language"
+            data-umami-event-to={otherLocale}
+            class="text-ink-soft hover:text-ink"
+          >
+            {t.nav.language}
+          </a>
+          <a
+            href={APP_URL}
+            data-umami-event="open-app"
+            data-umami-event-from="header"
+            class="font-medium hover:underline"
+          >
+            {t.nav.open}
+          </a>
+        </nav>
+      </header>
+
+      <slot />
+
+      <footer class="mt-28 flex flex-col gap-4 border-t border-line py-8 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between">
+        <p>depesh</p>
+        <nav class="flex flex-wrap gap-x-6 gap-y-2">
+          <a href={href('privacy')} class="hover:text-ink">{t.footer.privacy}</a>
+          <a href={href('legal')} class="hover:text-ink">{t.footer.legal}</a>
+          <a
+            href={APP_URL}
+            data-umami-event="open-app"
+            data-umami-event-from="footer"
+            class="hover:text-ink"
+          >
+            {t.nav.open}
+          </a>
+          <a
+            href={routes[page][otherLocale]}
+            hreflang={otherLocale}
+            lang={otherLocale}
+            data-locale-choice={otherLocale}
+            data-umami-event="switch-language"
+            data-umami-event-to={otherLocale}
+            class="hover:text-ink"
+          >
+            {t.nav.language}
+          </a>
+        </nav>
+      </footer>
+    </div>
+
+    <script is:inline>
+      // A language picked by hand wins over the browser's on the next visit to /.
+      document.addEventListener('click', (event) => {
+        const link = event.target instanceof Element && event.target.closest('[data-locale-choice]')
+        if (link) {
+          try {
+            localStorage.setItem('depesh.locale', link.getAttribute('data-locale-choice'))
+          }
+          catch {}
+        }
+      })
+    </script>
+    {
+      import.meta.env.PROD && SONAR_WEBSITE_ID && (
+        <script is:inline defer src="https://sonar.jorisgallot.dev/script.js" data-website-id={SONAR_WEBSITE_ID} data-domains="depesh.app" />
+      )
+    }
+  </body>
+</html>

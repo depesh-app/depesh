@@ -16,3 +16,6 @@ coverage/
 
 .env*
 !.env.example
+
+# Astro build cache
+.astro

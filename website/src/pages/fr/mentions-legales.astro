@@ -1,0 +1,24 @@
+---
+import Legal from '../../layouts/Legal.astro'
+import { host, publisher } from '../../lib/legal'
+---
+
+<Legal locale="fr" page="legal" title="Mentions légales" description="Éditeur, hébergeur et contact de depesh.app et inbox.depesh.app.">
+  <h2>Éditeur</h2>
+  <p>
+    Les sites depesh.app et inbox.depesh.app sont édités par {publisher.name}, {publisher.status.fr}.<br />
+    Adresse : {publisher.address}<br />
+    SIRET : {publisher.siret}<br />
+    E-mail : <a href={`mailto:${publisher.email}`}>{publisher.email}</a>
+  </p>
+  <p>Directeur de la publication : {publisher.name}.</p>
+
+  <h2>Hébergeur</h2>
+  <p>
+    {host.name}<br />
+    {host.addressFr}
+  </p>
+
+  <h2>Données personnelles</h2>
+  <p>Voir la <a href="/fr/confidentialite">politique de confidentialité</a>.</p>
+</Legal>

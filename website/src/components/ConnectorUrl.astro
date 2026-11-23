@@ -1,0 +1,21 @@
+---
+import type { Locale } from '../i18n'
+import { texts } from '../i18n'
+import { CONNECTOR_URL } from '../lib/links'
+import CopyButton from './CopyButton.astro'
+
+interface Props {
+  locale: Locale
+  from: string
+}
+
+const t = texts(Astro.props.locale).hero
+---
+
+<div class="max-w-md">
+  <p class="mb-2 text-sm text-ink-soft">{t.urlLabel}</p>
+  <div class="flex items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pr-1.5 pl-3">
+    <code class="min-w-0 flex-1 truncate font-mono text-sm">{CONNECTOR_URL}</code>
+    <CopyButton value={CONNECTOR_URL} label={t.copy} copied={t.copied} event="copy-connector-url" eventData={{ from: Astro.props.from }} />
+  </div>
+</div>

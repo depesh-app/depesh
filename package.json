@@ -13,6 +13,7 @@
   "scripts": {
     "dev:server": "pnpm --filter @depesh/server dev",
     "dev:web": "pnpm --filter @depesh/web dev",
+    "dev:website": "pnpm --filter @depesh/website dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
