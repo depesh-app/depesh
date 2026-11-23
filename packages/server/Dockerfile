@@ -25,6 +25,8 @@ COPY --from=deps /repo/node_modules ./node_modules
 COPY --from=deps /repo/packages/server ./packages/server
 COPY --from=web /repo/packages/web/dist ./packages/web/dist
 WORKDIR /repo/packages/server
+# Local attachment storage (STORAGE_DIR) until S3_* is set: a volume mounted here takes this owner.
+RUN mkdir -p .data && chown node:node .data
 USER node
 EXPOSE 3000
 
