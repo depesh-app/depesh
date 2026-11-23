@@ -26,7 +26,7 @@ export const auth = betterAuth({
       // The sign-in page sends its own language as metadata; no lookup by email, which would time differently for
       // an address that has an account.
       sendMagicLink: ({ email, url, metadata }) => {
-        sendMail({ to: email, ...signInMail(asLocale(metadata?.locale) ?? DEFAULT_LOCALE, url) })
+        sendMail({ kind: 'sign-in', to: email, ...signInMail(asLocale(metadata?.locale) ?? DEFAULT_LOCALE, url) })
       },
     }),
     jwt({ disableSettingJwtHeader: true }),

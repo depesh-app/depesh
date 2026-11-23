@@ -1,7 +1,7 @@
 import type { SQL } from 'drizzle-orm'
 import type { Db } from '../db/index.ts'
 import { createHash, randomBytes } from 'node:crypto'
-import { and, asc, desc, eq, gt, inArray, lte, notExists, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, lte, ne, notExists, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '../db/index.ts'
 import { contact, contactBlock, contactRequest, message, messageRecipient, user } from '../db/schemas/index.ts'
@@ -14,7 +14,8 @@ import { cleanLine, normalizeName } from '../lib/text.ts'
 import { savedLocales } from '../settings/locale.ts'
 import { sendRequestMail } from './mail.ts'
 
-export const REQUEST_RULES = { perDay: 10, emailTtlDays: 30, linkTtlDays: 7, declineCooldownDays: 30 } as const
+// perDay counts mailed requests nobody accepted: what spam looks like. Links send no mail and have their own cap.
+export const REQUEST_RULES = { perDay: 20, pendingLinks: 20, emailTtlDays: 30, linkTtlDays: 7, declineCooldownDays: 30 } as const
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -73,20 +74,38 @@ export async function lockRequests(tx: Tx, senderId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`contact_request:${senderId}`}))`)
 }
 
-async function requestsSentToday(tx: Tx, senderId: string): Promise<number> {
+/** Requests mailed in the last 24 hours that were not accepted: pending, declined, withdrawn or expired alike. */
+async function unansweredRequestsToday(tx: Tx, senderId: string): Promise<number> {
   const [row] = await tx.select({ count: sql<number>`count(*)`.mapWith(Number) })
     .from(contactRequest)
-    .where(and(eq(contactRequest.fromId, senderId), gt(contactRequest.createdAt, sql`now() - interval '1 day'`)))
+    .where(and(
+      eq(contactRequest.fromId, senderId),
+      eq(contactRequest.kind, 'email'),
+      ne(contactRequest.status, 'accepted'),
+      gt(contactRequest.createdAt, sql`now() - interval '1 day'`),
+    ))
+  return row?.count ?? 0
+}
+
+async function pendingLinks(tx: Tx, senderId: string): Promise<number> {
+  const [row] = await tx.select({ count: sql<number>`count(*)`.mapWith(Number) })
+    .from(contactRequest)
+    .where(and(
+      eq(contactRequest.fromId, senderId),
+      eq(contactRequest.kind, 'link'),
+      eq(contactRequest.status, 'pending'),
+      gt(contactRequest.expiresAt, sql`now()`),
+    ))
   return row?.count ?? 0
 }
 
 export async function checkRequestQuota(tx: Tx, senderId: string, wanted: number): Promise<string | null> {
   if (!wanted)
     return null
-  const sent = await requestsSentToday(tx, senderId)
+  const sent = await unansweredRequestsToday(tx, senderId)
   if (sent + wanted <= REQUEST_RULES.perDay)
     return null
-  return `this needs ${wanted} new contact request${wanted === 1 ? '' : 's'}, and ${sent} of the ${REQUEST_RULES.perDay} allowed per 24 hours are used. Try again later.`
+  return `this needs ${wanted} new contact request${wanted === 1 ? '' : 's'}, and ${sent} of the ${REQUEST_RULES.perDay} requests allowed without an answer per 24 hours are used. Each accepted request frees its spot; otherwise try again later.`
 }
 
 /** Makes a and b contacts, accepts every pending request between them and delivers the messages waiting on those. */
@@ -243,9 +262,8 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
     const { token, tokenHash } = newToken()
     const expiresAt = await db.transaction(async (tx) => {
       await lockRequests(tx, sender.id)
-      const problem = await checkRequestQuota(tx, sender.id, 1)
-      if (problem)
-        throw new UserError(problem, 'request_quota', { limit: REQUEST_RULES.perDay })
+      if (await pendingLinks(tx, sender.id) >= REQUEST_RULES.pendingLinks)
+        throw new UserError(`${REQUEST_RULES.pendingLinks} invitation links are waiting to be used, the limit. Revoke one on the contacts page or wait for them to expire.`, 'link_quota', { limit: REQUEST_RULES.pendingLinks })
       const [row] = await tx.insert(contactRequest).values({
         id: newId('req'),
         fromId: sender.id,

@@ -204,22 +204,38 @@ describe('invitation links', () => {
 })
 
 describe('limits and expiry', () => {
-  it('caps new requests at 10 per 24 hours, all or nothing', async () => {
+  it('caps mailed requests nobody accepted at 20 per 24 hours, all or nothing', async () => {
     const jay = await connectAgent('jay@contacts.test', 'Jay')
-    const nine = Array.from({ length: 9 }, (_, i) => `stranger${i}@contacts.test`)
-    expect((await jay.call('send_message', { to: nine, subject: 'Batch', body: 'x' })).isError).toBe(false)
+    const batch = Array.from({ length: 19 }, (_, i) => `stranger${i}@contacts.test`)
+    expect((await jay.call('send_message', { to: batch, subject: 'Batch', body: 'x' })).isError).toBe(false)
 
     const before = await messageCount()
     const over = await jay.call('send_message', { to: ['extra1@contacts.test', 'extra2@contacts.test'], subject: 'Over', body: 'x' })
     expect(over.isError).toBe(true)
-    expect(over.text).toContain('9 of the 10 allowed per 24 hours are used')
+    expect(over.text).toContain('19 of the 20 requests allowed without an answer per 24 hours are used')
     expect(await messageCount()).toBe(before)
     expect(mailsTo('extra1@contacts.test')).toHaveLength(0)
 
-    // Joining a pending request costs nothing.
+    // Joining a pending request costs nothing, nor do invitation links, which send no mail.
     expect((await jay.call('send_message', { to: ['stranger0@contacts.test'], subject: 'Again', body: 'x' })).isError).toBe(false)
     expect((await jay.call('invite_contact', {})).isError).toBe(false)
-    expect((await jay.call('invite_contact', {})).isError).toBe(true)
+
+    // At 20 nothing more goes out; an accepted request frees its spot.
+    expect((await jay.call('send_message', { to: ['extra1@contacts.test'], subject: 'Last', body: 'x' })).isError).toBe(false)
+    expect((await jay.call('send_message', { to: ['extra2@contacts.test'], subject: 'Over', body: 'x' })).isError).toBe(true)
+    await db.update(contactRequest).set({ status: 'accepted' }).where(eq(contactRequest.toEmail, 'stranger1@contacts.test'))
+    expect((await jay.call('send_message', { to: ['extra2@contacts.test'], subject: 'Freed', body: 'x' })).isError).toBe(false)
+  })
+
+  it('caps invitation links waiting to be used at 20', async () => {
+    const kay = await connectAgent('kay@contacts.test', 'Kay')
+    for (let i = 0; i < 20; i++)
+      expect((await kay.call('invite_contact', {})).isError).toBe(false)
+    const over = await kay.call('invite_contact', {})
+    expect(over.isError).toBe(true)
+    expect(over.text).toContain('20 invitation links are waiting to be used')
+    await db.update(contactRequest).set({ expiresAt: sql`now() - interval '1 second'` }).where(and(eq(contactRequest.fromId, kay.userId), eq(contactRequest.kind, 'link')))
+    expect((await kay.call('invite_contact', {})).isError).toBe(false)
   })
 
   it('expires pending requests and lets the sender ask again', async () => {

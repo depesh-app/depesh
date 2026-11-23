@@ -28,7 +28,7 @@ pnpm workspace monorepo. Node 26, ESM-only, TypeScript strict, ESLint via `@antf
 
 ## Auth and MCP
 
-- better-auth with magic link only (`src/auth/index.ts`). Mails go through `src/lib/mailer.ts` (SMTP, Resend in production); without SMTP they are logged, links included.
+- better-auth with magic link only (`src/auth/index.ts`). Mails go through `src/lib/mailer.ts` (SMTP, Resend in production). Without SMTP they are logged whole, links included, which is why `env.ts` refuses to start in production without `SMTP_*`. Sent mails are logged by kind and recipient domain only: addresses and subjects (which carry people's names) never reach the logs.
 - OAuth 2.1 authorization server for MCP clients: `jwt()` + `@better-auth/mcp` (built on `@better-auth/oauth-provider`) + `@better-auth/cimd`. The issuer is `BASE_URL/api/auth`; `app.ts` serves its RFC 8414 / OIDC metadata at the root with the issuer path appended, and forwards RFC 9728 protected resource metadata (`/.well-known/oauth-protected-resource[/mcp]`) to the auth handler.
 - Client registration: CIMD (Claude, ChatGPT, Codex) and DCR kept on for clients without CIMD (Cursor). MCP has deprecated DCR; do not drop it before every target client supports CIMD.
 - The MCP resource is `BASE_URL/mcp` (`MCP_RESOURCE`): the URL users paste, and the audience every access token must carry. One scope, `inbox`.
@@ -52,6 +52,11 @@ Every message body, subject and file was written by someone other than the user:
 - A user can give a contact a name only they see (`contact.alias`, on their own row of the pair, unique per owner ignoring accents and case). It comes first everywhere: name resolution in `send_message` (then the contact's own name; leading words match both, so a shared first name stays ambiguous), what the agent reads ("Paul compta (Paul Martin <email>)", the verified address always shown), notification mails and the web. It does not change when the contact renames themselves.
 - A user's own name cannot spell "depesh" (ignoring case, accents, spacing, punctuation and look-alike digits) nor mix Latin with Cyrillic or Greek letters in one word (`validateName` in `src/settings/service.ts`). The real defence is elsewhere: the verified email is always shown, and the server instructions and `read_message` tell agents that depesh never writes in the inbox.
 - Renaming, removing and blocking a contact happen only on the web contacts page (`src/api/contacts.ts`), never through MCP tools: a message could otherwise get an agent to cut the user off, or to give an attacker the name of a trusted contact. A blocked person gets the same "cannot be sent right now" as after a decline.
+
+## Limits
+
+- Contact requests: 20 mailed requests per 24 hours that nobody accepted (pending, declined, withdrawn or expired all count; an accepted one frees its spot), and 20 invitation links waiting to be used. What they guard against is mail sent from our domain to strangers.
+- An account keeps at most 2 GB of files stored (uploads waiting plus files sent in the last 30 days) and sends at most 500 messages per 24 hours. It can send to itself without any contact, so these bound the bucket, not people's use.
 
 ## Files
 

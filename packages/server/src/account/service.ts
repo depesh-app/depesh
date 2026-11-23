@@ -24,7 +24,7 @@ export async function requestDeletion(userId: string): Promise<{ email: string }
   const account = await getUser(userId)
   const expires = Math.floor(Date.now() / 1000) + LINK_TTL_SECONDS
   const url = `${env.BASE_URL}/account/delete?token=${signValue('delete-account', `${userId}:${expires}`)}`
-  const sent = await deliverMail({ to: account.email, ...deletionRequestMail(await localeOf(userId), url) })
+  const sent = await deliverMail({ kind: 'deletion-request', to: account.email, ...deletionRequestMail(await localeOf(userId), url) })
   if (!sent)
     throw new UserError('The confirmation mail could not be sent. Try again.', 'mail_failed')
   return { email: account.email }
@@ -72,5 +72,5 @@ export async function deleteAccount(userId: string): Promise<void> {
   })
   logger.info({ files: keys.length }, 'account deleted')
 
-  await deliverMail({ to: email, ...accountDeletedMail(locale) })
+  await deliverMail({ kind: 'account-deleted', to: email, ...accountDeletedMail(locale) })
 }

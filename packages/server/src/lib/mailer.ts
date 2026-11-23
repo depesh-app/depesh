@@ -2,7 +2,11 @@ import nodemailer from 'nodemailer'
 import { env } from './env.ts'
 import { logger } from './logger.ts'
 
+/** What a mail is, for the logs: they never get its address or subject (subjects carry people's names). */
+export type MailKind = 'sign-in' | 'contact-request' | 'notification' | 'deletion-request' | 'account-deleted'
+
 export interface Mail {
+  kind: MailKind
   to: string
   subject: string
   text: string
@@ -19,22 +23,27 @@ const transport = env.SMTP_HOST && env.SMTP_PORT && env.SMTP_FROM
     })
   : null
 
+function described(mail: Mail) {
+  return { kind: mail.kind, toDomain: mail.to.split('@').pop() }
+}
+
 /**
- * Resolves false when sending failed. Without SMTP (dev), the mail is logged, links included, and counts as
- * delivered: jobs that mark what they mailed must not retry a logged mail forever.
+ * Resolves false when sending failed. Without SMTP (dev and tests only: env.ts requires it in production), the mail
+ * is logged whole, links included, and counts as delivered: jobs that mark what they mailed must not retry forever.
  */
 export async function deliverMail(mail: Mail): Promise<boolean> {
   if (!transport) {
     logger.info({ to: mail.to, subject: mail.subject, text: mail.text }, 'smtp not configured, mail logged')
     return true
   }
+  const { kind: _kind, ...message } = mail
   try {
-    await transport.sendMail({ from: env.SMTP_FROM, ...mail })
-    logger.info({ to: mail.to, subject: mail.subject }, 'mail sent')
+    await transport.sendMail({ from: env.SMTP_FROM, ...message })
+    logger.info(described(mail), 'mail sent')
     return true
   }
   catch (err) {
-    logger.error({ err, to: mail.to, subject: mail.subject }, 'mail send failed')
+    logger.error({ err, ...described(mail) }, 'mail send failed')
     return false
   }
 }

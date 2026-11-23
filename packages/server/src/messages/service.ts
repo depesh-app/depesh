@@ -9,12 +9,13 @@ import { db } from '../db/index.ts'
 import { attachment, contact, message, messageRecipient, thread, user } from '../db/schemas/index.ts'
 import { isSensitive, normalizePath } from '../files/paths.ts'
 import { downloadRemoteFile, RemoteFileError } from '../files/remote.ts'
-import { attachFiles, discardStaged, FILE_LIMITS, findUploads, formatBytes, listAttachments, stageFile } from '../files/service.ts'
+import { attachFiles, discardStaged, FILE_LIMITS, findUploads, formatBytes, listAttachments, stageFile, storageProblem } from '../files/service.ts'
 import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
 import { cleanLine, normalizeName, person } from '../lib/text.ts'
 
-export const LIMITS = { subject: 200, body: 20_000, recipients: 20 } as const
+// messagesPerDay: a safety valve, far above any person's use; contacts and oneself are otherwise unlimited.
+export const LIMITS = { subject: 200, body: 20_000, recipients: 20, messagesPerDay: 500 } as const
 
 const MESSAGE_TTL = sql`now() + interval '90 days'`
 
@@ -207,9 +208,14 @@ async function prepareFiles(senderId: string, input: SendInput): Promise<{ stage
         problems.push(`the attached file ${JSON.stringify(ref.fileName ?? paths[index])} could not be fetched (${err.message}). Ask the user to attach it again; for a text file, you can also pass its content in \`files\`.`)
       }
     }
-    const total = staged.reduce((sum, file) => sum + file.size, 0) + uploads.reduce((sum, upload) => sum + upload.size, 0)
+    const added = staged.reduce((sum, file) => sum + file.size, 0)
+    const total = added + uploads.reduce((sum, upload) => sum + upload.size, 0)
     if (total > FILE_LIMITS.messageBytes)
       problems.push(`the files add up to ${formatBytes(total)}, the limit is ${formatBytes(FILE_LIMITS.messageBytes)} per message.`)
+    // Uploads already count toward the account's storage since prepare_upload; only staged files are new.
+    const full = added ? await storageProblem(senderId, added) : null
+    if (full)
+      problems.push(full)
   }
   catch (err) {
     await discardStaged(staged)
@@ -243,6 +249,11 @@ export interface SendResult {
 
 export async function sendMessage(senderId: string, input: SendInput): Promise<SendResult> {
   const sender = await getUser(senderId)
+  const [sentToday] = await db.select({ count: sql<number>`count(*)`.mapWith(Number) })
+    .from(message)
+    .where(and(eq(message.senderId, senderId), gt(message.createdAt, sql`now() - interval '1 day'`)))
+  if ((sentToday?.count ?? 0) >= LIMITS.messagesPerDay)
+    throw new UserError(`nothing was sent: this account sent ${LIMITS.messagesPerDay} messages in the last 24 hours, the limit. Try again later.`, 'message_quota', { limit: LIMITS.messagesPerDay })
   const body = cleanBody(input.body)
   if (!body.trim())
     throw new UserError('the body is empty.')

@@ -23,6 +23,9 @@ export const FILE_LIMITS = {
   // Uploads not attached to a message yet, per user.
   pendingBytes: 1024 * MB,
   pendingFiles: 200,
+  // Everything an account keeps stored at once (uploads waiting and files sent in the last 30 days): it can send
+  // to itself without any contact, so this is what bounds the bucket.
+  accountBytes: 2048 * MB,
   readBytes: 30_000,
   maxReadBytes: 100_000,
   imageBytes: 1 * MB,
@@ -77,6 +80,22 @@ export interface PreparedUpload {
   size: number
 }
 
+/** Bytes the user keeps in storage: uploads not sent yet and files sent, until they expire. */
+async function storedBytes(userId: string): Promise<number> {
+  const [row] = await db.select({ bytes: sql<number>`coalesce(sum(${attachment.size}), 0)`.mapWith(Number) })
+    .from(attachment)
+    .where(and(eq(attachment.uploaderId, userId), ne(attachment.state, 'expired'), gt(attachment.expiresAt, sql`now()`)))
+  return row?.bytes ?? 0
+}
+
+/** The problem with storing `added` more bytes for the user, or null when it fits their storage. */
+export async function storageProblem(userId: string, added: number): Promise<string | null> {
+  const stored = await storedBytes(userId)
+  if (stored + added <= FILE_LIMITS.accountBytes)
+    return null
+  return `this account already stores ${formatBytes(stored)} of files, and ${formatBytes(added)} more would pass its ${formatBytes(FILE_LIMITS.accountBytes)} limit. Files are kept 30 days: space frees up as they expire.`
+}
+
 export async function prepareUploads(userId: string, files: DeclaredFile[]): Promise<PreparedUpload[]> {
   const problems: string[] = []
   if (!files.length)
@@ -105,6 +124,9 @@ export async function prepareUploads(userId: string, files: DeclaredFile[]): Pro
   }).from(attachment).where(and(eq(attachment.uploaderId, userId), isNull(attachment.messageId), gt(attachment.expiresAt, sql`now()`)))
   if ((pending?.count ?? 0) + files.length > FILE_LIMITS.pendingFiles || (pending?.bytes ?? 0) + total > FILE_LIMITS.pendingBytes)
     throw new UserError(`too many uploads waiting to be sent (${pending?.count} files, ${formatBytes(pending?.bytes ?? 0)}). Send them, or wait for unsent uploads to be dropped after 24 hours.`)
+  const full = await storageProblem(userId, total)
+  if (full)
+    throw new UserError(`no upload was prepared: ${full}`)
 
   const rows = files.map((file, index) => ({
     id: newId('att'),

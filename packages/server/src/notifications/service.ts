@@ -109,6 +109,7 @@ function buildMail(items: Pending[]) {
   // subjects, since the mail goes out from depesh's domain.
   const name = first.senderAlias ? cleanName(first.senderAlias) : defang(cleanName(first.senderName))
   return {
+    kind: 'notification' as const,
     to: first.recipientEmail,
     ...notificationMail(first.locale ?? DEFAULT_LOCALE, {
       who: name ? `${name} (${first.senderEmail})` : first.senderEmail,

@@ -16,6 +16,7 @@ export function sendRequestMail(locale: Locale, { sender, to, url, expiresAt, su
   // The verified address is depesh's to show as is; the name and subject are the sender's, defanged.
   const name = defang(cleanName(sender.name))
   sendMail({
+    kind: 'contact-request',
     to,
     ...requestMail(locale, {
       who: name ? `${name} (${sender.email})` : sender.email,

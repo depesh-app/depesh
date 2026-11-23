@@ -21,7 +21,7 @@ const envSchema = z.object({
   CLIENT_IP_HEADER: z.string().trim().toLowerCase().optional().transform(v => v || undefined),
   // Built web app to serve (the Docker image sets it). Unset in dev, where Vite serves the UI.
   WEB_DIST_DIR: z.string().optional().transform(v => v || undefined),
-  // SMTP for magic links and notifications (Resend in production). Unset: mails are logged instead of sent.
+  // SMTP for magic links and notifications (Resend in production, where it is required). Unset: mails are logged.
   SMTP_HOST: z.string().optional().transform(v => v || undefined),
   SMTP_PORT: z.coerce.number().int().optional(),
   SMTP_USER: z.string().optional().transform(v => v || undefined),
@@ -37,6 +37,11 @@ const envSchema = z.object({
   // DSN of the "depesh-backend" project in Sonar (Sentry-compatible). Unset: no error reports.
   SENTRY_DSN: z.string().optional().transform(v => v || undefined),
 })
+  // Without SMTP, mails are logged with their links: in production that would put sign-in links in the logs.
+  .refine(value => value.NODE_ENV !== 'production' || Boolean(value.SMTP_HOST && value.SMTP_PORT && value.SMTP_FROM), {
+    message: 'SMTP_HOST, SMTP_PORT and SMTP_FROM are required in production',
+    path: ['SMTP_HOST'],
+  })
 
 export type Env = z.input<typeof envSchema>
 

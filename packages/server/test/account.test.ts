@@ -75,6 +75,7 @@ describe('connected agents', () => {
     expect(refused.status).toBe(401)
     expect(refused.headers.get('www-authenticate')).toContain(`resource_metadata="${BASE}/.well-known/oauth-protected-resource/mcp"`)
     expect(await db.select().from(oauthRefreshToken).where(eq(oauthRefreshToken.clientId, first!.clientId))).toEqual([])
+    expect(await db.select().from(oauthConsent).where(eq(oauthConsent.clientId, first!.clientId))).toEqual([])
     // Another agent of the same account keeps working.
     expect((await mcpCall(other.token, 'tools/list')).status).toBe(200)
 
