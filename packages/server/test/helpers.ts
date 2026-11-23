@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { expect } from 'vitest'
 import { app } from '../src/app.ts'
 import { db } from '../src/db/index.ts'
-import { contact, user } from '../src/db/schemas/index.ts'
+import { contact, user, userSettings } from '../src/db/schemas/index.ts'
 import { MCP_RESOURCE } from '../src/lib/env.ts'
 import { sentMails } from './mail-capture.ts'
 
@@ -94,8 +94,11 @@ export interface Agent {
   call: (tool: string, args?: Record<string, unknown>) => Promise<{ text: string, isError: boolean }>
 }
 
-/** Signs `email` in, runs the whole OAuth flow for a fresh client, and returns an agent holding its access token. */
-export async function connectAgent(email: string, name = ''): Promise<Agent> {
+/**
+ * Signs `email` in, runs the whole OAuth flow for a fresh client, and returns an agent holding its access token.
+ * The account is billing-exempt unless `exempt` is false: only the billing tests deal with subscriptions.
+ */
+export async function connectAgent(email: string, name = '', { exempt = true } = {}): Promise<Agent> {
   const clientId = await registerClient()
   const cookie = await signIn(email)
   const { verifier, challenge } = pkce()
@@ -123,6 +126,7 @@ export async function connectAgent(email: string, name = ''): Promise<Agent> {
   const { access_token: token } = await tokenRes.json() as { access_token: string }
 
   const [account] = await db.update(user).set({ name }).where(eq(user.email, email)).returning({ id: user.id })
+  await db.insert(userSettings).values({ userId: account!.id, billingExempt: exempt }).onConflictDoUpdate({ target: userSettings.userId, set: { billingExempt: exempt } })
   return {
     userId: account!.id,
     email,

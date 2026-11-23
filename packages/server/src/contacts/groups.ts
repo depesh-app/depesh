@@ -6,8 +6,8 @@ import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
 import { cleanLine, normalizeName } from '../lib/text.ts'
 
-// members: a group always fits in one message (20 recipients).
-export const GROUP_RULES = { nameMax: 80, members: 20, groups: 50 } as const
+// members: a group always fits in one message (50 recipients).
+export const GROUP_RULES = { nameMax: 80, members: 50, groups: 50 } as const
 
 export interface Group {
   id: string

@@ -6,6 +6,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError } from 'better-auth/api'
 import { jwt, magicLink, organization } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
+import { polarPlugin } from '../billing/polar.ts'
 import { db } from '../db/index.ts'
 import { member } from '../db/schemas/index.ts'
 import { env, MCP_RESOURCE } from '../lib/env.ts'
@@ -17,6 +18,8 @@ import { TEAM_RULES } from '../teams/rules.ts'
 
 /** The only resource scope: full access to the user's own inbox and contacts. */
 export const INBOX_SCOPE = 'inbox'
+
+const billing = polarPlugin()
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: 'pg' }),
@@ -72,5 +75,6 @@ export const auth = betterAuth({
       fetchClientMetadataResource,
       metadataProfile: 'mcp-2026-07-28',
     }),
+    ...(billing ? [billing] : []),
   ],
 })

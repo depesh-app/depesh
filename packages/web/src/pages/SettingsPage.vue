@@ -4,6 +4,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
+import SubscriptionCard from '@/components/SubscriptionCard.vue'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -111,6 +112,8 @@ function saveName(): void {
           </p>
         </CardContent>
       </Card>
+
+      <SubscriptionCard />
 
       <Card>
         <CardHeader>

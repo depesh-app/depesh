@@ -2,6 +2,7 @@ import type { CallToolResult, McpServer } from '@modelcontextprotocol/server'
 import * as Sentry from '@sentry/node'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { requireCovered } from '../billing/service.ts'
 import { getUser, invite, listContacts, receivedRequests, respondToRequest } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
 import { user } from '../db/schemas/index.ts'
@@ -73,6 +74,7 @@ Use it when the user asks to send, share or forward something to someone ("send 
 Write the body in Markdown and make it self-contained: the recipient's agent has none of this conversation.
 Recipients are contact names, the exact name of one of the user's groups or of their team (list_contacts shows them), or email addresses. The user's own address sends the message to themselves, to pick it up from another agent.
 To answer a message, pass its id as reply_to: the recipients and the subject then default to the original's.
+Without a depesh subscription, the user can only answer the people in a thread (reply_to) and write to themselves: anything else returns an error saying where they subscribe.
 Files, kept 30 days: short text files go inline in \`files\` (you write their whole content, so keep them small);
 files on disk go through prepare_upload first, then their ids in \`uploads\`; in ChatGPT, files the user attached go in \`attachments\`.
 Your user may keep a note about a contact (list_contacts shows it): check it first when what you send could depend on it.
@@ -210,7 +212,10 @@ Only invite people the user asked to invite.`,
       email: z.string().trim().optional().describe('The address to send the request to. Leave it out to get a link instead.'),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  }, async args => run('invite_contact', async () => text(formatInvite(await invite(userId, args.email || undefined)))))
+  }, async args => run('invite_contact', async () => {
+    await requireCovered(userId, 'Adding a contact')
+    return text(formatInvite(await invite(userId, args.email || undefined)))
+  }))
 
   server.registerTool('respond_to_request', {
     title: 'Answer a contact request',

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
+import { requireCovered } from '../billing/service.ts'
 import { createGroup, deleteGroup, renameGroup, setMembers } from '../contacts/groups.ts'
 import {
   blockRequester,
@@ -42,6 +43,7 @@ export const contactsRoute = new Hono()
     const parsed = inviteBody.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success)
       return c.json({ error: 'Enter an email address.' }, 400)
+    await requireCovered(c.get('userId'), 'Adding a contact')
     const result = await invite(c.get('userId'), parsed.data.email)
     if (result.kind === 'already_contact')
       return c.json({ outcome: 'already_contact' as const, email: result.email }, 200)
@@ -52,6 +54,7 @@ export const contactsRoute = new Hono()
     return c.json({ error: 'Unexpected invitation result.' }, 500)
   })
   .post('/links', sameOrigin, async (c) => {
+    await requireCovered(c.get('userId'), 'Adding a contact')
     const result = await invite(c.get('userId'))
     if (result.kind !== 'link')
       return c.json({ error: 'Unexpected invitation result.' }, 500)
@@ -102,6 +105,7 @@ export const contactsRoute = new Hono()
     const parsed = groupBody.safeParse(value)
     return parsed.success ? parsed.data : c.json({ error: 'Invalid group.' }, 400)
   }), async (c) => {
+    await requireCovered(c.get('userId'), 'Creating a group')
     return c.json(await createGroup(c.get('userId'), c.req.valid('json').name), 200)
   })
   .patch('/groups/:id', sameOrigin, validator('json', (value, c) => {

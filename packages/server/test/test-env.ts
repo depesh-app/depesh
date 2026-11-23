@@ -28,4 +28,10 @@ export const TEST_ENV: Record<keyof Env, string> = {
   S3_ACCESS_KEY_ID: '',
   S3_SECRET_ACCESS_KEY: '',
   SENTRY_DSN: '',
+  // Never called in tests: webhooks are signed here, and checkout stops before Polar.
+  POLAR_ACCESS_TOKEN: 'polar_test_token',
+  POLAR_WEBHOOK_SECRET: 'polar-test-webhook-secret',
+  POLAR_SERVER: 'sandbox',
+  POLAR_PRODUCT_MONTHLY: 'prod_monthly',
+  POLAR_PRODUCT_YEARLY: 'prod_yearly',
 }

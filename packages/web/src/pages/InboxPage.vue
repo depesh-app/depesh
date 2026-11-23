@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatWhen } from '@/i18n'
+import { fetchBilling } from '@/lib/billing'
 import { displayName, fetchInbox, fetchOverview } from '@/lib/inbox'
 
 const STATUSES = ['open', 'unread', 'done'] as const satisfies InboxStatus[]
@@ -26,6 +27,8 @@ const status = computed<InboxStatus>({
 })
 
 const { data: overview } = useQuery({ queryKey: ['inbox', 'overview'], queryFn: fetchOverview, refetchInterval: 60_000 })
+// Reading and replying stay free: the banner only says what a subscription adds.
+const { data: billing } = useQuery({ queryKey: ['billing'], queryFn: fetchBilling })
 
 const inbox = useInfiniteQuery({
   queryKey: computed(() => ['inbox', 'list', status.value]),
@@ -43,7 +46,13 @@ const counts = computed(() => ({ open: overview.value?.open, unread: overview.va
   <main class="mx-auto max-w-2xl px-4 py-10 space-y-6">
     <AppHeader />
 
-    <div v-if="overview && (!overview.hasAgent || overview.requests)" class="space-y-2">
+    <div v-if="overview && (!overview.hasAgent || overview.requests || billing?.covered === false)" class="space-y-2">
+      <p v-if="overview.hasAgent && billing?.covered === false" class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 text-sm">
+        <span>{{ t('billing.inboxBanner') }}</span>
+        <RouterLink :to="{ name: 'settings', hash: '#subscription' }" class="font-medium underline underline-offset-4">
+          {{ t('billing.inboxLink') }}
+        </RouterLink>
+      </p>
       <p v-if="!overview.hasAgent" class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 text-sm">
         <span>{{ t('inbox.connectBanner') }}</span>
         <RouterLink :to="{ name: 'connect' }" class="font-medium underline underline-offset-4">

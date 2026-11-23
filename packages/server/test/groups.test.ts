@@ -79,10 +79,10 @@ describe('contact groups', () => {
     expect(await code(alias)).toBe('alias_is_group')
   })
 
-  it('only hold the owner\'s contacts, 20 at most', async () => {
+  it('only hold the owner\'s contacts, 50 at most', async () => {
     const id = await newGroup(ada, 'Strangers', [])
     expect(await code(api(ada, 'PUT', `/groups/${id}/members`, { contactIds: [dee.userId] }))).toBe('not_a_contact')
-    const many = Array.from({ length: 21 }, (_, i) => `x${i}`)
+    const many = Array.from({ length: 51 }, (_, i) => `x${i}`)
     expect(await code(api(ada, 'PUT', `/groups/${id}/members`, { contactIds: many }))).toBe('group_too_big')
   })
 
@@ -115,8 +115,8 @@ describe('contact groups', () => {
     await db.update(user).set({ name: 'Cyd' }).where(eq(user.id, cyd.userId))
   })
 
-  it('count members toward the 20 recipients of a message', async () => {
-    const extra = Array.from({ length: 20 }, (_, i) => ({ id: `grp_user_${i}`, name: `Member ${i}`, email: `m${i}@groups.test`, emailVerified: true }))
+  it('count members toward the 50 recipients of a message', async () => {
+    const extra = Array.from({ length: 50 }, (_, i) => ({ id: `grp_user_${i}`, name: `Member ${i}`, email: `m${i}@groups.test`, emailVerified: true }))
     await db.insert(user).values(extra)
     await db.insert(contact).values(extra.flatMap(u => [{ ownerId: ada.userId, contactId: u.id }, { ownerId: u.id, contactId: ada.userId }]))
     const { id } = await ok(api(ada, 'POST', '/groups', { name: 'Big' }))
@@ -125,7 +125,7 @@ describe('contact groups', () => {
     expect((await ada.call('send_message', { to: ['Big'], subject: 'x', body: 'x' })).isError).toBe(false)
     const over = await ada.call('send_message', { to: ['Big', ben.email], subject: 'x', body: 'x' })
     expect(over.isError).toBe(true)
-    expect(over.text).toContain('with the group "Big" (20), that makes 21 recipients, the limit is 20')
+    expect(over.text).toContain('with the group "Big" (50), that makes 51 recipients, the limit is 50')
   })
 
   it('lose a member who stops being a contact, and cannot be changed by an agent', async () => {

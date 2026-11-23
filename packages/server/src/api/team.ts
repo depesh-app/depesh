@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
+import { requireFreeSeat, requireNoLiveSubscription } from '../billing/service.ts'
 import { hasConnectedAgent } from '../settings/service.ts'
 import {
   acceptInvitation,
@@ -48,6 +49,7 @@ export const teamRoute = new Hono()
     return c.json(await renameTeam(c.req.raw.headers, c.get('userId'), c.req.valid('json').name), 200)
   })
   .delete('/', sameOrigin, async (c) => {
+    await requireNoLiveSubscription(c.get('userId'))
     await deleteTeam(c.req.raw.headers, c.get('userId'))
     return c.json({ ok: true as const }, 200)
   })
@@ -63,6 +65,7 @@ export const teamRoute = new Hono()
     const parsed = inviteBody.safeParse(value)
     return parsed.success ? parsed.data : c.json({ error: 'Enter an email address.' }, 400)
   }), async (c) => {
+    await requireFreeSeat(c.get('userId'))
     const sent = await inviteToTeam(c.req.raw.headers, c.get('userId'), c.req.valid('json').email)
     return c.json({ email: sent.email, expiresAt: iso(sent.expiresAt) }, 200)
   })

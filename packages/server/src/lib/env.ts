@@ -36,11 +36,23 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional().transform(v => v || undefined),
   // DSN of the "depesh-backend" project in Sonar (Sentry-compatible). Unset: no error reports.
   SENTRY_DSN: z.string().optional().transform(v => v || undefined),
+  // Billing through Polar (sandbox outside production). Without a token, nobody can subscribe: only accounts marked
+  // billing_exempt can send beyond replies.
+  POLAR_ACCESS_TOKEN: z.string().optional().transform(v => v || undefined),
+  POLAR_WEBHOOK_SECRET: z.string().optional().transform(v => v || undefined),
+  POLAR_SERVER: z.enum(['sandbox', 'production']).optional().transform(v => v ?? 'sandbox'),
+  POLAR_PRODUCT_MONTHLY: z.string().optional().transform(v => v || undefined),
+  POLAR_PRODUCT_YEARLY: z.string().optional().transform(v => v || undefined),
 })
   // Without SMTP, mails are logged with their links: in production that would put sign-in links in the logs.
   .refine(value => value.NODE_ENV !== 'production' || Boolean(value.SMTP_HOST && value.SMTP_PORT && value.SMTP_FROM), {
     message: 'SMTP_HOST, SMTP_PORT and SMTP_FROM are required in production',
     path: ['SMTP_HOST'],
+  })
+
+  .refine(value => value.NODE_ENV !== 'production' || Boolean(value.POLAR_ACCESS_TOKEN && value.POLAR_WEBHOOK_SECRET && value.POLAR_PRODUCT_MONTHLY && value.POLAR_PRODUCT_YEARLY && value.POLAR_SERVER === 'production'), {
+    message: 'POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_MONTHLY, POLAR_PRODUCT_YEARLY and POLAR_SERVER=production are required in production',
+    path: ['POLAR_ACCESS_TOKEN'],
   })
 
 export type Env = z.input<typeof envSchema>

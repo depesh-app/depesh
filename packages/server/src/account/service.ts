@@ -1,4 +1,5 @@
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { revokeSubscriptionsOf } from '../billing/service.ts'
 import { getUser } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
 import { attachment, contactBlock, oauthAccessToken, oauthConsent, oauthRefreshToken, session, user, userSettings, verification } from '../db/schemas/index.ts'
@@ -44,9 +45,9 @@ export async function checkDeletionToken(token: string): Promise<{ userId: strin
 }
 
 /**
- * Deletes an account. Access goes first, so nothing new is sent or uploaded meanwhile; then the files in storage,
- * stopping before the database if that fails (running it again is safe); then the teams they own and the user row,
- * whose cascade takes messages sent (out of their recipients' inboxes too), contacts, requests, blocks and settings.
+ * Deletes an account. Access goes first, so nothing new is sent or uploaded meanwhile; then the subscriptions it pays
+ * for, ended at once in Polar, and the files in storage, stopping before the database if either fails (running it
+ * again is safe); then the teams they own and the user row, whose cascade takes messages sent (out of their recipients' inboxes too), contacts, requests, blocks and settings.
  */
 export async function deleteAccount(userId: string): Promise<void> {
   const { email } = await getUser(userId)
@@ -58,6 +59,9 @@ export async function deleteAccount(userId: string): Promise<void> {
     await tx.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId))
     await tx.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId))
   })
+
+  // Before anything is deleted, so a Polar failure stops here and the deletion can run again.
+  const revoked = await revokeSubscriptionsOf(userId)
 
   const files = await db.select({ key: attachment.storageKey })
     .from(attachment)
@@ -74,7 +78,7 @@ export async function deleteAccount(userId: string): Promise<void> {
     await deleteOwnedTeams(tx, userId)
     await tx.delete(user).where(eq(user.id, userId))
   })
-  logger.info({ files: keys.length }, 'account deleted')
+  logger.info({ files: keys.length, subscriptions: revoked }, 'account deleted')
 
   await deliverMail({ kind: 'account-deleted', to: email, ...accountDeletedMail(locale) })
 }

@@ -5,6 +5,7 @@ import type { AttachmentInfo, StagedFile, UploadToAttach } from '../files/servic
 import type { Rename } from '../settings/renames.ts'
 import { Buffer } from 'node:buffer'
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { requireCovered } from '../billing/service.ts'
 import { listGroups } from '../contacts/groups.ts'
 import { checkRequestQuota, createEmailRequest, getUser, isEmail, lockRequests, mailRequests, planStranger } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
@@ -19,7 +20,7 @@ import { renamesOf } from '../settings/renames.ts'
 import { teamRecipients } from '../teams/service.ts'
 
 // messagesPerDay: a safety valve, far above any person's use; contacts and oneself are otherwise unlimited.
-export const LIMITS = { subject: 200, body: 20_000, recipients: 20, messagesPerDay: 500 } as const
+export const LIMITS = { subject: 200, body: 20_000, recipients: 50, messagesPerDay: 500 } as const
 
 const MESSAGE_TTL = sql`now() + interval '90 days'`
 
@@ -293,6 +294,31 @@ export interface SendResult {
   files: { path: string, size: number, sensitive: boolean }[]
 }
 
+/** The people who wrote or received a message in this thread. */
+async function participantsOf(threadId: string): Promise<Set<string>> {
+  const rows = await db.select({ senderId: message.senderId, recipientId: messageRecipient.recipientId })
+    .from(message)
+    .leftJoin(messageRecipient, and(eq(messageRecipient.messageId, message.id), eq(messageRecipient.state, 'delivered')))
+    .where(eq(message.threadId, threadId))
+  return new Set(rows.flatMap(row => [row.senderId, row.recipientId].filter((id): id is string => Boolean(id))))
+}
+
+/**
+ * The sender pays: without a subscription, one can still write to oneself and answer the people already in a thread.
+ * Anything else (a new conversation, someone new in a thread, a contact request) takes one.
+ */
+async function requireSendAllowed(senderId: string, contacts: Person[], strangers: string[], threadId: string | undefined): Promise<void> {
+  const others = contacts.filter(c => c.id !== senderId)
+  if (!others.length && !strangers.length)
+    return
+  if (threadId && !strangers.length) {
+    const participants = await participantsOf(threadId)
+    if (others.every(c => participants.has(c.id)))
+      return
+  }
+  await requireCovered(senderId, threadId ? 'Writing to people who are not in this thread' : 'Starting a new conversation')
+}
+
 export async function sendMessage(senderId: string, input: SendInput): Promise<SendResult> {
   const sender = await getUser(senderId)
   const [sentToday] = await db.select({ count: sql<number>`count(*)`.mapWith(Number) })
@@ -336,6 +362,7 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
     throw new UserError(`the subject is ${subject.length} characters long, the limit is ${LIMITS.subject}.`)
 
   const { contacts, strangers, groups } = await resolveRecipients(sender, to)
+  await requireSendAllowed(senderId, contacts, strangers, threadId)
   const total = contacts.length + strangers.length
   if (total > LIMITS.recipients)
     throw failSend([`${groups.length ? `with ${groups.map(g => `the ${g.team ? 'team' : 'group'} "${g.name}" (${g.members})`).join(' and ')}, ` : ''}that makes ${total} recipients, the limit is ${LIMITS.recipients}.`])

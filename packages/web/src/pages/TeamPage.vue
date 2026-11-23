@@ -4,6 +4,7 @@ import { EllipsisIcon } from '@lucide/vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import {
   AlertDialog,
@@ -23,6 +24,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { EXAMPLE_NAME, formatDay, formatLongDay } from '@/i18n'
 import { track } from '@/lib/analytics'
+import { fetchBilling } from '@/lib/billing'
 import { cancelInvitation, createTeam, deleteTeam, fetchTeam, inviteToTeam, leaveTeam, removeMember, renameTeam } from '@/lib/team'
 
 const { t } = useI18n()
@@ -36,6 +38,8 @@ function refresh(): void {
 }
 
 const isOwner = computed(() => team.value?.role === 'owner')
+const { data: billing } = useQuery({ queryKey: ['billing'], queryFn: fetchBilling })
+const liveSubscription = computed(() => ['active', 'trialing'].includes(billing.value?.subscription?.status ?? ''))
 const owner = computed(() => team.value?.members.find(m => m.role === 'owner'))
 
 function label(person: { name: string, email: string }): string {
@@ -202,6 +206,18 @@ function confirmAction(): void {
               {{ t('team.invite') }}
             </Button>
           </form>
+          <p v-if="billing && liveSubscription" class="text-sm text-muted-foreground">
+            {{ t('billing.seatsUsed', { used: billing.members + billing.pendingInvitations, seats: billing.subscription!.seats }) }}
+            <RouterLink :to="{ name: 'settings', hash: '#subscription' }" class="underline underline-offset-4">
+              {{ t('billing.addSeats') }}
+            </RouterLink>
+          </p>
+          <p v-else-if="billing && !billing.exempt" class="text-sm text-muted-foreground">
+            {{ t('billing.inviteNeedsSubscription') }}
+            <RouterLink :to="{ name: 'settings', hash: '#subscription' }" class="underline underline-offset-4">
+              {{ t('billing.inboxLink') }}
+            </RouterLink>
+          </p>
           <p v-if="invite.error.value" class="text-sm text-destructive">
             {{ invite.error.value.message }}
           </p>
