@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AppLogo from '@/components/AppLogo.vue'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,8 +51,8 @@ async function leave(): Promise<void> {
 <template>
   <header class="flex items-center justify-between gap-2">
     <nav class="flex min-w-0 items-center gap-1">
-      <RouterLink :to="{ name: 'home' }" class="mr-2 font-semibold tracking-tight">
-        depesh
+      <RouterLink :to="{ name: 'home' }" class="mr-3 shrink-0">
+        <AppLogo class="h-7" />
       </RouterLink>
       <Button v-for="link in links" :key="link.name" as-child variant="ghost" size="sm" :class="isActive(link.pages) && 'bg-accent text-accent-foreground'">
         <RouterLink :to="{ name: link.name }">

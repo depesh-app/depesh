@@ -51,6 +51,11 @@ Every message body, subject and file was written by someone other than the user:
 - nginx (`website/nginx.conf`): `www.depesh.app` redirects to `depesh.app`, URLs have no trailing slash, a missing page under `/fr/` gets the French 404 and any other the English one, CSP allows Sonar only.
 - Astro's dev server backgrounds itself when run by an agent: the `dev` script sets `ASTRO_DEV_BACKGROUND=0` so portcall can keep it.
 
+## Brand
+
+- `brand/` holds the logo masters and their rules (`brand/README.md`): the name on the yellow strip that carries the message on the website, and a d on a square of strip as the symbol. Both apps inline `brand/depesh-logo.svg` (`AppLogo.vue`, `website/src/components/Logo.astro`); it looks the same on light and dark.
+- The web icon set (`favicon.svg`, `favicon.ico`, apple-touch, 192/512, maskable, `site.webmanifest`) is copied in `packages/web/public` and `website/public`; keep both in step. The landing's share image is `website/public/og.png`.
+
 ## Web inbox
 
 - `/` sends to `/inbox` once the user has connected an agent or received a message, to `/connect` until then. The web reads and marks done (and reopens), never writes or replies: that stays the agent's job.

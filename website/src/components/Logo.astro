@@ -1,0 +1,10 @@
+---
+// The logo from brand/: the name on the yellow strip, the same on light and dark.
+import logo from '../../../brand/depesh-logo.svg?raw'
+
+interface Props {
+  class?: string
+}
+---
+
+<span class:list={['inline-flex [&>svg]:h-full [&>svg]:w-auto', Astro.props.class]} set:html={logo} />
