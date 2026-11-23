@@ -171,7 +171,7 @@ function confirmAction(): void {
                 <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => answerRequest(request.id, 'decline'))">
                   {{ t('contacts.decline') }}
                 </Button>
-                <Button size="sm" variant="ghost" class="text-destructive" :disabled="act.isPending.value" @click="ask({ kind: 'block-request', id: request.id, who: request.from.name || request.from.email })">
+                <Button size="sm" variant="ghost" class="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20" :disabled="act.isPending.value" @click="ask({ kind: 'block-request', id: request.id, who: request.from.name || request.from.email })">
                   {{ t('contacts.block') }}
                 </Button>
               </div>
@@ -210,7 +210,7 @@ function confirmAction(): void {
                     <DropdownMenuItem @select="ask({ kind: 'remove', id: person.id, who: person.name || person.email })">
                       {{ t('contacts.remove') }}
                     </DropdownMenuItem>
-                    <DropdownMenuItem class="text-destructive" @select="ask({ kind: 'block', id: person.id, who: person.name || person.email })">
+                    <DropdownMenuItem variant="destructive" @select="ask({ kind: 'block', id: person.id, who: person.name || person.email })">
                       {{ t('contacts.block') }}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
