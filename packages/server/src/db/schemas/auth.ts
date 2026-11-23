@@ -1,5 +1,5 @@
-// Better Auth tables (core, jwt, organization, mcp/oauth-provider, cimd), created by migrations/20261123150000_create_auth_tables.ts
-// and 20261125090000_create_teams.ts.
+// Better Auth tables (core, jwt, admin, organization, mcp/oauth-provider, cimd), created by
+// migrations/20261123150000_create_auth_tables.ts, 20261125090000_create_teams.ts and 20261127090000_add_admin_role.ts.
 // Generated with `npx auth@<version> generate --config src/auth/index.ts`: after a bump, regenerate to a temp file and diff.
 import { relations } from 'drizzle-orm'
 import {
@@ -19,6 +19,10 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').default(false).notNull(),
   image: text('image'),
+  role: text('role'),
+  banned: boolean('banned').default(false),
+  banReason: text('ban_reason'),
+  banExpires: timestamp('ban_expires'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at')
     .defaultNow()
@@ -41,6 +45,7 @@ export const session = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
+    impersonatedBy: text('impersonated_by'),
     activeOrganizationId: text('active_organization_id'),
   },
   table => [index('session_userId_idx').on(table.userId)],

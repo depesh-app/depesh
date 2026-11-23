@@ -26,7 +26,7 @@ function hostOf(value: string): string | null {
   }
 }
 
-function describeClient(row: { clientId: string, clientDiscoveryId: string | null, redirectUris: string[] }): { domain: string, verified: boolean } {
+export function describeClient(row: { clientId: string, clientDiscoveryId: string | null, redirectUris: string[] }): { domain: string, verified: boolean } {
   // A CIMD client id is the https URL of its metadata, fetched by the server: its host is verified.
   if (row.clientDiscoveryId && row.clientId.startsWith('https://')) {
     const host = hostOf(row.clientId)

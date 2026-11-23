@@ -53,7 +53,7 @@ beforeAll(async () => {
   eve = await connectAgent('eve@teams.test', 'Eve')
   // Olga and Cyd were contacts before the team: that pair must outlive it.
   await makeContacts(owner, cyd)
-  await db.update(userSettings).set({ locale: 'fr' }).where(eq(userSettings.userId, ben.userId))
+  await db.insert(userSettings).values({ userId: ben.userId, locale: 'fr' })
 })
 
 describe('teams', () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SessionUser } from '@/lib/auth'
-import { LogOutIcon, PlugIcon, SettingsIcon, UsersIcon } from '@lucide/vue'
+import { ChartColumnIcon, LogOutIcon, PlugIcon, SettingsIcon, UsersIcon } from '@lucide/vue'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { currentUser, signOut } from '@/lib/auth'
+import { currentUser, isAdmin, signOut } from '@/lib/auth'
 import { fetchOverview } from '@/lib/inbox'
 
 const route = useRoute()
@@ -103,6 +103,12 @@ async function leave(): Promise<void> {
           <RouterLink :to="{ name: 'settings' }">
             <SettingsIcon />
             {{ t('nav.settings') }}
+          </RouterLink>
+        </DropdownMenuItem>
+        <DropdownMenuItem v-if="isAdmin(user)" as-child>
+          <RouterLink :to="{ name: 'admin' }">
+            <ChartColumnIcon />
+            {{ t('nav.admin') }}
           </RouterLink>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

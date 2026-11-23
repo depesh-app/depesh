@@ -110,7 +110,7 @@ describe('account deletion', () => {
   }
 
   it('mails a confirmation link in the user\'s language, and the link names the account', async () => {
-    await db.update(userSettings).set({ locale: 'fr' }).where(eq(userSettings.userId, vic.userId))
+    await db.insert(userSettings).values({ userId: vic.userId, locale: 'fr' })
     expect((await post('/api/account/delete-request', {}, vic.cookie, 'https://evil.example')).status).toBe(403)
     expect((await post('/api/account/delete-request', {})).status).toBe(401)
     const res = await post('/api/account/delete-request', {}, vic.cookie)

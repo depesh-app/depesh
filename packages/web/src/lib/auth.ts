@@ -11,6 +11,12 @@ export const authClient = createAuthClient({
 export interface SessionUser {
   email: string
   name: string
+  /** better-auth's admin plugin: "admin" for the operator, set by hand in the database. */
+  role?: string | null
+}
+
+export function isAdmin(user: SessionUser | null): boolean {
+  return (user?.role ?? '').split(',').map(r => r.trim()).includes('admin')
 }
 
 let current: SessionUser | null | undefined

@@ -3,6 +3,7 @@ import { createCheckouts } from '@polar-sh/sdk/2026-10/services/checkouts'
 import { createCustomerSessions } from '@polar-sh/sdk/2026-10/services/customer_sessions'
 import { listSubscriptions, revokeSubscriptions } from '@polar-sh/sdk/2026-10/services/subscriptions'
 import { and, asc, count, eq, gt, sql } from 'drizzle-orm'
+import { isAdmin } from '../admin/roles.ts'
 import { db } from '../db/index.ts'
 import { invitation, member, subscription, user, userSettings } from '../db/schemas/index.ts'
 import { env } from '../lib/env.ts'
@@ -31,6 +32,7 @@ export interface SubscriptionView {
 export interface Coverage {
   /** Whether the user can send beyond replies and to themselves. */
   covered: boolean
+  /** An admin, who needs no subscription. */
   exempt: boolean
   team: { id: string, name: string, role: 'owner' | 'member', owner: { name: string, email: string } } | null
   subscription: SubscriptionView | null
@@ -46,8 +48,8 @@ function isLive(sub: { status: string | null, currentPeriodEnd: Date | null } | 
 }
 
 export async function coverageOf(userId: string): Promise<Coverage> {
-  const [settings] = await db.select({ exempt: userSettings.billingExempt }).from(userSettings).where(eq(userSettings.userId, userId))
-  const exempt = settings?.exempt ?? false
+  // Admins send without a subscription.
+  const exempt = await isAdmin(userId)
   const team = await teamOf(userId)
   if (!team)
     return { covered: exempt, exempt, team: null, subscription: null, members: 0, pendingInvitations: 0 }

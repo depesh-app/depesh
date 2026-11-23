@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { expect } from 'vitest'
 import { app } from '../src/app.ts'
 import { db } from '../src/db/index.ts'
-import { contact, user, userSettings } from '../src/db/schemas/index.ts'
+import { contact, user } from '../src/db/schemas/index.ts'
 import { MCP_RESOURCE } from '../src/lib/env.ts'
 import { sentMails } from './mail-capture.ts'
 
@@ -96,7 +96,7 @@ export interface Agent {
 
 /**
  * Signs `email` in, runs the whole OAuth flow for a fresh client, and returns an agent holding its access token.
- * The account is billing-exempt unless `exempt` is false: only the billing tests deal with subscriptions.
+ * The account is an admin, who needs no subscription, unless `exempt` is false: only the billing tests deal with them.
  */
 export async function connectAgent(email: string, name = '', { exempt = true } = {}): Promise<Agent> {
   const clientId = await registerClient()
@@ -125,8 +125,7 @@ export async function connectAgent(email: string, name = '', { exempt = true } =
   expect(tokenRes.status).toBe(200)
   const { access_token: token } = await tokenRes.json() as { access_token: string }
 
-  const [account] = await db.update(user).set({ name }).where(eq(user.email, email)).returning({ id: user.id })
-  await db.insert(userSettings).values({ userId: account!.id, billingExempt: exempt }).onConflictDoUpdate({ target: userSettings.userId, set: { billingExempt: exempt } })
+  const [account] = await db.update(user).set({ name, role: exempt ? 'admin' : null }).where(eq(user.email, email)).returning({ id: user.id })
   return {
     userId: account!.id,
     email,

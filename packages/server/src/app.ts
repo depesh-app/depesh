@@ -8,6 +8,7 @@ import { HTTPException } from 'hono/http-exception'
 import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
 import { accountRoute, agentsRoute } from './api/account.ts'
+import { adminRoute } from './api/admin.ts'
 import { billingRoute } from './api/billing.ts'
 import { contactsRoute } from './api/contacts.ts'
 import { filesRoute } from './api/files.ts'
@@ -79,6 +80,8 @@ export const app = new Hono()
   .on(['GET', 'HEAD'], ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/*'], c => auth.handler(c.req.raw))
   // Teams change through /api/team only, which keeps team contacts in step: the plugin's own routes stay closed.
   .all('/api/auth/organization/*', c => c.json({ error: 'Not found.' }, 404))
+  // The admin plugin only gives user.role: its routes (impersonation above all) would let an admin into someone's inbox.
+  .all('/api/auth/admin/*', c => c.json({ error: 'Not found.' }, 404))
   .on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw))
   .route('/api/invites', invitesRoute)
   .route('/api/contacts', contactsRoute)
@@ -88,6 +91,7 @@ export const app = new Hono()
   .route('/api/account', accountRoute)
   .route('/api/team', teamRoute)
   .route('/api/billing', billingRoute)
+  .route('/api/admin', adminRoute)
   .route('/api/notifications', notificationsRoute)
   .route('/files', filesRoute)
   .route('/mcp', mcpRoute)

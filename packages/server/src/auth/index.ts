@@ -4,7 +4,7 @@ import { mcp } from '@better-auth/mcp'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError } from 'better-auth/api'
-import { jwt, magicLink, organization } from 'better-auth/plugins'
+import { admin, jwt, magicLink, organization } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
 import { polarPlugin } from '../billing/polar.ts'
 import { db } from '../db/index.ts'
@@ -38,6 +38,8 @@ export const auth = betterAuth({
       },
     }),
     jwt({ disableSettingJwtHeader: true }),
+    // Only for user.role: app.ts closes the plugin's routes (impersonation would let an admin read someone's inbox).
+    admin(),
     // Teams. Managed through /api/team only (app.ts refuses the plugin's own routes), which keeps team contacts in
     // step with membership. One team per person, also held by a unique index on member.user_id.
     organization({
