@@ -1,0 +1,80 @@
+import { Hono } from 'hono'
+import { z } from 'zod'
+import {
+  blockRequester,
+  blockUser,
+  invite,
+  listContacts,
+  removeContact,
+  respondToRequest,
+  unblockUser,
+  withdrawRequest,
+} from '../contacts/service.ts'
+import { requireUser, sameOrigin } from './session.ts'
+
+const inviteBody = z.object({ email: z.string().trim().min(1) })
+
+const iso = (date: Date) => date.toISOString()
+
+// The web contacts page. Blocking and removing a contact live only here, never in the MCP tools: an agent reading
+// someone's message must not be able to cut the user off from their contacts.
+export const contactsRoute = new Hono()
+  .use(requireUser)
+  .get('/', async (c) => {
+    const book = await listContacts(c.get('userId'))
+    return c.json({
+      contacts: book.contacts.map(item => ({ ...item, since: iso(item.since) })),
+      received: book.received.map(item => ({ ...item, createdAt: iso(item.createdAt) })),
+      sent: book.sent.map(item => ({ ...item, createdAt: iso(item.createdAt), expiresAt: iso(item.expiresAt) })),
+      links: book.links.map(item => ({ ...item, createdAt: iso(item.createdAt), expiresAt: iso(item.expiresAt) })),
+      blocked: book.blocked.map(item => ({ ...item, since: iso(item.since) })),
+    }, 200, { 'Cache-Control': 'no-store' })
+  })
+  .post('/invites', sameOrigin, async (c) => {
+    const parsed = inviteBody.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success)
+      return c.json({ error: 'Enter an email address.' }, 400)
+    const result = await invite(c.get('userId'), parsed.data.email)
+    if (result.kind === 'already_contact')
+      return c.json({ outcome: 'already_contact' as const, email: result.email }, 200)
+    if (result.kind === 'connected')
+      return c.json({ outcome: 'connected' as const, email: result.person.email }, 200)
+    if (result.kind === 'request')
+      return c.json({ outcome: result.existing ? 'already_pending' as const : 'sent' as const, email: result.email }, 200)
+    return c.json({ error: 'Unexpected invitation result.' }, 500)
+  })
+  .post('/links', sameOrigin, async (c) => {
+    const result = await invite(c.get('userId'))
+    if (result.kind !== 'link')
+      return c.json({ error: 'Unexpected invitation result.' }, 500)
+    return c.json({ url: result.url, expiresAt: iso(result.expiresAt) }, 200)
+  })
+  .post('/requests/:id/accept', sameOrigin, async (c) => {
+    const { delivered } = await respondToRequest(c.get('userId'), c.req.param('id'), true)
+    return c.json({ ok: true as const, delivered }, 200)
+  })
+  .post('/requests/:id/decline', sameOrigin, async (c) => {
+    await respondToRequest(c.get('userId'), c.req.param('id'), false)
+    return c.json({ ok: true as const }, 200)
+  })
+  .post('/requests/:id/block', sameOrigin, async (c) => {
+    await blockRequester(c.get('userId'), c.req.param('id'))
+    return c.json({ ok: true as const }, 200)
+  })
+  // Withdraws a request or an invitation link the user sent.
+  .delete('/requests/:id', sameOrigin, async (c) => {
+    await withdrawRequest(c.get('userId'), c.req.param('id'))
+    return c.json({ ok: true as const }, 200)
+  })
+  .delete('/people/:id', sameOrigin, async (c) => {
+    await removeContact(c.get('userId'), c.req.param('id'))
+    return c.json({ ok: true as const }, 200)
+  })
+  .post('/people/:id/block', sameOrigin, async (c) => {
+    await blockUser(c.get('userId'), c.req.param('id'))
+    return c.json({ ok: true as const }, 200)
+  })
+  .delete('/people/:id/block', sameOrigin, async (c) => {
+    await unblockUser(c.get('userId'), c.req.param('id'))
+    return c.json({ ok: true as const }, 200)
+  })

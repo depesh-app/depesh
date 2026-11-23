@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeftIcon } from '@lucide/vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import AppHeader from '@/components/AppHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -36,14 +35,7 @@ function saveName(): void {
 
 <template>
   <main class="mx-auto max-w-2xl px-4 py-10 space-y-6">
-    <header class="flex items-center gap-2">
-      <Button as-child variant="ghost" size="sm">
-        <RouterLink :to="{ name: 'home' }">
-          <ArrowLeftIcon />
-          depesh
-        </RouterLink>
-      </Button>
-    </header>
+    <AppHeader />
 
     <p v-if="loadError" class="text-sm text-destructive">
       {{ loadError.message }}

@@ -7,6 +7,7 @@ import { contextStorage } from 'hono/context-storage'
 import { HTTPException } from 'hono/http-exception'
 import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
+import { contactsRoute } from './api/contacts.ts'
 import { filesRoute } from './api/files.ts'
 import { invitesRoute } from './api/invites.ts'
 import { redactPath, requestLogger } from './api/request-logger.ts'
@@ -72,6 +73,7 @@ export const app = new Hono()
   .on(['GET', 'HEAD'], ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/*'], c => auth.handler(c.req.raw))
   .on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw))
   .route('/api/invites', invitesRoute)
+  .route('/api/contacts', contactsRoute)
   .route('/api/settings', settingsRoute)
   .route('/api/notifications', notificationsRoute)
   .route('/files', filesRoute)

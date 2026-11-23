@@ -2,6 +2,7 @@ import type { ContactBook, InviteResult, ReceivedRequest } from '../contacts/ser
 import type { AttachmentInfo, FileChunk, PreparedUpload } from '../files/service.ts'
 import type { Inbox, MessageView, SendResult, ThreadView } from '../messages/service.ts'
 import { randomBytes } from 'node:crypto'
+import { isViewableImage } from '../files/paths.ts'
 import { formatBytes } from '../files/service.ts'
 import { downloadUrl, uploadUrl, URL_TTL_SECONDS } from '../files/tokens.ts'
 import { formatDate, formatDay, person } from '../lib/text.ts'
@@ -120,8 +121,8 @@ export function formatContacts(book: ContactBook): string {
       lines.push(`- ${request.email} · sent ${formatDay(request.createdAt)} · expires ${formatDay(request.expiresAt)}${waiting}`)
     }
   }
-  if (book.openLinks)
-    lines.push('', `${plural(book.openLinks, 'invitation link')} not used yet.`)
+  if (book.links.length)
+    lines.push('', `${plural(book.links.length, 'invitation link')} not used yet.`)
   return lines.join('\n')
 }
 
@@ -192,7 +193,8 @@ function fileList(files: AttachmentInfo[], messageId: string): string[] {
       return [
         head,
         ...(file.sensitive ? [`  ${SENSITIVE_NOTE}`] : []),
-        `  download (valid ${URL_TTL_SECONDS / 60} minutes): ${downloadUrl(file.id)}`,
+        // Raster images open in the browser; everything else downloads (see api/files.ts).
+        `  ${isViewableImage(file.mime) ? 'open' : 'download'} (valid ${URL_TTL_SECONDS / 60} minutes): ${downloadUrl(file.id)}`,
       ].join('\n')
     }),
     `Read one with read_file (message_id ${messageId}, path), or save it with curl -fsSL -o <path> <url> when your user wants the files on disk.`,

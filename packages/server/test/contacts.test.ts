@@ -68,7 +68,7 @@ describe('sending to a non-contact', () => {
     const second = await ana.call('send_message', { to: ['ben@contacts.test'], subject: 'Photos', body: 'x' })
     expect(second.text).toContain('already pending')
     expect(mailsTo('ben@contacts.test')).toHaveLength(1)
-    expect((await ana.call('list_contacts')).text).toContain('- ben@contacts.test · sent')
+    expect((await ana.call('list_contacts')).text).toMatch(/- ben@contacts\.test · sent .* · 2 messages waiting/)
 
     const accepted = await ben.call('respond_to_request', { request_id: requestId, accept: true })
     expect(accepted.text).toBe('Ana Silva <ana@contacts.test> is now a contact. 2 waiting messages landed in the inbox: list_inbox shows them.')

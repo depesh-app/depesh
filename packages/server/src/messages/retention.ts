@@ -1,17 +1,18 @@
 import { and, eq, lt, lte, ne, notExists, sql } from 'drizzle-orm'
 import { db } from '../db/index.ts'
-import { contactRequest, message, thread } from '../db/schemas/index.ts'
+import { contactRequest, message, oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken, thread } from '../db/schemas/index.ts'
 import { purgeFiles } from '../files/service.ts'
 
 /**
- * Deletes file content past its 30 days and unsent uploads past 24 hours, messages past their 90 days (recipients
- * and attachment rows cascade) and the threads left empty, expires pending contact requests past their date, and
- * forgets answered requests once the 30-day decline cooldown is long over.
+ * Deletes file content past its 30 days, unsent uploads past 24 hours, messages past their 90 days (recipients and
+ * attachment rows cascade) and the threads left empty. Expires pending contact requests past their date and forgets
+ * answered ones once the 30-day decline cooldown is long over. Drops OAuth clients registered over a day ago and never
+ * used (Cursor registers a new one on every connection attempt).
  *
  * Run by scripts/purge.ts from a cron, hourly in production. Reads never depend on it: every query checks
  * expires_at itself, so a late or missed run only delays freeing space.
  */
-export async function purgeExpired(): Promise<{ files: number, uploads: number, messages: number, threads: number, requests: number }> {
+export async function purgeExpired(): Promise<{ files: number, uploads: number, messages: number, threads: number, requests: number, clients: number }> {
   const { files, uploads } = await purgeFiles()
   const messages = await db.delete(message).where(lte(message.expiresAt, sql`now()`)).returning({ id: message.id })
   const threads = await db.delete(thread)
@@ -30,5 +31,15 @@ export async function purgeExpired(): Promise<{ files: number, uploads: number, 
       lt(sql`coalesce(${contactRequest.respondedAt}, ${contactRequest.expiresAt})`, sql`now() - interval '90 days'`),
     ))
     .returning({ id: contactRequest.id })
-  return { files, uploads, messages: messages.length, threads: threads.length, requests: requests.length }
+  const used = (table: typeof oauthConsent | typeof oauthAccessToken | typeof oauthRefreshToken) =>
+    notExists(db.select({ one: sql`1` }).from(table).where(eq(table.clientId, oauthClient.clientId)))
+  const clients = await db.delete(oauthClient)
+    .where(and(
+      lt(oauthClient.createdAt, sql`now() - interval '1 day'`),
+      used(oauthConsent),
+      used(oauthAccessToken),
+      used(oauthRefreshToken),
+    ))
+    .returning({ id: oauthClient.id })
+  return { files, uploads, messages: messages.length, threads: threads.length, requests: requests.length, clients: clients.length }
 }

@@ -2,56 +2,54 @@
 import { CheckIcon, CopyIcon } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import { onMounted, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import { Button } from '@/components/ui/button'
+import { RouterLink } from 'vue-router'
+import AppHeader from '@/components/AppHeader.vue'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
-import { currentUser, signOut } from '@/lib/auth'
+import { currentUser } from '@/lib/auth'
 
-const router = useRouter()
 const connectorUrl = `${window.location.origin}/mcp`
 const { copy, copied, text: copiedText } = useClipboard()
-const email = ref('')
 const hasName = ref(true)
 
 onMounted(async () => {
-  const user = await currentUser()
-  email.value = user?.email ?? ''
-  hasName.value = Boolean(user?.name)
+  hasName.value = Boolean((await currentUser())?.name)
 })
 
-async function leave(): Promise<void> {
-  await signOut()
-  await router.push({ name: 'sign-in' })
+interface Client {
+  name: string
+  steps: string
+  commands?: string[]
+  note?: string
 }
 
-// Per-client steps get checked against each app before launch; only the Claude Code command is verified so far.
-const clients = [
-  { name: 'Claude', steps: 'Add a custom connector in Claude\'s settings, paste the URL, then connect.' },
+// Claude, Claude Code, Codex and Cursor were checked end to end in production on 2026-11-23; ChatGPT was not.
+const clients: Client[] = [
+  { name: 'Claude', steps: 'In Claude\'s settings, add a custom connector with this URL, then click Connect and sign in.' },
+  {
+    name: 'Claude Code',
+    steps: 'Run this, then type /mcp in Claude Code to sign in.',
+    commands: [`claude mcp add --transport http depesh ${connectorUrl}`],
+  },
+  {
+    name: 'Codex',
+    steps: 'Run these two commands; the second one signs you in.',
+    commands: [`codex mcp add depesh --url ${connectorUrl}`, 'codex mcp login depesh'],
+    note: `The first time it sends a file, Codex asks to run curl outside its sandbox: allow it for ${window.location.host}.`,
+  },
+  {
+    name: 'Cursor',
+    steps: 'Add this to ~/.cursor/mcp.json, then click Connect next to depesh in Cursor\'s MCP settings.',
+    commands: [JSON.stringify({ mcpServers: { depesh: { url: connectorUrl } } })],
+    note: `Before uploading a file, Cursor asks you to confirm sending it to ${window.location.host}.`,
+  },
   { name: 'ChatGPT (Business, Enterprise)', steps: 'Add a custom MCP connector in ChatGPT\'s settings and paste the URL.' },
-  { name: 'Claude Code', command: `claude mcp add --transport http depesh ${connectorUrl}` },
-  { name: 'Codex, Cursor and other MCP clients', steps: 'Add a remote (HTTP) MCP server with this URL.' },
 ]
 </script>
 
 <template>
   <main class="mx-auto max-w-2xl px-4 py-10 space-y-6">
-    <header class="flex items-center justify-between">
-      <p class="font-semibold tracking-tight">
-        depesh
-      </p>
-      <div class="flex items-center gap-3 text-sm text-muted-foreground">
-        <span>{{ email }}</span>
-        <Button as-child variant="ghost" size="sm">
-          <RouterLink :to="{ name: 'settings' }">
-            Settings
-          </RouterLink>
-        </Button>
-        <Button variant="ghost" size="sm" @click="leave">
-          Sign out
-        </Button>
-      </div>
-    </header>
+    <AppHeader />
 
     <p v-if="!hasName" class="rounded-md border px-4 py-3 text-sm">
       Add your name in <RouterLink :to="{ name: 'settings' }" class="underline underline-offset-4">settings</RouterLink>: it is what your contacts see, and how their agents find you.
@@ -72,23 +70,26 @@ const clients = [
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        <ul class="space-y-4 text-sm">
-          <li v-for="client in clients" :key="client.name" class="space-y-1">
+        <ul class="space-y-5 text-sm">
+          <li v-for="client in clients" :key="client.name" class="space-y-2">
             <p class="font-medium">
               {{ client.name }}
             </p>
-            <p v-if="client.steps" class="text-muted-foreground">
+            <p class="text-muted-foreground">
               {{ client.steps }}
             </p>
-            <InputGroup v-else-if="client.command">
-              <InputGroupInput :model-value="client.command" readonly :aria-label="`${client.name} command`" class="font-mono text-xs" />
+            <InputGroup v-for="command in client.commands ?? []" :key="command">
+              <InputGroupInput :model-value="command" readonly :aria-label="`${client.name} command`" class="font-mono text-xs" />
               <InputGroupAddon align="inline-end">
-                <InputGroupButton size="icon-xs" :aria-label="copied && copiedText === client.command ? 'Copied' : 'Copy the command'" @click="copy(client.command)">
-                  <CheckIcon v-if="copied && copiedText === client.command" />
+                <InputGroupButton size="icon-xs" :aria-label="copied && copiedText === command ? 'Copied' : 'Copy'" @click="copy(command)">
+                  <CheckIcon v-if="copied && copiedText === command" />
                   <CopyIcon v-else />
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
+            <p v-if="client.note" class="text-xs text-muted-foreground">
+              {{ client.note }}
+            </p>
           </li>
         </ul>
       </CardContent>

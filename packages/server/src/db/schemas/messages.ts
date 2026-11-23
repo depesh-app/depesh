@@ -16,6 +16,17 @@ export const contact = pgTable('contact', {
   index('contact_contact_id_idx').on(table.contactId),
 ])
 
+// Created by 20261123200000_create_contact_blocks.ts. A blocked person can no longer reach the blocker, and is told
+// no more than after a declined request.
+export const contactBlock = pgTable('contact_block', {
+  blockerId: text('blocker_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  blockedId: text('blocked_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  createdAt: timestamptz('created_at').defaultNow().notNull(),
+}, table => [
+  primaryKey({ columns: [table.blockerId, table.blockedId] }),
+  index('contact_block_blocked_id_idx').on(table.blockedId),
+])
+
 export const CONTACT_REQUEST_KINDS = ['link', 'email'] as const
 export const CONTACT_REQUEST_STATUSES = ['pending', 'accepted', 'declined', 'expired'] as const
 

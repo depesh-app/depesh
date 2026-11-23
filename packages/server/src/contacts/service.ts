@@ -1,10 +1,10 @@
 import type { SQL } from 'drizzle-orm'
 import type { Db } from '../db/index.ts'
 import { createHash, randomBytes } from 'node:crypto'
-import { and, asc, desc, eq, gt, inArray, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, lte, notExists, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '../db/index.ts'
-import { contact, contactRequest, message, messageRecipient, user } from '../db/schemas/index.ts'
+import { contact, contactBlock, contactRequest, message, messageRecipient, user } from '../db/schemas/index.ts'
 import { env } from '../lib/env.ts'
 import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
@@ -51,10 +51,12 @@ function addressedTo(to: Person): SQL {
 
 const live = and(eq(contactRequest.status, 'pending'), gt(contactRequest.expiresAt, sql`now()`))!
 
+// The outer column is spelled out: in a single-table query Drizzle drops the table name, and a bare "id" would
+// resolve to message.id inside this subquery.
 const waitingMessages = sql<number>`(
   select count(*) from ${messageRecipient}
   join ${message} on ${message.id} = ${messageRecipient.messageId}
-  where ${messageRecipient.requestId} = ${contactRequest.id}
+  where ${messageRecipient.requestId} = ${sql.identifier('contact_request')}.${sql.identifier('id')}
     and ${messageRecipient.state} = 'pending_contact'
     and ${message.expiresAt} > now()
 )`.mapWith(Number)
@@ -109,6 +111,19 @@ async function decline(tx: Tx, requestId: string): Promise<void> {
   await tx.delete(messageRecipient).where(and(eq(messageRecipient.requestId, requestId), eq(messageRecipient.state, 'pending_contact')))
 }
 
+/** Whether one of the two blocked the other, seen from `meId`. */
+async function blockBetween(tx: Tx | Db, meId: string, otherId: string): Promise<'by_me' | 'by_them' | null> {
+  const rows = await tx.select({ blockerId: contactBlock.blockerId })
+    .from(contactBlock)
+    .where(or(
+      and(eq(contactBlock.blockerId, meId), eq(contactBlock.blockedId, otherId)),
+      and(eq(contactBlock.blockerId, otherId), eq(contactBlock.blockedId, meId)),
+    ))
+  if (rows.some(row => row.blockerId === meId))
+    return 'by_me'
+  return rows.length ? 'by_them' : null
+}
+
 export type StrangerPlan
   = | { kind: 'connected', person: Person, delivered: number }
     | { kind: 'existing', requestId: string, recipientId: string | null }
@@ -125,6 +140,12 @@ export async function planStranger(tx: Tx, sender: Person, rawEmail: string): Pr
   const [target] = await tx.select({ id: user.id, name: user.name, email: user.email }).from(user).where(eq(user.email, email))
 
   if (target) {
+    const block = await blockBetween(tx, sender.id, target.id)
+    if (block === 'by_me')
+      return { kind: 'blocked', problem: `you blocked ${email}. Unblock them on the contacts page first.` }
+    // Worded like a declined request: being blocked is not the sender's to learn.
+    if (block === 'by_them')
+      return { kind: 'blocked', problem: `a contact request to ${email} cannot be sent right now.` }
     const [reverse] = await tx.select({ id: contactRequest.id }).from(contactRequest).where(and(eq(contactRequest.fromId, target.id), addressedTo(sender), live))
     if (reverse)
       return { kind: 'connected', person: target, delivered: await connect(tx, sender, target) }
@@ -266,7 +287,12 @@ export async function receivedRequests(me: Person): Promise<ReceivedRequest[]> {
   })
     .from(contactRequest)
     .innerJoin(user, eq(user.id, contactRequest.fromId))
-    .where(and(eq(contactRequest.kind, 'email'), addressedTo(me), live))
+    .where(and(
+      eq(contactRequest.kind, 'email'),
+      addressedTo(me),
+      live,
+      notExists(db.select({ one: sql`1` }).from(contactBlock).where(and(eq(contactBlock.blockerId, me.id), eq(contactBlock.blockedId, contactRequest.fromId)))),
+    ))
     .orderBy(desc(contactRequest.createdAt))
   const subjects = rows.length
     ? await db.select({ requestId: messageRecipient.requestId, subject: message.subject })
@@ -285,32 +311,121 @@ export async function receivedRequests(me: Person): Promise<ReceivedRequest[]> {
 }
 
 export interface ContactBook {
-  contacts: { name: string, email: string, since: Date }[]
+  contacts: { id: string, name: string, email: string, since: Date }[]
   received: ReceivedRequest[]
-  sent: { email: string, createdAt: Date, expiresAt: Date, waiting: number }[]
-  openLinks: number
+  sent: { id: string, email: string, createdAt: Date, expiresAt: Date, waiting: number }[]
+  /** Invitation links not used yet. Their URL was shown once, at creation: only a hash is stored. */
+  links: { id: string, createdAt: Date, expiresAt: Date }[]
+  blocked: { id: string, name: string, email: string, since: Date }[]
 }
 
 export async function listContacts(userId: string): Promise<ContactBook> {
   const me = await getUser(userId)
-  const contacts = await db.select({ name: user.name, email: user.email, since: contact.createdAt })
+  const contacts = await db.select({ id: user.id, name: user.name, email: user.email, since: contact.createdAt })
     .from(contact)
     .innerJoin(user, eq(user.id, contact.contactId))
     .where(eq(contact.ownerId, me.id))
     .orderBy(asc(sql`lower(${user.name})`), asc(user.email))
-  const sent = await db.select({ email: contactRequest.toEmail, createdAt: contactRequest.createdAt, expiresAt: contactRequest.expiresAt, waiting: waitingMessages })
+  const sent = await db.select({ id: contactRequest.id, email: contactRequest.toEmail, createdAt: contactRequest.createdAt, expiresAt: contactRequest.expiresAt, waiting: waitingMessages })
     .from(contactRequest)
     .where(and(eq(contactRequest.fromId, me.id), eq(contactRequest.kind, 'email'), live))
     .orderBy(desc(contactRequest.createdAt))
-  const [links] = await db.select({ count: sql<number>`count(*)`.mapWith(Number) })
+  const links = await db.select({ id: contactRequest.id, createdAt: contactRequest.createdAt, expiresAt: contactRequest.expiresAt })
     .from(contactRequest)
     .where(and(eq(contactRequest.fromId, me.id), eq(contactRequest.kind, 'link'), live))
+    .orderBy(desc(contactRequest.createdAt))
+  const blocked = await db.select({ id: user.id, name: user.name, email: user.email, since: contactBlock.createdAt })
+    .from(contactBlock)
+    .innerJoin(user, eq(user.id, contactBlock.blockedId))
+    .where(eq(contactBlock.blockerId, me.id))
+    .orderBy(desc(contactBlock.createdAt))
   return {
     contacts,
     received: await receivedRequests(me),
     sent: sent.map(row => ({ ...row, email: row.email! })),
-    openLinks: links?.count ?? 0,
+    links,
+    blocked,
   }
+}
+
+/**
+ * Withdraws a request or an invitation link the user sent. It is expired rather than deleted, so it still counts
+ * toward the daily limit; messages waiting on it are dropped, never delivered.
+ */
+export async function withdrawRequest(userId: string, requestId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [withdrawn] = await tx.update(contactRequest)
+      .set({ status: 'expired', expiresAt: sql`now()` })
+      .where(and(eq(contactRequest.id, requestId), eq(contactRequest.fromId, userId), eq(contactRequest.status, 'pending')))
+      .returning({ id: contactRequest.id })
+    if (!withdrawn)
+      throw new UserError('This request is no longer pending.')
+    await tx.delete(messageRecipient).where(and(eq(messageRecipient.requestId, requestId), eq(messageRecipient.state, 'pending_contact')))
+  })
+}
+
+/** Ends a contact both ways. Messages already exchanged stay; writing again takes a new request. */
+export async function removeContact(userId: string, contactId: string): Promise<void> {
+  const removed = await db.delete(contact)
+    .where(or(
+      and(eq(contact.ownerId, userId), eq(contact.contactId, contactId)),
+      and(eq(contact.ownerId, contactId), eq(contact.contactId, userId)),
+    ))
+    .returning({ ownerId: contact.ownerId })
+  if (!removed.length)
+    throw new UserError('This person is not one of your contacts.')
+}
+
+/**
+ * Blocks someone: no more contact, their pending requests to the user are declined (waiting messages dropped), the
+ * user's own to them are withdrawn, and new ones fail as if declined. Delivered messages stay in the inbox.
+ */
+export async function blockUser(userId: string, otherId: string): Promise<void> {
+  if (userId === otherId)
+    throw new UserError('You cannot block yourself.')
+  const me = await getUser(userId)
+  const [other] = await db.select({ id: user.id, email: user.email }).from(user).where(eq(user.id, otherId))
+  if (!other)
+    throw new UserError('This account no longer exists.')
+  await db.transaction(async (tx) => {
+    await tx.insert(contactBlock).values({ blockerId: me.id, blockedId: other.id }).onConflictDoNothing()
+    await tx.delete(contact).where(or(
+      and(eq(contact.ownerId, me.id), eq(contact.contactId, other.id)),
+      and(eq(contact.ownerId, other.id), eq(contact.contactId, me.id)),
+    ))
+    const pending = await tx.select({ id: contactRequest.id, fromId: contactRequest.fromId })
+      .from(contactRequest)
+      .where(and(eq(contactRequest.status, 'pending'), or(
+        and(eq(contactRequest.fromId, other.id), addressedTo(me)),
+        and(eq(contactRequest.fromId, me.id), addressedTo({ id: other.id, name: '', email: other.email })),
+      )))
+    for (const request of pending) {
+      if (request.fromId === other.id)
+        await decline(tx, request.id)
+      else
+        await tx.update(contactRequest).set({ status: 'expired', expiresAt: sql`now()` }).where(eq(contactRequest.id, request.id))
+      await tx.delete(messageRecipient).where(and(eq(messageRecipient.requestId, request.id), eq(messageRecipient.state, 'pending_contact')))
+    }
+  })
+}
+
+/** Blocks the sender of a request the user received, which declines it. */
+export async function blockRequester(userId: string, requestId: string): Promise<void> {
+  const me = await getUser(userId)
+  const [request] = await db.select({ fromId: contactRequest.fromId })
+    .from(contactRequest)
+    .where(and(eq(contactRequest.id, requestId), eq(contactRequest.kind, 'email'), addressedTo(me), eq(contactRequest.status, 'pending')))
+  if (!request)
+    throw new UserError('This request is no longer pending.')
+  await blockUser(userId, request.fromId)
+}
+
+export async function unblockUser(userId: string, otherId: string): Promise<void> {
+  const removed = await db.delete(contactBlock)
+    .where(and(eq(contactBlock.blockerId, userId), eq(contactBlock.blockedId, otherId)))
+    .returning({ blockedId: contactBlock.blockedId })
+  if (!removed.length)
+    throw new UserError('This person is not blocked.')
 }
 
 export async function respondToRequest(userId: string, requestId: string, accept: boolean): Promise<{ from: Person, delivered: number }> {
@@ -320,7 +435,7 @@ export async function respondToRequest(userId: string, requestId: string, accept
     .innerJoin(user, eq(user.id, contactRequest.fromId))
     .where(and(eq(contactRequest.id, requestId), eq(contactRequest.kind, 'email'), addressedTo(me), live))
   if (!request)
-    throw new UserError(`no pending contact request ${requestId}. list_contacts shows the ones waiting.`)
+    throw new UserError(`no pending contact request ${requestId}: it may have been answered, withdrawn or expired.`)
   const from: Person = { id: request.fromId, name: request.name, email: request.email }
   const delivered = await db.transaction(async (tx) => {
     if (!accept) {
@@ -402,8 +517,14 @@ export async function acceptInvite(token: string, userId: string): Promise<{ fro
   // A request by email holds messages addressed to that mailbox: only its owner may take them.
   if (request.kind === 'email' && request.toEmail !== me.email.toLowerCase())
     throw new UserError(`This request was sent to ${request.toEmail}. Sign in with that address to accept it.`)
+  const block = await blockBetween(db, me.id, request.fromId)
+  if (block === 'by_them')
+    throw new UserError('This invitation is no longer valid.')
   const from: Person = { id: request.fromId, name: request.name, email: request.email }
   const delivered = await db.transaction(async (tx) => {
+    // Accepting someone's invitation is an explicit choice: it lifts a block the reader had set on them.
+    if (block === 'by_me')
+      await tx.delete(contactBlock).where(and(eq(contactBlock.blockerId, me.id), eq(contactBlock.blockedId, request.fromId)))
     // Addressing a link invitation to its reader puts it between the two of them, so connect() closes it.
     await tx.update(contactRequest).set({ toUserId: me.id }).where(eq(contactRequest.id, request.id))
     return connect(tx, me, from)

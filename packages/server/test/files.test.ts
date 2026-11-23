@@ -35,7 +35,7 @@ function idOf(text: string, prefix: 'msg' | 'att'): string {
 
 function downloadUrlOf(text: string, path: string): string {
   const section = text.slice(text.indexOf(JSON.stringify(path)))
-  const url = section.match(/download \(valid \d+ minutes\): (\S+)/)?.[1]
+  const url = section.match(/(?:download|open) \(valid \d+ minutes\): (\S+)/)?.[1]
   expect(url, text).toBeDefined()
   return url!
 }
@@ -204,6 +204,7 @@ describe('read_file', () => {
 
     // Its link opens in the browser; an SVG, which can hold scripts, stays a download.
     const read = await yan.call('read_message', { id })
+    expect(read.text).toContain('  open (valid 60 minutes): ')
     const view = await request(downloadUrlOf(read.text, 'pixel.png'))
     expect(view.headers.get('content-type')).toBe('image/png')
     expect(view.headers.get('content-disposition')).toMatch(/^inline; /)
