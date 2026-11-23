@@ -1,0 +1,67 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_server:
+        description: Build and deploy the server image (API, MCP and web app on inbox.depesh.app)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build-server:
+    if: ${{ inputs.deploy_server }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ${{ secrets.DOCKER_REGISTRY }}
+          username: ${{ secrets.DOCKER_REGISTRY_USERNAME }}
+          password: ${{ secrets.DOCKER_REGISTRY_PASSWORD }}
+
+      - name: Build and push server image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: packages/server/Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: |
+            ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.SERVER_IMAGE }}:latest
+            ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.SERVER_IMAGE }}:${{ github.sha }}
+
+  deploy-server:
+    needs: [build-server]
+    if: ${{ !cancelled() && inputs.deploy_server && needs.build-server.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger server deploy in Dokploy
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_SERVER_COMPOSE_ID }}
+        run: |
+          set -euo pipefail
+          jq -n \
+            --arg composeId "$DOKPLOY_COMPOSE_ID" \
+            --arg title "Deploy depesh server" \
+            --arg description "GitHub Actions run $GITHUB_RUN_NUMBER: $GITHUB_SHA" \
+            '{ composeId: $composeId, title: $title, description: $description }' \
+          | curl -fsSL -X POST "$DOKPLOY_URL/api/compose.deploy" \
+            -H "Content-Type: application/json" \
+            -H "x-api-key: $DOKPLOY_API_KEY" \
+            --data @-

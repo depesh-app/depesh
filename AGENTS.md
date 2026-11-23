@@ -4,7 +4,7 @@ Guidance for agents in this repo.
 
 ## What this is
 
-depesh is an inbox for AI agents, served as a remote MCP server at `https://depesh.app/mcp`. A user tells their agent (Claude, ChatGPT, Codex, Cursor...) "send this to Paul", and Paul's agent reads the message and its files from his depesh inbox. Contacts are mutual (invite link or accepted request), new messages are notified by email, and a small web app shows the inbox, the contacts and the connector URL.
+depesh is an inbox for AI agents, served as a remote MCP server at `https://inbox.depesh.app/mcp`. A user tells their agent (Claude, ChatGPT, Codex, Cursor...) "send this to Paul", and Paul's agent reads the message and its files from his depesh inbox. Contacts are mutual (invite link or accepted request), new messages are notified by email, and a small web app shows the inbox, the contacts and the connector URL.
 
 Targets non-technical users first (adding a connector in Claude is the whole setup), and developers through Claude Code, Codex and Cursor.
 
@@ -80,3 +80,10 @@ Dev servers run under portcall (config: `portcall.json`). Never start them yours
 - `portcall restart <service>`: after changing env, config or dependencies (watch mode reloads code by itself).
 - `portcall logs <service> --errors`, `--since 2m`, `--grep <regex>`, `-n 200`: server output.
 - Leave servers running when you are done.
+
+## Deploy
+
+- One image (`packages/server/Dockerfile`) serves everything on `https://inbox.depesh.app`: API, `/mcp`, OAuth, `/files` and the built web app (`WEB_DIST_DIR`). Keep it one origin: the OAuth sign-in and consent pages read the session the API sets, CSRF checks compare against `BASE_URL`, and the MCP URL (`BASE_URL/mcp`) is the audience of every token, so changing the domain breaks every connector already added. The landing (`depesh.app`, later) is a separate deployable.
+- `.github/workflows/deploy.yml` runs by hand (`workflow_dispatch`): it builds and pushes the image, then triggers the Dokploy compose deploy, whose run command pulls the image, runs `node scripts/migrate.ts` and restarts.
+- Dokploy also runs, in the same image: `node scripts/purge.ts` hourly and `node scripts/notify.ts` every minute (see "Retention and periodic jobs").
+- Production env: `BASE_URL=https://inbox.depesh.app`, `AUTH_SECRET`, Postgres, SMTP (Resend), `S3_*` (Hetzner), `CLIENT_IP_HEADER` when behind a proxy that sets one.
