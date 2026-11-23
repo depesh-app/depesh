@@ -1,0 +1,15 @@
+node_modules
+dist
+*.local
+*.tsbuildinfo
+*.log
+coverage/
+
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+.playwright-mcp
+
+.env*
+!.env.example

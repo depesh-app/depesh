@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/portcall/schema.json",
+  "name": "depesh",
+  "services": {
+    "server": {
+      "command": "pnpm dev:server",
+      "port": 3400
+    },
+    "web": {
+      "command": "pnpm dev:web",
+      "port": 5185
+    },
+    "db": {
+      "port": 5442
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "depesh",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "description": "An inbox for AI agents: send briefs and files to someone else's agent over MCP",
+  "license": "FSL-1.1-MIT",
+  "engines": {
+    "node": "26.13.1",
+    "pnpm": "12.18.0"
+  },
+  "scripts": {
+    "dev:server": "pnpm --filter @depesh/server dev",
+    "dev:web": "pnpm --filter @depesh/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test:integration": "pnpm --filter @depesh/server test:integration"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^9.5.1",
+    "eslint": "^10.14.0",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,37 @@
+import { existsSync } from 'node:fs'
+import process from 'node:process'
+import { z } from 'zod'
+
+if (existsSync('.env'))
+  process.loadEnvFile()
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']),
+  PORT: z.coerce.number().int(),
+  LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']),
+  POSTGRES_USER: z.string(),
+  POSTGRES_PASSWORD: z.string(),
+  POSTGRES_HOST: z.string(),
+  POSTGRES_PORT: z.coerce.number().int(),
+  POSTGRES_DB: z.string(),
+  // Public URL users reach (dev: the Vite server). Also the OAuth issuer origin and the MCP resource origin.
+  BASE_URL: z.url().transform(url => url.replace(/\/$/, '')),
+  AUTH_SECRET: z.string().min(32),
+  // Header holding the client's IP for rate limits, e.g. `cf-connecting-ip` behind Cloudflare. Unset: X-Forwarded-For.
+  CLIENT_IP_HEADER: z.string().trim().toLowerCase().optional().transform(v => v || undefined),
+  // Built web app to serve (the Docker image sets it). Unset in dev, where Vite serves the UI.
+  WEB_DIST_DIR: z.string().optional().transform(v => v || undefined),
+  // SMTP for magic links and notifications (Resend in production). Unset: mails are logged instead of sent.
+  SMTP_HOST: z.string().optional().transform(v => v || undefined),
+  SMTP_PORT: z.coerce.number().int().optional(),
+  SMTP_USER: z.string().optional().transform(v => v || undefined),
+  SMTP_PASS: z.string().optional().transform(v => v || undefined),
+  SMTP_FROM: z.string().optional().transform(v => v || undefined),
+})
+
+export type Env = z.input<typeof envSchema>
+
+export const env = envSchema.parse(process.env)
+
+/** The MCP endpoint: the URL users paste as a connector, and the audience of every access token. */
+export const MCP_RESOURCE = `${env.BASE_URL}/mcp`
