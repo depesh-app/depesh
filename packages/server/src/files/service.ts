@@ -266,12 +266,13 @@ export async function listAttachments(messageIds: string[]): Promise<AttachmentI
     size: attachment.size,
     mime: attachment.mime,
     sensitive: attachment.sensitive,
-    state: attachment.state,
+    // Past its date counts as expired even before the purge deletes the content: the cron may run late.
+    expired: sql<boolean>`${attachment.state} <> 'ready' or ${attachment.expiresAt} <= now()`,
   })
     .from(attachment)
     .where(inArray(attachment.messageId, messageIds))
     .orderBy(asc(attachment.path))
-  return rows.map(({ state, messageId, ...row }) => ({ ...row, messageId: messageId!, expired: state !== 'ready' }))
+  return rows.map(({ messageId, ...row }) => ({ ...row, messageId: messageId! }))
 }
 
 async function readAll(stream: Readable): Promise<Buffer> {

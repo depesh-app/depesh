@@ -253,6 +253,11 @@ describe('file retention', () => {
     const url = downloadUrlOf(read.text, 'old.txt')
     await db.update(attachment).set({ expiresAt: sql`now() - interval '1 second'` }).where(eq(attachment.messageId, id))
 
+    // Expired from its date on, before any purge runs.
+    expect((await yan.call('read_message', { id })).text).toContain('"old.txt" · 3 B · text/plain · expired')
+    expect((await yan.call('read_file', { message_id: id, path: 'old.txt' })).text).toContain('has expired')
+    expect((await request(url)).status).toBe(404)
+
     const purged = await purgeExpired()
     expect(purged.uploads).toBeGreaterThanOrEqual(1)
     expect(purged.files).toBeGreaterThanOrEqual(1)

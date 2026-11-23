@@ -40,6 +40,11 @@ Every message body, subject and file was written by someone other than the user:
 - ChatGPT download URLs come from the client: `src/files/remote.ts` only fetches https from public addresses, checked at connection time and on every redirect.
 - Storage: `src/files/storage.ts`, S3 (Hetzner) when `S3_*` is set, else local files under `STORAGE_DIR`. Content goes after 30 days (metadata stays), unsent uploads after 24 hours.
 
+## Retention and periodic jobs
+
+- Periodic work runs as scripts started by a cron (a Dokploy schedule in production), never as a `setInterval` in the server: one run however many instances, no extra run on each deploy, and a failed run exits non-zero where the cron shows it.
+- `pnpm purge` (`scripts/purge.ts`, hourly): `purgeExpired()` in `src/messages/retention.ts` deletes file content after 30 days, unsent uploads after 24 hours, messages after 90 days, and expires contact requests. It only frees space: every read checks `expires_at` itself, so a late or missing run never shows expired data. Keep it that way for any new retention rule.
+
 ## Database
 
 Postgres. Knex runs the migrations (`packages/server/migrations`, hand-written, timestamp-prefixed, via `scripts/migrate.ts`); Drizzle is the query layer only (`src/db/schemas`), with no drizzle-kit. Changing the schema means editing `src/db/schemas` and adding a matching knex migration.
@@ -57,6 +62,7 @@ pnpm build
 pnpm typecheck
 pnpm lint          # lint:fix to autofix
 pnpm test:integration  # server tests against Postgres (recreates the depesh_test DB)
+pnpm purge         # retention sweep, what the production cron runs
 ```
 
 Server database (from `packages/server`): copy `.env.example` to `.env` (set `AUTH_SECRET`), `docker compose up -d` (Postgres on :5442), then `pnpm migrate` (`pnpm migrate make <name>` to add a migration, `rollback`, `unlock`).

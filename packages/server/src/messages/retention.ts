@@ -2,14 +2,14 @@ import { and, eq, lt, lte, ne, notExists, sql } from 'drizzle-orm'
 import { db } from '../db/index.ts'
 import { contactRequest, message, thread } from '../db/schemas/index.ts'
 import { purgeFiles } from '../files/service.ts'
-import { logger } from '../lib/logger.ts'
-
-const HOUR = 60 * 60 * 1000
 
 /**
  * Deletes file content past its 30 days and unsent uploads past 24 hours, messages past their 90 days (recipients
  * and attachment rows cascade) and the threads left empty, expires pending contact requests past their date, and
  * forgets answered requests once the 30-day decline cooldown is long over.
+ *
+ * Run by scripts/purge.ts from a cron, hourly in production. Reads never depend on it: every query checks
+ * expires_at itself, so a late or missed run only delays freeing space.
  */
 export async function purgeExpired(): Promise<{ files: number, uploads: number, messages: number, threads: number, requests: number }> {
   const { files, uploads } = await purgeFiles()
@@ -31,20 +31,4 @@ export async function purgeExpired(): Promise<{ files: number, uploads: number, 
     ))
     .returning({ id: contactRequest.id })
   return { files, uploads, messages: messages.length, threads: threads.length, requests: requests.length }
-}
-
-/** Purges now, then every hour. Returns a function that stops the job. */
-export function startRetentionJob(): () => void {
-  const run = () => {
-    purgeExpired()
-      .then((purged) => {
-        if (Object.values(purged).some(Boolean))
-          logger.info(purged, 'purged expired data')
-      })
-      .catch(err => logger.error({ err }, 'purge failed'))
-  }
-  run()
-  const timer = setInterval(run, HOUR)
-  timer.unref()
-  return () => clearInterval(timer)
 }

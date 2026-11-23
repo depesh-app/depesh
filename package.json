@@ -17,7 +17,8 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test:integration": "pnpm --filter @depesh/server test:integration"
+    "test:integration": "pnpm --filter @depesh/server test:integration",
+    "purge": "pnpm --filter @depesh/server purge"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",
