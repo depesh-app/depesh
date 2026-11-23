@@ -1,31 +1,42 @@
 <script setup lang="ts">
+import type { SessionUser } from '@/lib/auth'
+import { LogOutIcon, PlugIcon, SettingsIcon } from '@lucide/vue'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { currentUser, signOut } from '@/lib/auth'
 import { fetchOverview } from '@/lib/inbox'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
-const email = ref('')
+const user = ref<SessionUser | null>(null)
 
 onMounted(async () => {
-  email.value = (await currentUser())?.email ?? ''
+  user.value = await currentUser()
 })
+
+const initial = computed(() => (user.value?.name || user.value?.email || '?').charAt(0).toUpperCase())
 
 const { data: overview } = useQuery({ queryKey: ['inbox', 'overview'], queryFn: fetchOverview, refetchInterval: 60_000 })
 const unread = computed(() => overview.value?.unread ?? 0)
 
-// A link is active on every page it leads to: the inbox also covers the messages opened from it.
+// The daily pages stay in the bar; setup and account pages live in the menu. The inbox link also covers its messages.
 const links = [
   { name: 'inbox', label: 'nav.inbox', pages: ['inbox', 'message'] },
   { name: 'contacts', label: 'nav.contacts', pages: ['contacts'] },
-  { name: 'connect', label: 'nav.connect', pages: ['connect'] },
-  { name: 'settings', label: 'nav.settings', pages: ['settings'] },
 ] as const
 
 const isActive = (pages: readonly string[]) => pages.includes(String(route.name))
@@ -37,8 +48,8 @@ async function leave(): Promise<void> {
 </script>
 
 <template>
-  <header class="flex flex-wrap items-center justify-between gap-2">
-    <nav class="flex flex-wrap items-center gap-1">
+  <header class="flex items-center justify-between gap-2">
+    <nav class="flex min-w-0 items-center gap-1">
       <RouterLink :to="{ name: 'home' }" class="mr-2 font-semibold tracking-tight">
         depesh
       </RouterLink>
@@ -51,11 +62,46 @@ async function leave(): Promise<void> {
         </RouterLink>
       </Button>
     </nav>
-    <div class="flex items-center gap-2 text-sm text-muted-foreground">
-      <span class="truncate">{{ email }}</span>
-      <Button variant="ghost" size="sm" @click="leave">
-        {{ t('common.signOut') }}
-      </Button>
-    </div>
+
+    <DropdownMenu>
+      <DropdownMenuTrigger as-child>
+        <button
+          type="button"
+          class="shrink-0 rounded-full ring-1 ring-border transition-shadow hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          :aria-label="t('nav.account')"
+          :title="user?.email"
+        >
+          <Avatar>
+            <AvatarFallback class="text-xs font-semibold">
+              {{ initial }}
+            </AvatarFallback>
+          </Avatar>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" class="w-60">
+        <DropdownMenuLabel v-if="user" class="flex min-w-0 flex-col">
+          <span v-if="user.name" class="truncate text-sm font-medium">{{ user.name }}</span>
+          <span class="truncate text-xs font-normal text-muted-foreground">{{ user.email }}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem as-child>
+          <RouterLink :to="{ name: 'connect' }">
+            <PlugIcon />
+            {{ t('nav.connect') }}
+          </RouterLink>
+        </DropdownMenuItem>
+        <DropdownMenuItem as-child>
+          <RouterLink :to="{ name: 'settings' }">
+            <SettingsIcon />
+            {{ t('nav.settings') }}
+          </RouterLink>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem @select="leave">
+          <LogOutIcon />
+          {{ t('common.signOut') }}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   </header>
 </template>

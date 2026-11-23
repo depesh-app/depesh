@@ -11,7 +11,7 @@ const fr: Messages = {
     copied: 'Copié',
     signOut: 'Se déconnecter',
   },
-  nav: { inbox: 'Boîte de réception', connect: 'Connexion', contacts: 'Contacts', settings: 'Réglages' },
+  nav: { inbox: 'Boîte de réception', connect: 'Connecter un agent', contacts: 'Contacts', settings: 'Réglages', account: 'Menu du compte' },
   signIn: {
     title: 'Se connecter',
     description: 'On vous envoie un lien par mail, sans mot de passe.',

@@ -11,7 +11,7 @@ const en = {
     copied: 'Copied',
     signOut: 'Sign out',
   },
-  nav: { inbox: 'Inbox', connect: 'Connect', contacts: 'Contacts', settings: 'Settings' },
+  nav: { inbox: 'Inbox', connect: 'Connect an agent', contacts: 'Contacts', settings: 'Settings', account: 'Account menu' },
   signIn: {
     title: 'Sign in',
     description: 'We email you a link, no password needed.',
