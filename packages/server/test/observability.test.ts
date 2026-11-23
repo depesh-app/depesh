@@ -80,6 +80,6 @@ describe('health', () => {
   it('checks the database', async () => {
     const res = await request('/health')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ status: 'ok' })
+    expect(await res.json()).toEqual({ status: 'ok', services: { db: { status: 'ok' } } })
   })
 })

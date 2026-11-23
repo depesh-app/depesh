@@ -52,16 +52,17 @@ export const app = new Hono()
       formAction: ['\'self\'', 'https:', 'http://localhost:*', 'http://127.0.0.1:*'],
     },
   }))
-  // Public: only a status goes out, the error stays in the logs.
+  // Public: only statuses go out, the error stays in the logs. Same shape as the other apps, which Sonar shows per service.
   .get('/health', async (c) => {
+    let dbOk = true
     try {
       await db.execute(sql`select 1`)
-      return c.json({ status: 'ok' })
     }
     catch (err) {
       logger.error({ err }, 'health: database unreachable')
-      return c.json({ status: 'error' }, 503)
+      dbOk = false
     }
+    return c.json({ status: dbOk ? 'ok' : 'degraded', services: { db: { status: dbOk ? 'ok' : 'down' } } }, dbOk ? 200 : 503)
   })
   .get(`/.well-known/oauth-authorization-server${ISSUER_PATH}`, c => authServerMetadata(c.req.raw))
   .get(`/.well-known/openid-configuration${ISSUER_PATH}`, c => openIdConfigMetadata(c.req.raw))
