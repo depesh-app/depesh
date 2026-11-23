@@ -23,6 +23,9 @@ export const router = createRouter({
     { path: '/consent', name: 'consent', component: () => import('@/pages/ConsentPage.vue') },
     { path: '/contacts', name: 'contacts', component: () => import('@/pages/ContactsPage.vue') },
     { path: '/settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
+    { path: '/team', name: 'team', component: () => import('@/pages/TeamPage.vue') },
+    // Opened from the invitation mail: only the account it was sent to can see it, so signing in comes first.
+    { path: '/team/invite/:id', name: 'team-invite', component: () => import('@/pages/TeamInvitePage.vue') },
     // Opened from a mail or a shared link, often before the reader has an account.
     { path: '/invite/:token', name: 'invite', component: () => import('@/pages/InvitePage.vue'), meta: { public: true } },
     { path: '/unsubscribe', name: 'unsubscribe', component: () => import('@/pages/UnsubscribePage.vue'), meta: { public: true } },

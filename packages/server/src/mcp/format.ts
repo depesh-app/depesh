@@ -1,4 +1,4 @@
-import type { ContactBook, InviteResult, ReceivedRequest } from '../contacts/service.ts'
+import type { ContactBook, InviteResult, Person, ReceivedRequest } from '../contacts/service.ts'
 import type { AttachmentInfo, FileChunk, PreparedUpload } from '../files/service.ts'
 import type { Inbox, MessageView, SendResult, ThreadView } from '../messages/service.ts'
 import type { Rename } from '../settings/renames.ts'
@@ -42,7 +42,9 @@ export function formatSent(result: SendResult): string {
   const files = result.files.map(f => `- ${f.path} · ${formatBytes(f.size)}${f.sensitive ? ' · flagged as sensitive to the recipient' : ''}`)
   return [
     `Message ${result.id} sent in thread ${result.threadId}, subject ${JSON.stringify(result.subject)}.`,
-    ...result.groups.map(g => `Sent to your user's group "${g.name}" (${plural(g.members, 'member')}). Recipients see each other, never the group's name.`),
+    ...result.groups.map(g => g.team
+      ? `Sent to your user's team "${g.name}" (${plural(g.members, 'member')}). Recipients see each other.`
+      : `Sent to your user's group "${g.name}" (${plural(g.members, 'member')}). Recipients see each other, never the group's name.`),
     'Recipients:',
     ...lines,
     ...(files.length ? [`Files (${files.length}), kept 30 days:`, ...files] : []),
@@ -106,7 +108,7 @@ export function formatInbox(inbox: Inbox, status: string, requests: ReceivedRequ
   ].join('\n')
 }
 
-export function formatContacts(book: ContactBook): string {
+export function formatContacts(book: ContactBook, team: { name: string, members: Person[] } | null): string {
   const lines = [
     book.contacts.length
       ? `Contacts: ${book.contacts.length}. send_message takes their name or email address.`
@@ -117,6 +119,10 @@ export function formatContacts(book: ContactBook): string {
     lines.push('', `Your user's groups: ${book.groups.length}. send_message takes a group's exact name and sends to all its members; only your user sees group names.`)
     for (const group of book.groups)
       lines.push(`- "${group.name}": ${group.members.length ? group.members.map(m => person(m)).join(', ') : 'no members yet'}`)
+  }
+  if (team) {
+    lines.push('', `Your user's team: ${JSON.stringify(team.name)} (named by its owner). send_message takes its exact name and sends to every teammate below; the team's owner manages it on the depesh website.`)
+    lines.push(`- ${team.members.length ? team.members.map(m => person(m)).join(', ') : 'nobody else yet'}`)
   }
   const received = requestLines(book.received)
   if (received.length)

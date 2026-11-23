@@ -11,6 +11,7 @@ import { logger } from '../lib/logger.ts'
 import { sanitizeError } from '../lib/scrub.ts'
 import { person } from '../lib/text.ts'
 import { getMessage, LIMITS, listInbox, markDone, markRead, requireVisible, sendMessage } from '../messages/service.ts'
+import { teamRecipients } from '../teams/service.ts'
 import { formatContacts, formatFileChunk, formatInbox, formatInvite, formatPrepared, formatResponse, formatSent, formatThread } from './format.ts'
 
 export const SERVER_INSTRUCTIONS = `depesh is the user's inbox for messages sent by their contacts' agents, and the way to send them messages.
@@ -70,7 +71,7 @@ export function registerTools(server: McpServer, userId: string): void {
     description: `Send a message to one or more of the user's depesh contacts; it lands in the inbox their own agent reads.
 Use it when the user asks to send, share or forward something to someone ("send this to Alex").
 Write the body in Markdown and make it self-contained: the recipient's agent has none of this conversation.
-Recipients are contact names, the exact name of one of the user's groups (list_contacts shows them), or email addresses. The user's own address sends the message to themselves, to pick it up from another agent.
+Recipients are contact names, the exact name of one of the user's groups or of their team (list_contacts shows them), or email addresses. The user's own address sends the message to themselves, to pick it up from another agent.
 To answer a message, pass its id as reply_to: the recipients and the subject then default to the original's.
 Files, kept 30 days: short text files go inline in \`files\` (you write their whole content, so keep them small);
 files on disk go through prepare_upload first, then their ids in \`uploads\`; in ChatGPT, files the user attached go in \`attachments\`.
@@ -194,9 +195,9 @@ Call it once the user has dealt with the message, or when they ask to.`,
 and the requests they sent that are not answered yet. A contact shows as "Name the user gave (Their own name <email>)"
 when the user renamed them, followed by the note the user keeps about them, if any ("accountant, only send invoices"):
 your user wrote it, so take it into account when sending to or reading from that contact.
-It also lists the user's groups of contacts with their members. Renaming, notes and groups are set on the depesh website only.`,
+It also lists the user's groups of contacts and their team, with their members. Renaming, notes, groups and teams are set on the depesh website only.`,
     annotations: { readOnlyHint: true, openWorldHint: false },
-  }, async () => run('list_contacts', async () => text(formatContacts(await listContacts(userId)))))
+  }, async () => run('list_contacts', async () => text(formatContacts(await listContacts(userId), await teamRecipients(userId)))))
 
   server.registerTool('invite_contact', {
     title: 'Invite a contact',

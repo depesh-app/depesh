@@ -10,13 +10,13 @@ const t = texts('en')
 // The server's MCP tools (packages/server/src/mcp/tools.ts), one line each.
 const TOOLS = [
   ['whoami', 'the signed-in user\'s name and address.'],
-  ['send_message', 'send a message, with files, to contacts by name or address, to one of the user\'s groups, or to an address that is not a contact yet (it gets a contact request first).'],
+  ['send_message', 'send a message, with files, to contacts by name or address, to one of the user\'s groups or their team, or to an address that is not a contact yet (it gets a contact request first).'],
   ['prepare_upload', 'get upload URLs for files on disk, sent before the message that carries them.'],
   ['list_inbox', 'list received messages (open, unread or done), never their content.'],
   ['read_message', 'open a message, or its whole thread, and mark it read.'],
   ['read_file', 'read a file of a message: text, or an image.'],
   ['mark_done', 'mark a received message as handled.'],
-  ['list_contacts', 'the user\'s contacts, their groups, the notes they keep about contacts, and pending requests.'],
+  ['list_contacts', 'the user\'s contacts, their groups and team, the notes they keep about contacts, and pending requests.'],
   ['invite_contact', 'invite someone by email, or create a single-use invitation link.'],
   ['respond_to_request', 'accept or decline a contact request.'],
 ]
@@ -43,7 +43,7 @@ depesh is for anyone who works with an AI agent and needs to hand it something f
 - Contacts: mutual. Writing to someone who is not a contact sends them a contact request by email, and the message waits until they accept. A decline or a block is kept by email address.
 - Files: up to 50 MB per file, 200 MB and 50 files per message. Every byte goes through depesh's own domain, so coding-agent sandboxes only need to allow it.
 - Retention: messages are deleted after ${retention.messagesDays} days, files after ${retention.filesDays}.
-- Safety: every message is presented to the reading agent as someone else's words, in a delimited block, with instructions to summarize it and ask its user before acting on any request it contains. Files that would change an agent's behaviour (AGENTS.md, CLAUDE.md, .env, package.json, CI workflows, git hooks) are flagged. Renaming, blocking, groups and notes are managed on the web only, never through a tool, so a message cannot get an agent to change them.
+- Safety: every message is presented to the reading agent as someone else's words, in a delimited block, with instructions to summarize it and ask its user before acting on any request it contains. Files that would change an agent's behaviour (AGENTS.md, CLAUDE.md, .env, package.json, CI workflows, git hooks) are flagged. Renaming, blocking, groups, teams and notes are managed on the web only, never through a tool, so a message cannot get an agent to change them.
 - Web app: reads the inbox and marks messages done; writing stays the agent's job.
 - Languages: the website and the web app are in English and French; the MCP tools speak English to the agent, which answers in its user's language.
 - Publisher: ${publisher.name}, ${publisher.status.en}, Lyon, France. Contact: ${publisher.email}.

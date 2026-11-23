@@ -2,7 +2,7 @@
 // 20261123170000_create_contact_requests.ts and 20261123180000_create_attachments.ts.
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from 'drizzle-orm/pg-core'
-import { user } from './auth.ts'
+import { organization, user } from './auth.ts'
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true })
 
@@ -15,10 +15,14 @@ export const contact = pgTable('contact', {
   // The owner's private note about this contact (20261124090000_add_contact_note.ts): context for their agent, which
   // can read it but never write it.
   note: text('note'),
+  // The team that made them contacts (20261125090000_create_teams.ts): leaving it ends the pair. Null for contacts
+  // made by request or link, which outlive any team.
+  organizationId: text('organization_id').references(() => organization.id, { onDelete: 'cascade' }),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
 }, table => [
   primaryKey({ columns: [table.ownerId, table.contactId] }),
   index('contact_contact_id_idx').on(table.contactId),
+  index('contact_organization_id_idx').on(table.organizationId),
   uniqueIndex('contact_owner_alias_uidx').on(table.ownerId, sql`lower(${table.alias})`).where(sql`${table.alias} is not null`),
 ])
 

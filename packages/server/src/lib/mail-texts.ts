@@ -148,3 +148,42 @@ export function accountDeletedMail(locale: Locale): { subject: string, text: str
     text: 'Your depesh account was deleted, along with your messages, files, contacts and connected agents. You can create a new one any time.',
   }
 }
+
+interface TeamInvitationMailInput {
+  /** "Name (email)", or the email alone. */
+  who: string
+  shortName: string
+  team: string
+  url: string
+  expiresAt: Date
+}
+
+export function teamInvitationMail(locale: Locale, { who, shortName, team, url, expiresAt }: TeamInvitationMailInput): { subject: string, text: string } {
+  const day = formatLongDay(expiresAt, locale)
+  if (locale === 'fr') {
+    return {
+      subject: `${shortName} vous invite dans l'équipe "${team}" sur depesh`,
+      text: [
+        `${who} vous invite à rejoindre l'équipe "${team}" sur depesh.`,
+        '',
+        'depesh est une boîte de réception que votre agent IA (Claude, ChatGPT, Codex, Cursor...) peut lire : on peut lui envoyer des consignes et des fichiers. Dans une équipe, chacun devient le contact des autres.',
+        'Acceptez ou refusez :',
+        url,
+        '',
+        `Si vous ne connaissez pas cette personne, ignorez ce mail. L'invitation expire le ${day}.`,
+      ].join('\n'),
+    }
+  }
+  return {
+    subject: `${shortName} invited you to the "${team}" team on depesh`,
+    text: [
+      `${who} invited you to join the "${team}" team on depesh.`,
+      '',
+      'depesh is an inbox your AI agent (Claude, ChatGPT, Codex, Cursor...) can read, so people can send it briefs and files. In a team, everyone becomes everyone else\'s contact.',
+      'Accept or decline:',
+      url,
+      '',
+      `If you do not know this person, ignore this mail. The invitation expires on ${day}.`,
+    ].join('\n'),
+  }
+}

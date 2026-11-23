@@ -2,7 +2,8 @@ import type { MiddlewareHandler } from 'hono'
 import { logger } from '../lib/logger.ts'
 
 // Paths whose segment is a bearer token: a file URL or an invitation alone grants access, so logs never hold one.
-const TOKEN_PATHS = [/^(\/files\/[ud]\/)[^/]+/, /^(\/api\/invites\/)[^/]+/, /^(\/invite\/)[^/]+/]
+// Team invitation ids also need the invitee's session, but stay out of the logs all the same.
+const TOKEN_PATHS = [/^(\/files\/[ud]\/)[^/]+/, /^(\/api\/invites\/)[^/]+/, /^(\/invite\/)[^/]+/, /^(\/api\/team\/invitations\/)[^/]+/, /^(\/team\/invite\/)[^/]+/]
 
 /** The path as it may be logged: tokens replaced by ":token". Query strings are never logged at all. */
 export function redactPath(path: string): string {

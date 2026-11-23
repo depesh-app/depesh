@@ -74,10 +74,20 @@ Every message body, subject and file was written by someone other than the user:
 - Renaming, removing and blocking a contact happen only on the web contacts page (`src/api/contacts.ts`), never through MCP tools: a message could otherwise get an agent to cut the user off, or to give an attacker the name of a trusted contact. A blocked person gets the same "cannot be sent right now" as after a decline.
 - Blocks and declines live in `contact_block`, keyed by address on both sides (`blocker_email`, `blocked_email`), never by account id: deleting and recreating an account with the same address lifts nothing, and someone without an account can decline from the mail. A block is permanent (`expires_at` null), a decline lasts 30 days and is not listed. Becoming contacts clears both; writing to someone you declined clears your decline; an invitation link overrides the inviter's own decline. Another address still gets through: nothing short of identity checks prevents that.
 
+## Teams
+
+- better-auth's `organization` plugin holds teams (`organization`, `member`, `invitation`); a team is what the billing will pay seats for. One team per person: `organizationLimit: 1`, a `beforeAcceptInvitation` hook and the unique index `member_one_team_uidx`. Roles in use: `owner` (the creator, who invites, removes, renames and deletes) and `member`.
+- Teams change through `/api/team` only (`src/api/team.ts`, `src/teams/service.ts`, web only like groups), which calls `auth.api.*` and then keeps team contacts in step. `app.ts` answers 404 on `/api/auth/organization/*`: the plugin's own routes would skip that step. No MCP tool manages a team.
+- Joining makes the newcomer a contact of every member through `connect()`, rows tagged with `contact.organization_id`; a block or a decline still running either way keeps that pair apart. Leaving or being removed deletes the tagged rows, and deleting the team takes them by cascade. Contacts that existed before keep a null tag and outlive the team. The web contacts page shows tagged contacts as "through your team".
+- Invitations are mailed (`team-invitation`, `src/teams/mail.ts`) with a link to `/team/invite/<id>`, in the invitee's saved language else the inviter's, and never to someone who blocked or recently declined the inviter (the owner still sees it pending). Only the invited address can open, accept or decline one. An owner can have 20 pending invitations and send 20 that nobody accepted per 24 hours (`src/teams/rules.ts`).
+- `send_message` resolves the team's exact name, like a group, into the teammates who are the sender's contacts; a clash with one of the sender's groups or contacts fails as ambiguous, and a group cannot be named like the user's team. `list_contacts` shows the team and its members, the team's name quoted as the owner's words.
+- Deleting an account deletes the teams it owns first (`deleteOwnedTeams`): a team never stays without its owner.
+
 ## Limits
 
 - Contact requests: 20 mailed requests per 24 hours that nobody accepted (pending, declined, withdrawn or expired all count; an accepted one frees its spot), and 20 invitation links waiting to be used. What they guard against is mail sent from our domain to strangers.
-- Groups: 50 per account, 20 members each, so a group always fits in one message; the 20-recipient limit applies after groups are expanded.
+- Groups: 50 per account, 20 members each, so a group always fits in one message; the 20-recipient limit applies after groups and teams are expanded.
+- Teams: 100 members, 20 pending invitations, 20 unaccepted invitations per 24 hours.
 - An account keeps at most 2 GB of files stored (uploads waiting plus files sent in the last 30 days) and sends at most 500 messages per 24 hours. It can send to itself without any contact, so these bound the bucket, not people's use.
 
 ## Files

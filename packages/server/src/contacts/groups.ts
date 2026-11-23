@@ -1,7 +1,7 @@
 import type { Person } from './service.ts'
 import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm'
 import { db } from '../db/index.ts'
-import { contact, contactGroup, contactGroupMember, user } from '../db/schemas/index.ts'
+import { contact, contactGroup, contactGroupMember, member, organization, user } from '../db/schemas/index.ts'
 import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
 import { cleanLine, normalizeName } from '../lib/text.ts'
@@ -45,14 +45,20 @@ export async function groupNamed(userId: string, name: string, exceptGroupId?: s
 }
 
 /**
- * What a group name would collide with among the names the user sends to: their other groups, the names they gave
- * contacts and their contacts' own names, ignoring accents and case. Null when it is free.
+ * What a group name would collide with among the names the user sends to: their other groups, their team, the names
+ * they gave contacts and their contacts' own names, ignoring accents and case. Null when it is free.
  */
 async function nameInUse(userId: string, name: string, exceptGroupId?: string): Promise<string | null> {
   const group = await groupNamed(userId, name, exceptGroupId)
   if (group)
     return group
   const wanted = normalizeName(name)
+  const [team] = await db.select({ name: organization.name })
+    .from(member)
+    .innerJoin(organization, eq(organization.id, member.organizationId))
+    .where(eq(member.userId, userId))
+  if (team && normalizeName(team.name) === wanted)
+    return team.name
   const contacts = await db.select({ name: user.name, alias: contact.alias })
     .from(contact)
     .innerJoin(user, eq(user.id, contact.contactId))
@@ -77,7 +83,7 @@ async function checkName(userId: string, raw: string, groupId?: string): Promise
   // A group name must resolve on its own in send_message: never the same as a contact or another group.
   const taken = await nameInUse(userId, name, groupId)
   if (taken)
-    throw new UserError(`"${taken}" is already the name of a contact or a group.`, 'group_name_taken', { name: taken })
+    throw new UserError(`"${taken}" is already the name of a contact, a group or your team.`, 'group_name_taken', { name: taken })
   return name
 }
 

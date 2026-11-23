@@ -3,7 +3,7 @@ import { env } from './env.ts'
 import { logger } from './logger.ts'
 
 /** What a mail is, for the logs: they never get its address or subject (subjects carry people's names). */
-export type MailKind = 'sign-in' | 'contact-request' | 'notification' | 'deletion-request' | 'account-deleted'
+export type MailKind = 'sign-in' | 'contact-request' | 'team-invitation' | 'notification' | 'deletion-request' | 'account-deleted'
 
 export interface Mail {
   kind: MailKind

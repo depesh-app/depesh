@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SessionUser } from '@/lib/auth'
-import { LogOutIcon, PlugIcon, SettingsIcon } from '@lucide/vue'
+import { LogOutIcon, PlugIcon, SettingsIcon, UsersIcon } from '@lucide/vue'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -91,6 +91,12 @@ async function leave(): Promise<void> {
           <RouterLink :to="{ name: 'connect' }">
             <PlugIcon />
             {{ t('nav.connect') }}
+          </RouterLink>
+        </DropdownMenuItem>
+        <DropdownMenuItem as-child>
+          <RouterLink :to="{ name: 'team' }">
+            <UsersIcon />
+            {{ t('nav.team') }}
           </RouterLink>
         </DropdownMenuItem>
         <DropdownMenuItem as-child>

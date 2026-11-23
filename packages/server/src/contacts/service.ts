@@ -114,9 +114,12 @@ export async function checkRequestQuota(tx: Tx, senderId: string, wanted: number
   return `this needs ${wanted} new contact request${wanted === 1 ? '' : 's'}, and ${sent} of the ${REQUEST_RULES.perDay} requests allowed without an answer per 24 hours are used. Each accepted request frees its spot; otherwise try again later.`
 }
 
-/** Makes a and b contacts, accepts every pending request between them and delivers the messages waiting on those. */
-export async function connect(tx: Tx, a: Person, b: Person): Promise<number> {
-  await tx.insert(contact).values([{ ownerId: a.id, contactId: b.id }, { ownerId: b.id, contactId: a.id }]).onConflictDoNothing()
+/**
+ * Makes a and b contacts, accepts every pending request between them and delivers the messages waiting on those.
+ * `organizationId`: the team that connects them, so leaving it ends the pair; rows that already exist keep theirs.
+ */
+export async function connect(tx: Tx, a: Person, b: Person, organizationId?: string): Promise<number> {
+  await tx.insert(contact).values([{ ownerId: a.id, contactId: b.id, organizationId }, { ownerId: b.id, contactId: a.id, organizationId }]).onConflictDoNothing()
   // Both sides consented: an old decline, or a block the reader lifts by accepting, no longer stands between them.
   await tx.delete(contactBlock).where(or(
     and(eq(contactBlock.blockerEmail, lower(a.email)), eq(contactBlock.blockedEmail, lower(b.email))),
@@ -182,6 +185,20 @@ async function blockBetween(tx: Tx | Db, meEmail: string, otherEmail: string, wi
   if (rows.some(row => row.blockerEmail === me))
     return 'by_me'
   return rows.length ? 'by_them' : null
+}
+
+/** Whether either address blocked the other, or declined them in the last 30 days. */
+export async function blockedEitherWay(tx: Tx | Db, emailA: string, emailB: string): Promise<boolean> {
+  const a = lower(emailA)
+  const b = lower(emailB)
+  const [row] = await tx.select({ one: sql`1` })
+    .from(contactBlock)
+    .where(and(
+      or(and(eq(contactBlock.blockerEmail, a), eq(contactBlock.blockedEmail, b)), and(eq(contactBlock.blockerEmail, b), eq(contactBlock.blockedEmail, a))),
+      activeBlock,
+    ))
+    .limit(1)
+  return Boolean(row)
 }
 
 export type StrangerPlan
@@ -382,7 +399,8 @@ export async function receivedRequests(me: Person): Promise<ReceivedRequest[]> {
 
 export interface ContactBook {
   /** `renamedFrom`: the name they had before renaming themselves in the last 30 days. */
-  contacts: { id: string, name: string, email: string, alias: string | null, note: string | null, since: Date, renamedFrom: Rename | null }[]
+  /** `fromTeam`: made contacts by their shared team, so leaving it ends them. */
+  contacts: { id: string, name: string, email: string, alias: string | null, note: string | null, since: Date, fromTeam: boolean, renamedFrom: Rename | null }[]
   received: ReceivedRequest[]
   sent: { id: string, email: string, createdAt: Date, expiresAt: Date, waiting: number }[]
   /** Invitation links not used yet. Their URL was shown once, at creation: only a hash is stored. */
@@ -395,7 +413,7 @@ export interface ContactBook {
 
 export async function listContacts(userId: string): Promise<ContactBook> {
   const me = await getUser(userId)
-  const rows = await db.select({ id: user.id, name: user.name, email: user.email, alias: contact.alias, note: contact.note, since: contact.createdAt })
+  const rows = await db.select({ id: user.id, name: user.name, email: user.email, alias: contact.alias, note: contact.note, since: contact.createdAt, fromTeam: sql<boolean>`${contact.organizationId} is not null` })
     .from(contact)
     .innerJoin(user, eq(user.id, contact.contactId))
     .where(eq(contact.ownerId, me.id))

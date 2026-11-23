@@ -10,6 +10,7 @@ import { logger } from '../lib/logger.ts'
 import { accountDeletedMail, deletionRequestMail } from '../lib/mail-texts.ts'
 import { deliverMail } from '../lib/mailer.ts'
 import { signValue, verifyValue } from '../lib/signed.ts'
+import { deleteOwnedTeams } from '../teams/service.ts'
 
 const LINK_TTL_SECONDS = 15 * 60
 const DELETE_CONCURRENCY = 8
@@ -44,8 +45,8 @@ export async function checkDeletionToken(token: string): Promise<{ userId: strin
 
 /**
  * Deletes an account. Access goes first, so nothing new is sent or uploaded meanwhile; then the files in storage,
- * stopping before the database if that fails (running it again is safe); then the user row, whose cascade takes
- * messages sent (out of their recipients' inboxes too), contacts, requests, blocks and settings.
+ * stopping before the database if that fails (running it again is safe); then the teams they own and the user row,
+ * whose cascade takes messages sent (out of their recipients' inboxes too), contacts, requests, blocks and settings.
  */
 export async function deleteAccount(userId: string): Promise<void> {
   const { email } = await getUser(userId)
@@ -70,6 +71,7 @@ export async function deleteAccount(userId: string): Promise<void> {
     await tx.delete(verification).where(sql`lower(case when ${verification.value} like '{%' then ${verification.value}::jsonb ->> 'email' end) = ${email.toLowerCase()}`)
     // Blocks are by address, not by account: the ones this user set go with them; the ones set on them stay.
     await tx.delete(contactBlock).where(eq(contactBlock.blockerEmail, email.toLowerCase()))
+    await deleteOwnedTeams(tx, userId)
     await tx.delete(user).where(eq(user.id, userId))
   })
   logger.info({ files: keys.length }, 'account deleted')

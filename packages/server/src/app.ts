@@ -14,6 +14,7 @@ import { inboxRoute } from './api/inbox.ts'
 import { invitesRoute } from './api/invites.ts'
 import { redactPath, requestLogger } from './api/request-logger.ts'
 import { notificationsRoute, settingsRoute } from './api/settings.ts'
+import { teamRoute } from './api/team.ts'
 import { auth } from './auth/index.ts'
 import { db } from './db/index.ts'
 import { env } from './lib/env.ts'
@@ -75,6 +76,8 @@ export const app = new Hono()
   .get(`/.well-known/openid-configuration${ISSUER_PATH}`, c => openIdConfigMetadata(c.req.raw))
   // RFC 9728 metadata (root and /mcp-suffixed), served by the mcp() plugin through the auth handler.
   .on(['GET', 'HEAD'], ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/*'], c => auth.handler(c.req.raw))
+  // Teams change through /api/team only, which keeps team contacts in step: the plugin's own routes stay closed.
+  .all('/api/auth/organization/*', c => c.json({ error: 'Not found.' }, 404))
   .on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw))
   .route('/api/invites', invitesRoute)
   .route('/api/contacts', contactsRoute)
@@ -82,6 +85,7 @@ export const app = new Hono()
   .route('/api/settings', settingsRoute)
   .route('/api/agents', agentsRoute)
   .route('/api/account', accountRoute)
+  .route('/api/team', teamRoute)
   .route('/api/notifications', notificationsRoute)
   .route('/files', filesRoute)
   .route('/mcp', mcpRoute)
