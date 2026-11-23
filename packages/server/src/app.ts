@@ -2,6 +2,7 @@ import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } fr
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { secureHeaders } from 'hono/secure-headers'
+import { filesRoute } from './api/files.ts'
 import { invitesRoute } from './api/invites.ts'
 import { auth } from './auth/index.ts'
 import { env } from './lib/env.ts'
@@ -36,6 +37,7 @@ export const app = new Hono()
   .on(['GET', 'HEAD'], ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/*'], c => auth.handler(c.req.raw))
   .on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw))
   .route('/api/invites', invitesRoute)
+  .route('/files', filesRoute)
   .route('/mcp', mcpRoute)
 
 export type AppType = typeof app
@@ -53,7 +55,7 @@ if (env.WEB_DIST_DIR) {
   // A missing chunk (an old build's) is a 404, never the SPA shell.
   app.get('/assets/*', c => c.text('Not found', 404, { 'Cache-Control': 'no-store' }))
   app.get('*', async (c, next) => {
-    if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/.well-known/') || c.req.path === '/mcp')
+    if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/files/') || c.req.path.startsWith('/.well-known/') || c.req.path === '/mcp')
       return next()
     c.header('Cache-Control', 'no-cache')
     return serveStatic({ root, path: 'index.html' })(c, next)

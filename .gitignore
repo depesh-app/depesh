@@ -11,5 +11,8 @@ coverage/
 .DS_Store
 .playwright-mcp
 
+# Local attachment storage (STORAGE_DIR) when S3 is not configured
+.data
+
 .env*
 !.env.example

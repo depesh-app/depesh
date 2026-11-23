@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 const ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz'
 
 /** A prefixed random id: `msg_` + 16 base32 characters (80 bits). */
-export function newId(prefix: 'msg' | 'thr' | 'req'): string {
+export function newId(prefix: 'msg' | 'thr' | 'req' | 'att'): string {
   const bytes = randomBytes(10)
   let bits = 0
   let value = 0

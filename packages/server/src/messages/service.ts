@@ -1,10 +1,15 @@
 import type { SQL } from 'drizzle-orm'
 import type { PgInsertValue } from 'drizzle-orm/pg-core'
 import type { CreatedRequest, Person } from '../contacts/service.ts'
+import type { AttachmentInfo, StagedFile, UploadToAttach } from '../files/service.ts'
+import { Buffer } from 'node:buffer'
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { checkRequestQuota, createEmailRequest, getUser, isEmail, lockRequests, mailRequests, planStranger } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
-import { contact, message, messageRecipient, thread, user } from '../db/schemas/index.ts'
+import { attachment, contact, message, messageRecipient, thread, user } from '../db/schemas/index.ts'
+import { isSensitive, normalizePath } from '../files/paths.ts'
+import { downloadRemoteFile, RemoteFileError } from '../files/remote.ts'
+import { attachFiles, discardStaged, FILE_LIMITS, findUploads, formatBytes, listAttachments, stageFile } from '../files/service.ts'
 import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
 import { cleanLine } from '../lib/text.ts'
@@ -29,10 +34,9 @@ function cleanBody(value: string): string {
   return value.replaceAll('\0', '')
 }
 
-/** SQL condition: the message is sent, not expired, and the user sent it or received it. */
+/** SQL condition: the message has not expired, and the user sent it or received it. */
 function visibleTo(userId: string): SQL {
   return and(
-    eq(message.status, 'sent'),
     gt(message.expiresAt, sql`now()`),
     sql`(${message.senderId} = ${userId} or ${exists(
       db.select({ one: sql`1` }).from(messageRecipient).where(and(
@@ -109,11 +113,115 @@ async function findVisibleMessage(userId: string, id: string): Promise<VisibleMe
   return found
 }
 
+/** Who wrote a message the user can see, for tools that show its files. Throws when the user cannot see it. */
+export async function requireVisible(userId: string, id: string): Promise<{ fromMe: boolean, sender: { name: string, email: string } }> {
+  const found = await findVisibleMessage(userId, id)
+  if (!found)
+    throw notFound(id)
+  const sender = await getUser(found.senderId)
+  return { fromMe: found.senderId === userId, sender }
+}
+
+/** A file handed over by URL, as ChatGPT's file params do. */
+export interface RemoteFileRef {
+  downloadUrl: string
+  fileName?: string
+  mimeType?: string
+}
+
 export interface SendInput {
   to?: string[]
   subject?: string
   body: string
   replyTo?: string
+  /** Text files given inline. */
+  files?: { path: string, content: string }[]
+  /** Ids from prepare_upload, uploaded since. */
+  uploads?: string[]
+  remoteFiles?: RemoteFileRef[]
+}
+
+/** Paths from a client's file names: unique, and a readable fallback for names that are not usable paths. */
+function remotePaths(refs: RemoteFileRef[], taken: Set<string>): string[] {
+  return refs.map((ref, index) => {
+    let path: string
+    try {
+      path = normalizePath(ref.fileName ?? '')
+    }
+    catch {
+      path = `attachment-${index + 1}`
+    }
+    const dot = path.lastIndexOf('.')
+    const [stem, extension] = dot > 0 ? [path.slice(0, dot), path.slice(dot)] : [path, '']
+    for (let n = 2; taken.has(path); n++)
+      path = `${stem} (${n})${extension}`
+    taken.add(path)
+    return path
+  })
+}
+
+/** Checks, fetches and stores every file the message carries, before its transaction. */
+async function prepareFiles(senderId: string, input: SendInput): Promise<{ staged: StagedFile[], uploads: UploadToAttach[], problems: string[] }> {
+  const problems: string[] = []
+  const inline = input.files ?? []
+  const remote = input.remoteFiles ?? []
+  const uploads = await findUploads(senderId, input.uploads ?? [], problems)
+
+  const count = inline.length + remote.length + (input.uploads?.length ?? 0)
+  if (count > FILE_LIMITS.filesPerMessage)
+    problems.push(`${count} files, a message carries ${FILE_LIMITS.filesPerMessage} at most.`)
+  const inlineChars = inline.reduce((sum, file) => sum + file.content.length, 0)
+  if (inlineChars > FILE_LIMITS.inlineChars)
+    problems.push(`the inline files add up to ${inlineChars} characters, the limit is ${FILE_LIMITS.inlineChars}. Send large files with prepare_upload instead.`)
+
+  const taken = new Set<string>()
+  const claim = (raw: string): string => {
+    try {
+      const path = normalizePath(raw)
+      if (taken.has(path))
+        problems.push(`two files have the path ${path}.`)
+      taken.add(path)
+      return path
+    }
+    catch (err) {
+      if (!(err instanceof UserError))
+        throw err
+      problems.push(err.message)
+      return raw
+    }
+  }
+  uploads.forEach(upload => claim(upload.path))
+  const inlinePaths = inline.map(file => claim(file.path))
+  if (problems.length)
+    return { staged: [], uploads, problems }
+
+  const staged: StagedFile[] = []
+  try {
+    for (const [index, file] of inline.entries())
+      staged.push(await stageFile(inlinePaths[index]!, Buffer.from(file.content.replaceAll('\0', ''), 'utf8')))
+    const paths = remotePaths(remote, taken)
+    for (const [index, ref] of remote.entries()) {
+      try {
+        const { bytes, contentType } = await downloadRemoteFile(ref.downloadUrl, FILE_LIMITS.fileBytes)
+        staged.push(await stageFile(paths[index]!, bytes, ref.mimeType ?? contentType))
+      }
+      catch (err) {
+        if (!(err instanceof RemoteFileError))
+          throw err
+        problems.push(`the attached file ${JSON.stringify(ref.fileName ?? paths[index])} could not be fetched (${err.message}). Ask the user to attach it again; for a text file, you can also pass its content in \`files\`.`)
+      }
+    }
+    const total = staged.reduce((sum, file) => sum + file.size, 0) + uploads.reduce((sum, upload) => sum + upload.size, 0)
+    if (total > FILE_LIMITS.messageBytes)
+      problems.push(`the files add up to ${formatBytes(total)}, the limit is ${formatBytes(FILE_LIMITS.messageBytes)} per message.`)
+  }
+  catch (err) {
+    await discardStaged(staged)
+    throw err
+  }
+  if (problems.length)
+    await discardStaged(staged)
+  return { staged: problems.length ? [] : staged, uploads, problems }
 }
 
 export type RecipientState = 'delivered' | 'request_sent'
@@ -132,6 +240,7 @@ export interface SendResult {
   threadId: string
   subject: string
   recipients: SentRecipient[]
+  files: { path: string, size: number, sensitive: boolean }[]
 }
 
 export async function sendMessage(senderId: string, input: SendInput): Promise<SendResult> {
@@ -172,6 +281,9 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
     throw new UserError(`the subject is ${subject.length} characters long, the limit is ${LIMITS.subject}.`)
 
   const { contacts, strangers } = await resolveRecipients(sender, to)
+  const { staged, uploads, problems: fileProblems } = await prepareFiles(senderId, input)
+  if (fileProblems.length)
+    throw failSend(fileProblems)
   const id = newId('msg')
   const finalThreadId = threadId ?? newId('thr')
   const created: CreatedRequest[] = []
@@ -221,11 +333,18 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
       await tx.insert(thread).values({ id: finalThreadId })
     await tx.insert(message).values({ id, threadId: finalThreadId, senderId, subject, body, expiresAt: MESSAGE_TTL })
     await tx.insert(messageRecipient).values(rows)
+    await attachFiles(tx, senderId, id, staged, uploads)
     return result
+  }).catch(async (err) => {
+    await discardStaged(staged)
+    throw err
   })
 
   mailRequests(sender, created, subject)
-  return { id, threadId: finalThreadId, subject, recipients }
+  const files = [...uploads, ...staged]
+    .map(file => ({ path: file.path, size: file.size, sensitive: isSensitive(file.path) }))
+    .sort((a, b) => a.path.localeCompare(b.path))
+  return { id, threadId: finalThreadId, subject, recipients, files }
 }
 
 export interface InboxEntry {
@@ -236,6 +355,7 @@ export interface InboxEntry {
   readAt: Date | null
   doneAt: Date | null
   sender: { name: string, email: string }
+  files: number
 }
 
 export interface Inbox {
@@ -256,7 +376,6 @@ export async function listInbox(userId: string, status: InboxStatus, limit: numb
   const received = and(
     eq(messageRecipient.recipientId, userId),
     eq(messageRecipient.state, 'delivered'),
-    eq(message.status, 'sent'),
     gt(message.expiresAt, sql`now()`),
   )
   const rows = await db.select({
@@ -268,6 +387,7 @@ export async function listInbox(userId: string, status: InboxStatus, limit: numb
     doneAt: messageRecipient.doneAt,
     senderName: user.name,
     senderEmail: user.email,
+    files: sql<number>`(select count(*) from ${attachment} where ${attachment.messageId} = ${message.id})`.mapWith(Number),
   })
     .from(messageRecipient)
     .innerJoin(message, eq(message.id, messageRecipient.messageId))
@@ -293,6 +413,7 @@ export async function listInbox(userId: string, status: InboxStatus, limit: numb
       readAt: row.readAt,
       doneAt: row.doneAt,
       sender: { name: row.senderName, email: row.senderEmail },
+      files: row.files,
     })),
     hasMore: rows.length > limit,
     open: counts?.open ?? 0,
@@ -311,6 +432,7 @@ export interface MessageView {
   recipients: { name: string, email: string, isMe: boolean, state: 'pending_contact' | 'delivered' }[]
   /** Set when the user received it. */
   received: { readAt: Date | null, doneAt: Date | null } | null
+  files: AttachmentInfo[]
 }
 
 export interface ThreadView {
@@ -360,6 +482,7 @@ export async function getMessage(userId: string, id: string, includeThread: bool
     ? await db.select({ id: contact.contactId, since: contact.createdAt }).from(contact).where(and(eq(contact.ownerId, userId), inArray(contact.contactId, senderIds)))
     : []
   const contactSince = new Map(contactRows.map(row => [row.id, row.since]))
+  const files = await listAttachments(ids)
 
   const [threadCount] = includeThread
     ? [{ count: rows.length }]
@@ -379,6 +502,7 @@ export async function getMessage(userId: string, id: string, includeThread: bool
       // A recipient who has not accepted yet is not a contact: their account name stays theirs.
       recipients: own.map(r => ({ name: r.state === 'delivered' ? r.name ?? '' : '', email: r.email, isMe: r.recipientId === userId, state: r.state })),
       received: mine ? { readAt: mine.readAt, doneAt: mine.doneAt } : null,
+      files: files.filter(file => file.messageId === row.id),
     }
   })
 

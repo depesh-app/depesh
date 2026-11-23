@@ -1,4 +1,6 @@
 import type { Env } from '../src/lib/env.ts'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import process from 'node:process'
 
 export const TEST_ENV: Record<keyof Env, string> = {
@@ -19,4 +21,10 @@ export const TEST_ENV: Record<keyof Env, string> = {
   SMTP_USER: '',
   SMTP_PASS: '',
   SMTP_FROM: '',
+  STORAGE_DIR: join(tmpdir(), 'depesh-test-files'),
+  S3_ENDPOINT: '',
+  S3_REGION: '',
+  S3_BUCKET: '',
+  S3_ACCESS_KEY_ID: '',
+  S3_SECRET_ACCESS_KEY: '',
 }

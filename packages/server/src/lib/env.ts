@@ -27,6 +27,13 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional().transform(v => v || undefined),
   SMTP_PASS: z.string().optional().transform(v => v || undefined),
   SMTP_FROM: z.string().optional().transform(v => v || undefined),
+  // Attachments: an S3-compatible bucket (Hetzner in production) when all S3_* are set, else files under STORAGE_DIR.
+  STORAGE_DIR: z.string().optional().transform(v => v || '.data'),
+  S3_ENDPOINT: z.string().optional().transform(v => v || undefined),
+  S3_REGION: z.string().optional().transform(v => v || undefined),
+  S3_BUCKET: z.string().optional().transform(v => v || undefined),
+  S3_ACCESS_KEY_ID: z.string().optional().transform(v => v || undefined),
+  S3_SECRET_ACCESS_KEY: z.string().optional().transform(v => v || undefined),
 })
 
 export type Env = z.input<typeof envSchema>

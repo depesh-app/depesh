@@ -1,10 +1,13 @@
 import { execSync } from 'node:child_process'
+import { rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { Client } from 'pg'
 import { TEST_ENV } from './test-env.ts'
 
 export default async function setup(): Promise<void> {
+  await rm(TEST_ENV.STORAGE_DIR, { recursive: true, force: true })
+
   const admin = new Client({
     user: TEST_ENV.POSTGRES_USER,
     password: TEST_ENV.POSTGRES_PASSWORD,

@@ -1,7 +1,7 @@
-// Contacts, contact requests and messages, created by migrations/20261123160000_create_messages.ts
-// and 20261123170000_create_contact_requests.ts.
+// Contacts, contact requests, messages and attachments, created by migrations/20261123160000_create_messages.ts,
+// 20261123170000_create_contact_requests.ts and 20261123180000_create_attachments.ts.
 import { sql } from 'drizzle-orm'
-import { check, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import { user } from './auth.ts'
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true })
@@ -46,22 +46,45 @@ export const thread = pgTable('thread', {
   createdAt: timestamptz('created_at').defaultNow().notNull(),
 })
 
-export const MESSAGE_STATUSES = ['awaiting_uploads', 'sent'] as const
-
 export const message = pgTable('message', {
   id: text('id').primaryKey(),
   threadId: text('thread_id').notNull().references(() => thread.id, { onDelete: 'cascade' }),
   senderId: text('sender_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   subject: text('subject').notNull(),
   body: text('body').notNull(),
-  status: text('status', { enum: MESSAGE_STATUSES }).notNull().default('sent'),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
   expiresAt: timestamptz('expires_at').notNull(),
 }, table => [
   index('message_thread_id_created_at_idx').on(table.threadId, table.createdAt),
   index('message_sender_id_created_at_idx').on(table.senderId, table.createdAt),
   index('message_expires_at_idx').on(table.expiresAt),
-  check('message_status_check', sql`${table.status} in ('awaiting_uploads', 'sent')`),
+])
+
+export const ATTACHMENT_STATES = ['pending', 'ready', 'expired'] as const
+
+// pending: declared by prepare_upload, content not received yet. ready: content stored and verified.
+// expired: content deleted after 30 days, metadata kept so the message still lists the file.
+export const attachment = pgTable('attachment', {
+  id: text('id').primaryKey(),
+  uploaderId: text('uploader_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  // Null until send_message attaches the upload.
+  messageId: text('message_id').references(() => message.id, { onDelete: 'cascade' }),
+  path: text('path').notNull(),
+  size: bigint('size', { mode: 'number' }).notNull(),
+  sha256: text('sha256').notNull(),
+  mime: text('mime').notNull(),
+  sensitive: boolean('sensitive').notNull().default(false),
+  // Set once the content is stored, cleared when it is deleted.
+  storageKey: text('storage_key'),
+  state: text('state', { enum: ATTACHMENT_STATES }).notNull().default('pending'),
+  createdAt: timestamptz('created_at').defaultNow().notNull(),
+  expiresAt: timestamptz('expires_at').notNull(),
+}, table => [
+  uniqueIndex('attachment_message_id_path_uidx').on(table.messageId, table.path).where(sql`${table.messageId} is not null`),
+  index('attachment_uploader_id_idx').on(table.uploaderId).where(sql`${table.messageId} is null`),
+  index('attachment_expires_at_idx').on(table.expiresAt).where(sql`${table.state} <> 'expired'`),
+  check('attachment_state_check', sql`${table.state} in ('pending', 'ready', 'expired')`),
+  check('attachment_ready_check', sql`${table.state} <> 'ready' or ${table.storageKey} is not null`),
 ])
 
 export const RECIPIENT_STATES = ['pending_contact', 'delivered'] as const
