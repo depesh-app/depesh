@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { env } from './env.ts'
 
-type Purpose = 'unsubscribe'
+type Purpose = 'unsubscribe' | 'delete-account'
 
 function signature(purpose: Purpose, value: string): string {
   // A key per purpose: a token made for one use never passes for another.
@@ -10,7 +10,7 @@ function signature(purpose: Purpose, value: string): string {
   return createHmac('sha256', key).update(value).digest('base64url')
 }
 
-/** A token binding `value` to `purpose`, without expiry: for links in mails that must keep working. */
+/** A token binding `value` to `purpose`, without expiry of its own: put one in `value` when the link must expire. */
 export function signValue(purpose: Purpose, value: string): string {
   return `${Buffer.from(value).toString('base64url')}.${signature(purpose, value)}`
 }

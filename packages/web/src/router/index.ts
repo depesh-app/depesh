@@ -26,6 +26,8 @@ export const router = createRouter({
     // Opened from a mail or a shared link, often before the reader has an account.
     { path: '/invite/:token', name: 'invite', component: () => import('@/pages/InvitePage.vue'), meta: { public: true } },
     { path: '/unsubscribe', name: 'unsubscribe', component: () => import('@/pages/UnsubscribePage.vue'), meta: { public: true } },
+    // The link alone confirms, from any browser: it proves the mailbox, as signing in does.
+    { path: '/account/delete', name: 'delete-account', component: () => import('@/pages/DeleteAccountPage.vue'), meta: { public: true } },
   ],
 })
 

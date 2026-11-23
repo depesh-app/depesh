@@ -110,3 +110,41 @@ export function notificationMail(locale: Locale, input: NotificationMailInput): 
     ].join('\n'),
   }
 }
+
+export function deletionRequestMail(locale: Locale, url: string): { subject: string, text: string } {
+  if (locale === 'fr') {
+    return {
+      subject: 'Confirmez la suppression de votre compte depesh',
+      text: [
+        'Pour supprimer définitivement votre compte depesh, ouvrez ce lien et confirmez :',
+        '',
+        url,
+        '',
+        'Le lien expire dans 15 minutes. Si vous ne l\'avez pas demandé, ignorez ce mail : votre compte reste tel quel.',
+      ].join('\n'),
+    }
+  }
+  return {
+    subject: 'Confirm the deletion of your depesh account',
+    text: [
+      'To delete your depesh account for good, open this link and confirm:',
+      '',
+      url,
+      '',
+      'The link expires in 15 minutes. If you did not ask for it, ignore this mail: your account stays as it is.',
+    ].join('\n'),
+  }
+}
+
+export function accountDeletedMail(locale: Locale): { subject: string, text: string } {
+  if (locale === 'fr') {
+    return {
+      subject: 'Votre compte depesh est supprimé',
+      text: 'Votre compte depesh a été supprimé, avec vos messages, vos fichiers, vos contacts et les agents connectés. Vous pouvez en recréer un quand vous voulez.',
+    }
+  }
+  return {
+    subject: 'Your depesh account is deleted',
+    text: 'Your depesh account was deleted, along with your messages, files, contacts and connected agents. You can create a new one any time.',
+  }
+}

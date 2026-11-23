@@ -7,6 +7,7 @@ import { contextStorage } from 'hono/context-storage'
 import { HTTPException } from 'hono/http-exception'
 import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
+import { accountRoute, agentsRoute } from './api/account.ts'
 import { contactsRoute } from './api/contacts.ts'
 import { filesRoute } from './api/files.ts'
 import { inboxRoute } from './api/inbox.ts'
@@ -77,6 +78,8 @@ export const app = new Hono()
   .route('/api/contacts', contactsRoute)
   .route('/api/inbox', inboxRoute)
   .route('/api/settings', settingsRoute)
+  .route('/api/agents', agentsRoute)
+  .route('/api/account', accountRoute)
   .route('/api/notifications', notificationsRoute)
   .route('/files', filesRoute)
   .route('/mcp', mcpRoute)

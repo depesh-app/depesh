@@ -33,6 +33,7 @@ pnpm workspace monorepo. Node 26, ESM-only, TypeScript strict, ESLint via `@antf
 - Client registration: CIMD (Claude, ChatGPT, Codex) and DCR kept on for clients without CIMD (Cursor). MCP has deprecated DCR; do not drop it before every target client supports CIMD.
 - The MCP resource is `BASE_URL/mcp` (`MCP_RESOURCE`): the URL users paste, and the audience every access token must carry. One scope, `inbox`.
 - `src/mcp/route.ts`: `requireMcpAuth` verifies the bearer token (a 401 with `WWW-Authenticate` is what makes Claude start the sign-in), then `createMcpHandler` from `@modelcontextprotocol/server` v2 builds one server per request. Keep the default `legacy: 'stateless'`: better-auth's docs suggest `reject`, which would refuse every client still speaking a 2025 revision (Claude, ChatGPT and Cursor as of 2026-11).
+- Access tokens are JWTs that `requireMcpAuth` verifies without the database, valid an hour. `/mcp` therefore also requires a live consent for the token's user and client (`hasGrant` in `src/agents/service.ts`): that is what cuts an agent off at once after a revocation or an account deletion. Keep it.
 - Sign-in during an OAuth flow: the authorize endpoint sends the user to `/sign-in` with a signed query. The magic link's callback is the authorize URL itself (`magicLinkCallback` in `web/src/lib/auth.ts`), so the flow resumes once the link creates the session. Consent is `/consent`.
 
 ## Messages are untrusted input
@@ -59,6 +60,11 @@ Every message body, subject and file was written by someone other than the user:
 - Uploads are hashed while streaming and kept only if size and sha256 match the declaration. Downloads are always `application/octet-stream` + `attachment` + `nosniff` + CSP sandbox: uploaded content must never render on our origin.
 - ChatGPT download URLs come from the client: `src/files/remote.ts` only fetches https from public addresses, checked at connection time and on every redirect.
 - Storage: `src/files/storage.ts`, S3 (Hetzner) when `S3_*` is set, else local files under `STORAGE_DIR`. Content goes after 30 days (metadata stays), unsent uploads after 24 hours.
+
+## Agents and account deletion
+
+- Settings lists the agents the user allowed (one per OAuth consent) and revokes them (`src/api/account.ts`, web only like the other sensitive actions). A CIMD client shows the host of its client id URL as verified; a DCR client only the host of its redirect URI, marked unverified: its name is its own choice.
+- Deleting an account: a session asks for a link by mail (15 minutes, `signValue('delete-account', ...)`), and the link alone confirms it with a POST from `/account/delete`. `deleteAccount()` (`src/account/service.ts`) cuts sessions and agents first, deletes the user's files from storage (stopping there on failure), then the user row: the cascade takes everything else, including the messages they sent, out of their recipients' inboxes too. Any new table referencing `user` must cascade.
 
 ## Retention and periodic jobs
 
