@@ -9,13 +9,22 @@ export function redactPath(path: string): string {
   return TOKEN_PATHS.reduce((current, pattern) => current.replace(pattern, '$1:token'), path)
 }
 
-/** One line per request, after the response is known. The healthcheck is skipped to keep probes out of the logs. */
+const BACKEND_PATHS = ['/api/', '/mcp', '/files/', '/.well-known/']
+
+function isBackend(path: string): boolean {
+  return BACKEND_PATHS.some(prefix => path === prefix || path.startsWith(prefix))
+}
+
+/**
+ * One line per backend request, after the response is known. The web app's pages and assets only show up when they
+ * fail (a 404 on /assets is an old build's chunk), and the healthcheck never does: probes and page loads are noise.
+ */
 export const requestLogger: MiddlewareHandler = async (c, next) => {
   const start = performance.now()
   await next()
-  if (c.req.path === '/health')
-    return
   const status = c.res.status
+  if (c.req.path === '/health' || (!isBackend(c.req.path) && status < 400))
+    return
   const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info'
   const path = redactPath(c.req.path)
   // The message repeats the key fields: log viewers search and display messages, not attributes.

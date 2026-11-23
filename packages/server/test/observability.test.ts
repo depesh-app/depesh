@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
+import { Hono } from 'hono'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { redactPath } from '../src/api/request-logger.ts'
+import { redactPath, requestLogger } from '../src/api/request-logger.ts'
 import { db } from '../src/db/index.ts'
 import { attachment } from '../src/db/schemas/index.ts'
 import { logger } from '../src/lib/logger.ts'
@@ -65,6 +66,22 @@ describe('logs never hold tokens or user content', () => {
     expect(res.headers.get('x-request-id')).toBeTruthy()
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET', path: '/files/d/:token', status: 404 }), 'GET /files/d/:token 404')
     expect(JSON.stringify(warn.mock.calls)).not.toContain('some.token')
+  })
+
+  it('leaves successful page and asset loads out, keeping backend requests and failed assets', async () => {
+    // Tests run without the built web app, so a small app stands in for it.
+    const web = new Hono()
+      .use(requestLogger)
+      .get('/sign-in', c => c.html('<div id="app"></div>'))
+      .get('/assets/index.js', c => c.text('js'))
+      .get('/api/ping', c => c.json({ ok: true }))
+    const info = vi.spyOn(logger, 'info')
+    const warn = vi.spyOn(logger, 'warn')
+    for (const path of ['/sign-in', '/assets/index.js', '/api/ping', '/assets/old-chunk.js'])
+      await web.request(path)
+    const paths = (spy: typeof info) => spy.mock.calls.map(([fields]) => (fields as { path?: string }).path)
+    expect(paths(info)).toEqual(['/api/ping'])
+    expect(paths(warn)).toEqual(['/assets/old-chunk.js'])
   })
 
   it('logs each tool call by name and outcome, never its arguments', async () => {
