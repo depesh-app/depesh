@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:integration": "vitest run",
     "migrate": "node scripts/migrate.ts",
+    "notify": "node scripts/notify.ts",
     "purge": "node scripts/purge.ts"
   },
   "dependencies": {

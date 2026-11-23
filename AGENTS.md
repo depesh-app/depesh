@@ -44,6 +44,7 @@ Every message body, subject and file was written by someone other than the user:
 
 - Periodic work runs as scripts started by a cron (a Dokploy schedule in production), never as a `setInterval` in the server: one run however many instances, no extra run on each deploy, and a failed run exits non-zero where the cron shows it.
 - `pnpm purge` (`scripts/purge.ts`, hourly): `purgeExpired()` in `src/messages/retention.ts` deletes file content after 30 days, unsent uploads after 24 hours, messages after 90 days, and expires contact requests. It only frees space: every read checks `expires_at` itself, so a late or missing run never shows expired data. Keep it that way for any new retention rule.
+- `pnpm notify` (`scripts/notify.ts`, every minute): `sendNotifications()` in `src/notifications/service.ts` mails the first message from a sender at once and groups that sender's next ones every 10 minutes, with subjects and a link, never bodies. It skips messages to oneself, already read, older than a day, and messages delivered by accepting a request. An advisory lock makes a run that overlaps the previous one skip, so nothing is mailed twice. Mails carry RFC 8058 one-click unsubscribe headers.
 
 ## Database
 
@@ -62,7 +63,8 @@ pnpm build
 pnpm typecheck
 pnpm lint          # lint:fix to autofix
 pnpm test:integration  # server tests against Postgres (recreates the depesh_test DB)
-pnpm purge         # retention sweep, what the production cron runs
+pnpm purge         # retention sweep, what the hourly production cron runs
+pnpm notify        # notification mails, what the every-minute production cron runs
 ```
 
 Server database (from `packages/server`): copy `.env.example` to `.env` (set `AUTH_SECRET`), `docker compose up -d` (Postgres on :5442), then `pnpm migrate` (`pnpm migrate make <name>` to add a migration, `rollback`, `unlock`).

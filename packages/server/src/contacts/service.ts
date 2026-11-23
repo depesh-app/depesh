@@ -93,8 +93,9 @@ export async function connect(tx: Tx, a: Person, b: Person): Promise<number> {
 
   let delivered = 0
   for (const request of accepted) {
+    // Waiting messages land with the person who just accepted (or just wrote back): no mail needed to tell them.
     const rows = await tx.update(messageRecipient)
-      .set({ state: 'delivered', recipientId: request.toUserId, deliveredAt: sql`now()` })
+      .set({ state: 'delivered', recipientId: request.toUserId, deliveredAt: sql`now()`, notifiedAt: sql`now()` })
       .where(and(eq(messageRecipient.requestId, request.id), eq(messageRecipient.state, 'pending_contact')))
       .returning({ messageId: messageRecipient.messageId })
     delivered += rows.length

@@ -1,11 +1,15 @@
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { filesRoute } from './api/files.ts'
 import { invitesRoute } from './api/invites.ts'
+import { notificationsRoute, settingsRoute } from './api/settings.ts'
 import { auth } from './auth/index.ts'
 import { env } from './lib/env.ts'
+import { UserError } from './lib/errors.ts'
+import { logger } from './lib/logger.ts'
 import { mcpRoute } from './mcp/route.ts'
 
 // The issuer is BASE_URL/api/auth, so RFC 8414 clients look for its metadata at the root with the issuer path appended.
@@ -37,8 +41,20 @@ export const app = new Hono()
   .on(['GET', 'HEAD'], ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/*'], c => auth.handler(c.req.raw))
   .on(['GET', 'POST'], '/api/auth/*', c => auth.handler(c.req.raw))
   .route('/api/invites', invitesRoute)
+  .route('/api/settings', settingsRoute)
+  .route('/api/notifications', notificationsRoute)
   .route('/files', filesRoute)
   .route('/mcp', mcpRoute)
+
+// A UserError carries a message meant for the person: the web app shows it as is.
+app.onError((err, c) => {
+  if (err instanceof HTTPException)
+    return err.getResponse()
+  if (err instanceof UserError)
+    return c.json({ error: err.message }, 409)
+  logger.error({ err, path: c.req.path }, 'request failed')
+  return c.json({ error: 'Something went wrong. Try again.' }, 500)
+})
 
 export type AppType = typeof app
 

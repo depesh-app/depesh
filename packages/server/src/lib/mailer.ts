@@ -6,6 +6,7 @@ export interface Mail {
   to: string
   subject: string
   text: string
+  headers?: Record<string, string>
 }
 
 const transport = env.SMTP_HOST && env.SMTP_PORT && env.SMTP_FROM
@@ -18,11 +19,14 @@ const transport = env.SMTP_HOST && env.SMTP_PORT && env.SMTP_FROM
     })
   : null
 
-/** Resolves false when the mail was not sent. Without SMTP (dev), the mail is logged so links stay usable. */
+/**
+ * Resolves false when sending failed. Without SMTP (dev), the mail is logged, links included, and counts as
+ * delivered: jobs that mark what they mailed must not retry a logged mail forever.
+ */
 export async function deliverMail(mail: Mail): Promise<boolean> {
   if (!transport) {
     logger.info({ to: mail.to, subject: mail.subject, text: mail.text }, 'smtp not configured, mail logged')
-    return false
+    return true
   }
   try {
     await transport.sendMail({ from: env.SMTP_FROM, ...mail })

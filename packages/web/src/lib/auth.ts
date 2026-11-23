@@ -23,6 +23,11 @@ export async function currentUser(): Promise<SessionUser | null> {
   return current
 }
 
+/** Updates the cached user after a change made through the API (the name, from settings or consent). */
+export function setCurrentUser(user: SessionUser): void {
+  current = user
+}
+
 export async function signOut(): Promise<void> {
   await authClient.signOut()
   current = null

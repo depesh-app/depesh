@@ -18,6 +18,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test:integration": "pnpm --filter @depesh/server test:integration",
+    "notify": "pnpm --filter @depesh/server notify",
     "purge": "pnpm --filter @depesh/server purge"
   },
   "devDependencies": {

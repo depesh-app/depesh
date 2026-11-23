@@ -2,7 +2,7 @@
 import { CheckIcon, CopyIcon } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
@@ -12,9 +12,12 @@ const router = useRouter()
 const connectorUrl = `${window.location.origin}/mcp`
 const { copy, copied, text: copiedText } = useClipboard()
 const email = ref('')
+const hasName = ref(true)
 
 onMounted(async () => {
-  email.value = (await currentUser())?.email ?? ''
+  const user = await currentUser()
+  email.value = user?.email ?? ''
+  hasName.value = Boolean(user?.name)
 })
 
 async function leave(): Promise<void> {
@@ -39,11 +42,20 @@ const clients = [
       </p>
       <div class="flex items-center gap-3 text-sm text-muted-foreground">
         <span>{{ email }}</span>
+        <Button as-child variant="ghost" size="sm">
+          <RouterLink :to="{ name: 'settings' }">
+            Settings
+          </RouterLink>
+        </Button>
         <Button variant="ghost" size="sm" @click="leave">
           Sign out
         </Button>
       </div>
     </header>
+
+    <p v-if="!hasName" class="rounded-md border px-4 py-3 text-sm">
+      Add your name in <RouterLink :to="{ name: 'settings' }" class="underline underline-offset-4">settings</RouterLink>: it is what your contacts see, and how their agents find you.
+    </p>
 
     <Card>
       <CardHeader>

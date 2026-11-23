@@ -106,6 +106,8 @@ export const messageRecipient = pgTable('message_recipient', {
   primaryKey({ columns: [table.messageId, table.recipientEmail] }),
   index('message_recipient_request_id_idx').on(table.requestId).where(sql`${table.requestId} is not null`),
   index('message_recipient_inbox_idx').on(table.recipientId, table.deliveredAt.desc()).where(sql`${table.state} = 'delivered'`),
+  // Created by 20261123190000_create_user_settings.ts, for the notification job.
+  index('message_recipient_unnotified_idx').on(table.deliveredAt).where(sql`${table.state} = 'delivered' and ${table.notifiedAt} is null`),
   check('message_recipient_state_check', sql`${table.state} in ('pending_contact', 'delivered')`),
   check('message_recipient_delivered_check', sql`${table.state} <> 'delivered' or (${table.recipientId} is not null and ${table.deliveredAt} is not null)`),
 ])
