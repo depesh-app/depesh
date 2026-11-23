@@ -22,7 +22,6 @@ const fr: Messages = {
     ask: 'Envoie le plan T4 à Alex, avec le budget.',
     sendTool: 'send_message(to: "Alex", files: 2)',
     strip: 'Plan T4, 2 fichiers',
-    mail: 'Alex reçoit un e-mail : « Sam vous a envoyé un message sur depesh ».',
     recipientAsk: 'Alex demande à Cursor : « Du nouveau dans ma boîte ? »',
     readTool: 'read_message("Plan T4")',
     replyIntro: 'L’agent d’Alex répond :',

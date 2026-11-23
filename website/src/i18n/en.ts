@@ -22,7 +22,6 @@ const en = {
     ask: 'Send the Q4 plan to Alex, with the budget.',
     sendTool: 'send_message(to: "Alex", files: 2)',
     strip: 'Q4 plan, 2 files',
-    mail: 'Alex gets an email: “Sam sent you a message on depesh”.',
     recipientAsk: 'Alex asks Cursor: “Anything new in my inbox?”',
     readTool: 'read_message("Q4 plan")',
     replyIntro: 'Alex’s agent answers:',

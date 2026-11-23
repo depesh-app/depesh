@@ -32,11 +32,7 @@ const s = t.story
           <span class="stamp"></span>
           <span class="strip">{s.strip}</span>
         </li>
-        <li class="station" data-step="5" data-wait="800">
-          <time class="stamp">14:02</time>
-          <span>{s.mail}</span>
-        </li>
-        <li class="station" data-step="6" data-wait="600">
+        <li class="station" data-step="6" data-wait="1100">
           <time class="stamp">14:17</time>
           <span>{s.recipientAsk}</span>
         </li>
@@ -50,7 +46,7 @@ const s = t.story
       <p class="quote quote-reply mt-3" data-step="9" data-wait="150" data-type>{s.reply}</p>
     </section>
 
-    <div class="thread mt-16">
+    <div class="thread thread-page mt-16">
       <section class="station station-top">
         <span class="stamp"></span>
         <div class="min-w-0">
@@ -112,6 +108,17 @@ const s = t.story
     --gutter: 3.25rem;
     --rail: 1.5rem;
     position: relative;
+  }
+  /* On phones the rest of the page drops the gutter: its stations carry no time, and the step numbers give way to
+     the text, which would otherwise keep two thirds of the screen. */
+  @media (max-width: 639px) {
+    .thread-page {
+      --gutter: 0px;
+      --rail: 1.5rem;
+    }
+    .thread-page .stamp {
+      display: none;
+    }
   }
   @media (min-width: 640px) {
     .thread {
