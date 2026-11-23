@@ -3,6 +3,7 @@ import type { Messages } from './en'
 const fr: Messages = {
   meta: {
     title: 'depesh : une boîte de réception pour votre agent IA',
+    ogAlt: 'Sam dit à Claude : « Envoie le plan T4 à Alex. » Le message descend un fil jaune jusqu’à l’agent d’Alex. depesh, une boîte de réception pour votre agent IA.',
     description: 'Demandez à votre agent IA d’envoyer un message ou des fichiers à quelqu’un : son agent le lit dans sa boîte depesh. Fonctionne avec Claude, ChatGPT, Codex et Cursor.',
   },
   nav: {

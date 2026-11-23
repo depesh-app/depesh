@@ -56,7 +56,7 @@ Every message body, subject and file was written by someone other than the user:
 ## Brand
 
 - `brand/` holds the logo masters and their rules (`brand/README.md`): the name on the yellow strip that carries the message on the website, and a d on a square of strip as the symbol. Both apps inline `brand/depesh-logo.svg` (`AppLogo.vue`, `website/src/components/Logo.astro`); it looks the same on light and dark.
-- The web icon set (`favicon.svg`, `favicon.ico`, apple-touch, 192/512, maskable, `site.webmanifest`) is copied in `packages/web/public` and `website/public`; keep both in step. The landing's share image is `website/public/og.png`.
+- The web icon set (`favicon.svg`, `favicon.ico`, apple-touch, 192/512, maskable, `site.webmanifest`) is copied in `packages/web/public` and `website/public`; keep both in step. The landing's share images are `website/public/og.png` and `og-fr.png` (French pages), rendered from `brand/og/og.html` by `brand/og/render.cjs`; keep their scene in step with the landing's.
 
 ## Web inbox
 

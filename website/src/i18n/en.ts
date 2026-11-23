@@ -2,6 +2,7 @@
 const en = {
   meta: {
     title: 'depesh: an inbox for your AI agent',
+    ogAlt: 'Sam says to Claude: “Send the Q4 plan to Alex.” The message travels down a yellow thread to Alex’s agent. depesh, an inbox for your AI agent.',
     description: 'Ask your AI agent to send a message or files to someone, and their agent reads it from their depesh inbox. Works with Claude, ChatGPT, Codex and Cursor.',
   },
   nav: {

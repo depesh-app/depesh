@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- The share image of depesh.app (website/public/og.png, og-fr.png): the landing's opening scene in one frame.
+     Rendered at 1200x630 by render.mjs; ?lang=fr for the French one. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Schibsted Grotesk'; src: url('../../website/node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2') format('woff2'); font-weight: 400 900; }
+  @font-face { font-family: 'IBM Plex Mono'; src: url('../../website/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); }
+  :root { --paper: #fafaf9; --ink: #141518; --soft: #5d6270; --line: #e4e6ea; --signal: #f2c230; --signal-line: #e0a810; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; background: var(--paper); color: var(--ink); font-family: 'Schibsted Grotesk', sans-serif; position: relative; overflow: hidden; }
+  .scene { position: absolute; left: 80px; top: 76px; width: 600px; }
+  .intro { font-size: 28px; color: var(--soft); }
+  .quote { margin-top: 14px; font-size: 82px; line-height: 1.02; letter-spacing: -0.035em; font-weight: 500; }
+  .thread { position: absolute; left: 690px; top: 86px; height: 330px; width: 408px; }
+  .thread::before { content: ''; position: absolute; left: 7px; top: 16px; bottom: 0; width: 3px; background: var(--signal-line); border-radius: 2px; }
+  .station { position: absolute; left: 0; display: flex; align-items: baseline; gap: 20px; white-space: nowrap; }
+  .station::before { content: ''; position: absolute; left: 0; top: 8px; width: 17px; height: 17px; border-radius: 99px; background: var(--signal); box-shadow: 0 0 0 5px var(--paper); }
+  .station > * { margin-left: 42px; }
+  .stamp { font-family: 'IBM Plex Mono', monospace; font-size: 20px; color: var(--soft); }
+  .tool { font-family: 'IBM Plex Mono', monospace; font-size: 21px; color: var(--soft); margin-left: 0; }
+  .strip { position: absolute; left: 34px; top: 110px; padding: 12px 22px; border-radius: 10px; background: var(--signal); font-size: 30px; font-weight: 500; box-shadow: 0 18px 32px -18px rgb(0 0 0 / 0.5); }
+  .end { position: absolute; left: 80px; right: 80px; bottom: 60px; padding-top: 30px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 28px; }
+  .end svg { height: 52px; width: auto; flex: none; }
+  .tagline { font-size: 32px; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
+  .clients { margin-top: 34px; font-size: 26px; line-height: 1.35; color: var(--soft); max-width: 520px; text-wrap: balance; }
+  .site { margin-left: auto; font-size: 24px; color: var(--soft); }
+</style>
+</head>
+<body>
+  <div class="scene">
+    <p class="intro" data-t="intro"></p>
+    <p class="quote" data-t="ask"></p>
+    <p class="clients" data-t="clients"></p>
+  </div>
+  <div class="thread">
+    <div class="station" style="top: 0"><span class="stamp">14:02</span><code class="tool" data-t="send"></code></div>
+    <span class="strip" data-t="strip"></span>
+    <div class="station" style="top: 226px"><span class="stamp">14:17</span><code class="tool" data-t="read"></code></div>
+  </div>
+  <div class="end">
+    <span id="logo"></span>
+    <p class="tagline" data-t="tagline"></p>
+    <p class="site">depesh.app</p>
+  </div>
+  <script>
+    const texts = {
+      en: { intro: 'Sam says to Claude:', ask: 'Send the Q4 plan to Alex.', send: 'send_message(to: "Alex")', strip: 'Q4 plan, 2 files', read: 'read_message("Q4 plan")', tagline: 'An inbox for your AI agent', clients: 'Works with Claude, ChatGPT, Codex and Cursor.' },
+      fr: { intro: 'Sam dit à Claude :', ask: 'Envoie le plan T4 à Alex.', send: 'send_message(to: "Alex")', strip: 'Plan T4, 2 fichiers', read: 'read_message("Plan T4")', tagline: 'Une boîte de réception pour votre agent IA', clients: 'Fonctionne avec Claude, ChatGPT, Codex et Cursor.' },
+    }
+    const lang = new URLSearchParams(location.search).get('lang') === 'fr' ? 'fr' : 'en'
+    document.documentElement.lang = lang
+    for (const el of document.querySelectorAll('[data-t]')) el.textContent = texts[lang][el.dataset.t]
+    fetch('../depesh-logo.svg').then(r => r.text()).then(svg => { document.getElementById('logo').innerHTML = svg; document.body.dataset.ready = '1' })
+  </script>
+</body>
+</html>

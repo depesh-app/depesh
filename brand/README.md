@@ -19,7 +19,9 @@ message down the thread on the website: depesh is what your message travels on. 
 
 Both apps inline `depesh-logo.svg` (`packages/web/src/components/AppLogo.vue`, `website/src/components/Logo.astro`).
 Web icons (favicon.svg, favicon.ico, apple-touch-icon, 192/512 and maskable icons, site.webmanifest) live in
-`packages/web/public` and `website/public`; the share image is `website/public/og.png`.
+`packages/web/public` and `website/public`. The share images, `website/public/og.png` and `og-fr.png`, show the landing's
+opening scene: their source is `og/og.html`, rendered by `og/render.cjs` (`NODE_PATH=$(npm root -g) node brand/og/render.cjs`
+with playwright-core installed globally) after `pnpm install`, which provides the fonts.
 
 The name is Schibsted Grotesk at weight 600 (SIL Open Font License, which allows logo use), converted to outlines with
 20 units of negative tracking. Never retype it in a font.
