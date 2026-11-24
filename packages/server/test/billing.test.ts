@@ -18,6 +18,20 @@ vi.mock('@polar-sh/sdk/2026-10/services/subscriptions', () => ({
   },
 }))
 
+// A seat-based checkout makes a Polar team customer, whose portal needs the member it opens for.
+const sessions = vi.hoisted(() => [] as (string | undefined)[])
+vi.mock('@polar-sh/sdk/2026-10/services/customer_sessions', () => ({
+  createCustomerSessions: () => async (body: { member_id?: string }) => {
+    sessions.push(body.member_id)
+    if (!body.member_id)
+      throw Object.assign(new Error('Polar API returned an error: 422 - member_id is required for team customers.'), { statusCode: 422 })
+    return { customer_portal_url: 'https://polar.sh/depesh/portal?customer_session_token=x' }
+  },
+}))
+vi.mock('@polar-sh/sdk/2026-10/services/customers/members', () => ({
+  listExternalMembers: () => async () => ({ items: [{ id: 'mem_owner' }] }),
+}))
+
 let owner: Agent
 let ben: Agent
 let cyd: Agent
@@ -163,6 +177,11 @@ describe('a team subscription', () => {
     // Cancelled at the end of the period: the owner may delete the team, giving up the time left.
     await webhook(owner, new Date(), [{ seats: 2, cancel: true }])
     expect((await billing(owner)).subscription.cancelAtPeriodEnd).toBe(true)
+  })
+
+  it('opens Polar\'s portal for the owner, as the owner member of a team customer', async () => {
+    expect(await ok(api(owner, 'POST', '/api/billing/portal'))).toEqual({ url: 'https://polar.sh/depesh/portal?customer_session_token=x' })
+    expect(sessions).toEqual([undefined, 'mem_owner'])
   })
 
   it('ends the owner\'s subscriptions in Polar when their account goes', async () => {

@@ -1,6 +1,7 @@
 import type { Interval } from './plans.ts'
 import { createCheckouts } from '@polar-sh/sdk/2026-10/services/checkouts'
 import { createCustomerSessions } from '@polar-sh/sdk/2026-10/services/customer_sessions'
+import { listExternalMembers } from '@polar-sh/sdk/2026-10/services/customers/members'
 import { listSubscriptions, revokeSubscriptions } from '@polar-sh/sdk/2026-10/services/subscriptions'
 import { and, asc, count, eq, gt, sql } from 'drizzle-orm'
 import { isAdmin } from '../admin/roles.ts'
@@ -171,8 +172,19 @@ export async function portalUrl(userId: string): Promise<{ url: string }> {
   const [sub] = await db.select({ id: subscription.organizationId }).from(subscription).where(eq(subscription.organizationId, team.id))
   if (!sub)
     throw new UserError('Your team has no subscription yet.', 'subscription_none')
-  const session = await createCustomerSessions(client)({ external_customer_id: userId, return_url: BILLING_URL })
-  return { url: session.customer_portal_url }
+  const open = (member_id?: string) => createCustomerSessions(client)({ external_customer_id: userId, member_id, return_url: BILLING_URL })
+  try {
+    return { url: (await open()).customer_portal_url }
+  }
+  catch (error) {
+    // A seat-based checkout makes the customer a Polar team, whose portal opens for one of its members: the owner.
+    if ((error as { statusCode?: number }).statusCode !== 422 || !String((error as Error).message).includes('member_id'))
+      throw error
+    const owners = await listExternalMembers(client)(userId, { role: 'owner', limit: 1 })
+    if (!owners.items[0])
+      throw error
+    return { url: (await open(owners.items[0].id)).customer_portal_url }
+  }
 }
 
 /** Deleting a team that still pays would keep billing for nothing: the owner cancels first. */
