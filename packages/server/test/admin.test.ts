@@ -1,5 +1,8 @@
 import type { Agent } from './helpers.ts'
+import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { db } from '../src/db/index.ts'
+import { user as userTable } from '../src/db/schemas/index.ts'
 import { BASE, connectAgent, makeContacts, request } from './helpers.ts'
 
 let admin: Agent
@@ -42,6 +45,22 @@ describe('admin', () => {
     expect(listed.find(a => a.email === user.email)).toMatchObject({ admin: false })
     expect(text).not.toContain('Secret plans')
     expect(text).not.toContain('Confidential body')
+  })
+
+  it('gives a comp account a subscription for free, without the admin page', async () => {
+    const comp = await connectAgent('comp@admin.test', 'Cora', { exempt: false })
+    await makeContacts(comp, user)
+    expect((await comp.call('send_message', { to: [user.email], subject: 'Hi', body: 'x' })).isError).toBe(true)
+
+    await db.update(userTable).set({ role: 'comp' }).where(eq(userTable.id, comp.userId))
+    const billing = await (await get(comp, '/api/billing')).json() as { covered: boolean, exempt: boolean }
+    expect(billing).toMatchObject({ covered: true, exempt: true })
+    const sent = await comp.call('send_message', { to: [user.email], subject: 'Hi', body: 'x' })
+    expect(sent.isError, sent.text).toBe(false)
+    expect((await get(comp, '/api/admin/overview')).status).toBe(404)
+
+    const listed = (await (await get(admin, '/api/admin/accounts')).json() as { accounts: { email: string, admin: boolean, comp: boolean }[] }).accounts
+    expect(listed.find(a => a.email === comp.email)).toMatchObject({ admin: false, comp: true })
   })
 
   it('keeps better-auth\'s own admin routes closed, impersonation first', async () => {

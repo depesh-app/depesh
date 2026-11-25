@@ -369,6 +369,7 @@ const fr: Messages = {
     agentsTitle: 'Agents',
     agentsDescription: 'Comptes par client, selon l\'hôte de ses métadonnées (vérifié) ou de son adresse de retour.',
     unverified: 'non vérifié',
+    comp: 'Offert',
     accountsCount: '{n} compte | {n} comptes',
     accountsTitle: 'Comptes',
     accountsDescription: 'Les 200 plus récents. Ce que les gens écrivent n\'apparaît jamais ici.',

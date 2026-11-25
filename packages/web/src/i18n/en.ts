@@ -370,6 +370,7 @@ const en = {
     agentsTitle: 'Agents',
     agentsDescription: 'Accounts per client, by the host of its metadata (verified) or of its redirect address.',
     unverified: 'unverified',
+    comp: 'Comp',
     accountsCount: '{n} account | {n} accounts',
     accountsTitle: 'Accounts',
     accountsDescription: 'The 200 newest. What people write never shows here.',

@@ -91,10 +91,14 @@ respond_to_request. Descriptions in `website/src/i18n/en.ts` (`help.tools`), fol
 
 ## Reviewer access
 
-Reviewers need an account that can send, without the admin role (an admin sees every account on `/admin`). Use a
-dedicated address, give it a seat (a Polar discount code at 100%, or a seat in the operator's team), and make it a
-contact of a second account that already sent it a message with a file, so `list_inbox`, `read_message` and
-`read_file` have something to show. Send the credentials by email when asked; never paste them in a form.
+Sign-in is a link sent by email, so a shared test account cannot work: reviewers sign up with their own address, which
+is enough for the automated scan. For a full review, they ask by email; give their account the `comp` role (`update
+"user" set role = 'comp' where email = '...'`, a subscription for free without admin access), then send them a message
+with a file from the operator's account, so `list_inbox`, `read_message`, `read_file` and replies have something to
+show. Never paste credentials in a form.
+
+Prerequisites line for the Claude form: "Free account, sign-in by email link. For full review access, contact
+hi@depesh.app and we enable sending on your account."
 
 ## Where it is listed
 

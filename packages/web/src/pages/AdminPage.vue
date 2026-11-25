@@ -11,8 +11,9 @@ import { formatPrice } from '@/lib/billing'
 
 // Counts and accounts only: nothing anyone wrote ever reaches this page.
 const { t } = useI18n()
-const { data: overview, error: overviewError } = useQuery({ queryKey: ['admin', 'overview'], queryFn: fetchAdminOverview })
-const { data: accounts, error: accountsError } = useQuery({ queryKey: ['admin', 'accounts'], queryFn: fetchAdminAccounts })
+// A non-admin gets a 404 at once: no retry, and the page stays empty.
+const { data: overview, error: overviewError } = useQuery({ queryKey: ['admin', 'overview'], queryFn: fetchAdminOverview, retry: false })
+const { data: accounts, error: accountsError } = useQuery({ queryKey: ['admin', 'accounts'], queryFn: fetchAdminAccounts, retry: false })
 
 const number = (value: number) => new Intl.NumberFormat(currentLocale()).format(value)
 
@@ -119,7 +120,7 @@ function scaled(buckets: { start: string, count: number }[]) {
       </Card>
     </template>
 
-    <Card v-if="!overviewError">
+    <Card v-if="overview">
       <CardHeader>
         <CardTitle>{{ t('admin.accountsTitle') }}</CardTitle>
         <CardDescription>{{ t('admin.accountsDescription') }}</CardDescription>
@@ -158,6 +159,9 @@ function scaled(buckets: { start: string, count: number }[]) {
                   <span class="truncate font-medium">{{ account.name || account.email }}</span>
                   <Badge v-if="account.admin" variant="secondary">
                     {{ t('nav.admin') }}
+                  </Badge>
+                  <Badge v-else-if="account.comp" variant="outline">
+                    {{ t('admin.comp') }}
                   </Badge>
                 </p>
                 <p v-if="account.name" class="truncate text-muted-foreground">

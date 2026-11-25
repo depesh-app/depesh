@@ -3,7 +3,7 @@ import { describeClient } from '../agents/service.ts'
 import { intervalOf } from '../billing/plans.ts'
 import { db } from '../db/index.ts'
 import { contact, member, message, oauthClient, oauthConsent, organization, subscription, user } from '../db/schemas/index.ts'
-import { hasAdminRole } from './roles.ts'
+import { hasAdminRole, hasRole } from './roles.ts'
 
 // Counts only: the admin page never shows a message, a subject, a file name or a contact of anyone.
 
@@ -102,6 +102,8 @@ export interface AdminAccount {
   name: string
   email: string
   admin: boolean
+  /** Given a subscription for free. */
+  comp: boolean
   createdAt: Date
   agents: number
   sent30Days: number
@@ -137,6 +139,7 @@ export async function listAccounts(limit = 200): Promise<AdminAccount[]> {
     name: row.name,
     email: row.email,
     admin: hasAdminRole(row.role),
+    comp: hasRole(row.role, 'comp'),
     createdAt: row.createdAt,
     agents: row.agents,
     sent30Days: row.sent30Days,
