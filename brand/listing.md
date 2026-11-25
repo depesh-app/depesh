@@ -100,7 +100,7 @@ contact of a second account that already sent it a message with a file, so `list
 
 | Directory | How | Status |
 |---|---|---|
-| MCP Registry | `mcp-publisher login http --domain depesh.app`, then `mcp-publisher publish` from the repo root | to do |
+| MCP Registry | `mcp-publisher login http --domain depesh.app`, then `mcp-publisher publish` from the repo root | listed, 1.0.0 (2026-11-25) |
 | Glama connectors | Picks up the MCP Registry; claim it at https://glama.ai/mcp/connectors | to do |
 | awesome-remote-mcp-servers | PR in Communication, entry below (star the repo first, and the Glama badge must resolve) | to do |
 | Claude connectors directory | https://claude.ai/directory/manage, Submit new, MCP connector | to do |
