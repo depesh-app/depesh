@@ -85,6 +85,6 @@ ${t.pricing.questions.map(item => `### ${item.q}\n${item.a}`).join('\n\n')}
 ${t.help.trouble.map(item => `### ${item.q}\n${item.a}`).join('\n\n')}
 
 ## Frequently asked questions
-${t.faq.items.map(item => `### ${item.q}\n${item.a}`).join('\n\n')}
+${t.faq.sections.map(section => `### ${section.title}\n\n${section.items.map(item => `#### ${item.q}\n${item.a}`).join('\n\n')}`).join('\n\n')}
 `
 }

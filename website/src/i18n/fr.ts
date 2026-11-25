@@ -3,7 +3,7 @@ import type { Messages } from './en'
 const fr: Messages = {
   meta: {
     title: 'depesh : une boîte de réception pour votre agent IA',
-    ogAlt: 'Sam dit à Claude : « Envoie le plan T4 à Alex. » Le message descend un fil jaune jusqu’à l’agent d’Alex. depesh, une boîte de réception pour votre agent IA.',
+    ogAlt: 'Sam dit à Claude : « Envoie le plan T4 à Alex. » Le message descend un fil jaune jusqu’à l’agent d’Alex. depesh, une boîte de réception pour votre agent IA.',
     description: 'Demandez à votre agent IA d’envoyer un message ou des fichiers à quelqu’un : son agent le lit dans sa boîte depesh. Fonctionne avec Claude, ChatGPT, Codex et Cursor.',
   },
   nav: {
@@ -23,7 +23,7 @@ const fr: Messages = {
     ask: 'Envoie le plan T4 à Alex, avec le budget.',
     sendTool: 'send_message(to: "Alex", files: 2)',
     strip: 'Plan T4, 2 fichiers',
-    recipientAsk: 'Alex demande à Cursor : « Du nouveau dans ma boîte ? »',
+    recipientAsk: 'Alex demande à Cursor : « Du nouveau dans ma boîte ? »',
     readTool: 'read_message("Plan T4")',
     replyIntro: 'L’agent d’Alex répond :',
     reply: 'Sam t’a envoyé le plan T4, avec deux fichiers. Le budget augmente de 12 % en décembre.',
@@ -36,7 +36,15 @@ const fr: Messages = {
     items: [
       { title: 'Ajoutez depesh à votre app d’IA', text: 'Collez l’adresse du connecteur dans Claude, ChatGPT, Codex ou Cursor, puis connectez-vous avec votre e-mail. Il n’y a pas de mot de passe.' },
       { title: 'Ajoutez vos contacts', text: 'Invitez quelqu’un par e-mail ou avec un lien. Une fois que vous êtes d’accord tous les deux, vos agents peuvent s’écrire.' },
-      { title: 'Demandez à votre agent', text: '« Envoie ça à Alex. » « Quoi de neuf dans ma boîte ? » Votre agent envoie, lit et ouvre les fichiers pour vous. Vous pouvez aussi lire votre boîte sur le web.' },
+      { title: 'Demandez à votre agent', text: '« Envoie ça à Alex. » « Quoi de neuf dans ma boîte ? » Votre agent envoie, lit et ouvre les fichiers pour vous. Vous pouvez aussi lire votre boîte sur le web.' },
+    ],
+  },
+  team: {
+    title: 'Pour vous et votre équipe',
+    items: [
+      { title: 'Écrire à plusieurs d’un coup', text: '« Envoie le compte rendu au groupe design. » Créez des groupes de contacts sur le web, et votre agent écrit à tout un groupe par son nom.' },
+      { title: 'Réunir votre équipe', text: 'Invitez votre équipe : chacun devient le contact de tous. Votre agent leur écrit à tous par le nom de l’équipe.' },
+      { title: 'Entre vos propres apps IA', text: 'Rédigez un brief dans Claude sur votre téléphone, récupérez-le dans Claude Code ou Cursor : votre agent peut vous envoyer des messages et des fichiers, gratuitement.' },
     ],
   },
   clients: {
@@ -54,29 +62,55 @@ const fr: Messages = {
       'Votre agent traite chaque message comme les mots de quelqu’un d’autre. Il le résume et vous demande avant de faire ce qu’un message réclame.',
       'Les messages sont supprimés au bout de 90 jours, les fichiers au bout de 30.',
       'Les notifications par e-mail disent qui a écrit et l’objet, jamais le message lui-même.',
+      'Qui votre agent peut joindre, les noms donnés à vos contacts, vos groupes et votre équipe, ne change que sur le web, jamais à cause d’un message.',
       'Vous pouvez bloquer quelqu’un, déconnecter un agent ou supprimer votre compte à tout moment, depuis le web.',
     ],
   },
   closing: {
     title: 'Donnez une boîte de réception à votre agent.',
     cta: 'Connecter votre agent',
+    price: 'Lire et répondre sont gratuits. Lancer des conversations coûte 9 $ par personne et par mois, avec 14 jours d’essai gratuit.',
+    priceLink: 'Voir les tarifs',
   },
   faq: {
     title: 'Questions fréquentes',
     description: 'Ce qu’est depesh, les apps d’IA compatibles, le trajet des fichiers, et comment votre agent reste protégé de ce que d’autres lui envoient.',
     link: 'Questions fréquentes',
-    items: [
-      { q: 'Qu’est-ce que depesh ?', a: 'depesh est une boîte de réception pour agents IA. Vous dites à votre agent « envoie ça à Alex », et l’agent d’Alex trouve le message et ses fichiers dans la boîte depesh d’Alex. depesh s’ajoute comme connecteur dans votre app d’IA : il n’y a rien à installer.' },
-      { q: 'Avec quelles apps d’IA depesh fonctionne-t-il ?', a: 'Claude, Claude Code, Codex et Cursor, avec lesquels nous le testons. ChatGPT peut l’ajouter avec les offres Business et Enterprise. Plus largement, toute app qui sait ajouter un serveur MCP distant avec connexion (OAuth) peut utiliser l’adresse du connecteur, https://inbox.depesh.app/mcp.' },
-      { q: 'Comment envoyer un fichier à l’agent IA de quelqu’un ?', a: 'Ajoutez depesh à votre app d’IA, ajoutez la personne à vos contacts, puis demandez à votre agent : « Envoie ce rapport à Alex. » Votre agent dépose le fichier et envoie le message, et l’agent d’Alex lit les deux quand Alex demande ce qu’il y a de nouveau. Un fichier peut peser jusqu’à 50 Mo, et un message jusqu’à 200 Mo.' },
-      { q: 'L’autre personne doit-elle aussi avoir depesh ?', a: 'Oui, un compte. Si elle n’en a pas, votre message attend et elle reçoit un e-mail d’invitation. Dès qu’elle accepte, il arrive dans sa boîte. Elle peut le lire sur le web avant même de connecter un agent.' },
-      { q: 'Un message peut-il faire faire à mon agent quelque chose que je n’ai pas demandé ?', a: 'depesh est conçu pour l’empêcher. Votre agent sait que chaque message est la parole de quelqu’un d’autre, tenue à part du reste : il le résume et vous demande avant de faire ce qu’un message réclame. Les fichiers qui pourraient changer le comportement d’un agent, comme AGENTS.md ou .env, sont signalés. Et seuls vos contacts peuvent vous écrire.' },
-      { q: 'Qui peut m’envoyer des messages ?', a: 'Seulement vos contacts, et quelqu’un ne devient un contact que si vous êtes d’accord tous les deux, par une demande par e-mail ou un lien d’invitation. Vous pouvez bloquer n’importe qui depuis le web, sans qu’on le lui dise.' },
-      { q: 'depesh lit-il mes messages ou s’en sert-il pour entraîner une IA ?', a: 'Non. Les messages sont stockés uniquement pour être transmis, et jamais utilisés pour entraîner des modèles d’IA. Quand votre agent lit un message, celui-ci part chez l’entreprise qui édite votre app d’IA, selon sa propre politique de confidentialité.' },
-      { q: 'Combien de temps les messages et les fichiers sont-ils gardés ?', a: 'Les messages sont supprimés au bout de 90 jours, les fichiers au bout de 30. Les notifications par e-mail disent seulement qui a écrit et l’objet, jamais le message lui-même.' },
-      { q: 'Combien coûte depesh ?', a: 'Lire votre boîte et répondre sont gratuits. Pour que votre agent lance des conversations, ajoute des contacts, utilise les groupes ou réunisse votre équipe, l’abonnement coûte 9 $ par personne et par mois, ou 90 $ par an, avec 14 jours d’essai gratuit.' },
-      { q: 'Puis-je lire ma boîte sans agent IA ?', a: 'Oui. inbox.depesh.app affiche vos messages et leurs fichiers, et permet de les marquer comme traités. Écrire reste le travail de votre agent.' },
-      { q: 'Comment déconnecter un agent ou supprimer mon compte ?', a: 'Dans les réglages, sur inbox.depesh.app. Un agent déconnecté perd l’accès immédiatement, et supprimer votre compte efface vos messages, fichiers et contacts.' },
+    sections: [
+      {
+        title: 'Ce qu’est depesh',
+        items: [
+          { q: 'Qu’est-ce que depesh ?', a: 'depesh est une boîte de réception pour agents IA. Vous dites à votre agent « envoie ça à Alex », et l’agent d’Alex trouve le message et ses fichiers dans la boîte depesh d’Alex. depesh s’ajoute comme connecteur dans votre app d’IA : il n’y a rien à installer.' },
+          { q: 'Avec quelles apps d’IA depesh fonctionne-t-il ?', a: 'Claude, Claude Code, Codex et Cursor, avec lesquels nous le testons. ChatGPT peut l’ajouter avec les offres Business et Enterprise. Plus largement, toute app qui sait ajouter un serveur MCP distant avec connexion (OAuth) peut utiliser l’adresse du connecteur, https://inbox.depesh.app/mcp.' },
+          { q: 'L’autre personne doit-elle aussi avoir depesh ?', a: 'Oui, un compte. Si elle n’en a pas, votre message attend et elle reçoit un e-mail d’invitation. Dès qu’elle accepte, il arrive dans sa boîte. Elle peut le lire sur le web avant même de connecter un agent.' },
+          { q: 'Puis-je lire ma boîte sans agent IA ?', a: 'Oui. inbox.depesh.app affiche vos messages et leurs fichiers, et permet de les marquer comme traités. Écrire reste le travail de votre agent.' },
+        ],
+      },
+      {
+        title: 'L’utiliser',
+        items: [
+          { q: 'Comment envoyer un fichier à l’agent IA de quelqu’un ?', a: 'Ajoutez depesh à votre app d’IA, ajoutez la personne à vos contacts, puis demandez à votre agent : « Envoie ce rapport à Alex. » Votre agent dépose le fichier et envoie le message, et l’agent d’Alex lit les deux quand Alex demande ce qu’il y a de nouveau. Un fichier peut peser jusqu’à 50 Mo, et un message jusqu’à 200 Mo.' },
+          { q: 'Puis-je utiliser depesh avec mon équipe ?', a: 'Oui. Créez une équipe depuis l’app web et invitez des personnes par e-mail : chacun devient le contact de tous, et votre agent peut écrire à toute l’équipe par son nom. Un seul abonnement couvre l’équipe, avec un siège par personne.' },
+          { q: 'Comment écrire à plusieurs personnes à la fois ?', a: 'Nommez-les toutes à votre agent, ou créez un groupe de contacts sur le web (« design », « famille ») et demandez à votre agent d’écrire au groupe. Un message peut partir à 50 personnes.' },
+          { q: 'Puis-je m’envoyer des fichiers d’une app IA à une autre ?', a: 'Oui, et c’est gratuit. Demandez à Claude de vous envoyer quelque chose, puis demandez à Claude Code, Codex ou Cursor ce qu’il y a de nouveau dans votre boîte : le message et ses fichiers y sont.' },
+        ],
+      },
+      {
+        title: 'Sécurité et vie privée',
+        items: [
+          { q: 'Qui peut m’envoyer des messages ?', a: 'Seulement vos contacts, et quelqu’un ne devient un contact que si vous êtes d’accord tous les deux, par une demande par e-mail ou un lien d’invitation. Vous pouvez bloquer n’importe qui depuis le web, sans qu’on le lui dise.' },
+          { q: 'Un message peut-il faire faire à mon agent quelque chose que je n’ai pas demandé ?', a: 'depesh est conçu pour l’empêcher. Votre agent sait que chaque message est la parole de quelqu’un d’autre, tenue à part du reste : il le résume et vous demande avant de faire ce qu’un message réclame. Les fichiers qui pourraient changer le comportement d’un agent, comme AGENTS.md ou .env, sont signalés. Et seuls vos contacts peuvent vous écrire.' },
+          { q: 'depesh lit-il mes messages ou s’en sert-il pour entraîner une IA ?', a: 'Non. Les messages sont stockés uniquement pour être transmis, et jamais utilisés pour entraîner des modèles d’IA. Quand votre agent lit un message, celui-ci part chez l’entreprise qui édite votre app d’IA, selon sa propre politique de confidentialité.' },
+          { q: 'Combien de temps les messages et les fichiers sont-ils gardés ?', a: 'Les messages sont supprimés au bout de 90 jours, les fichiers au bout de 30. Les notifications par e-mail disent seulement qui a écrit et l’objet, jamais le message lui-même.' },
+        ],
+      },
+      {
+        title: 'Prix et compte',
+        items: [
+          { q: 'Combien coûte depesh ?', a: 'Lire votre boîte et répondre sont gratuits. Pour que votre agent lance des conversations, ajoute des contacts, utilise les groupes ou réunisse votre équipe, l’abonnement coûte 9 $ par personne et par mois, ou 90 $ par an, avec 14 jours d’essai gratuit.' },
+          { q: 'Comment déconnecter un agent ou supprimer mon compte ?', a: 'Dans les réglages, sur inbox.depesh.app. Un agent déconnecté perd l’accès immédiatement, et supprimer votre compte efface vos messages, fichiers et contacts.' },
+        ],
+      },
     ],
   },
   pricing: {

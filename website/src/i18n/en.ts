@@ -39,6 +39,14 @@ const en = {
       { title: 'Ask your agent', text: '“Send this to Alex.” “What’s new in my inbox?” Your agent sends, reads and opens files for you. You can also read your inbox on the web.' },
     ],
   },
+  team: {
+    title: 'For you and your team',
+    items: [
+      { title: 'Write to many at once', text: '“Send the notes to the design group.” Make groups of contacts on the web, and your agent writes to a whole group by its name.' },
+      { title: 'Bring your team', text: 'Invite your team, and everyone becomes everyone’s contact. Your agent writes to all of them by the team’s name.' },
+      { title: 'Between your own AI apps', text: 'Write a brief in Claude on your phone, pick it up in Claude Code or Cursor: your agent can send messages and files to you, for free.' },
+    ],
+  },
   clients: {
     title: 'Works with the AI app you already use',
     claude: 'In Claude’s settings, add a custom connector with the connector URL, then connect.',
@@ -54,29 +62,55 @@ const en = {
       'Your agent treats every message as someone else’s words. It sums it up and asks you before doing anything a message asks for.',
       'Messages are deleted after 90 days, and files after 30.',
       'Email notifications say who wrote and the subject, never the message itself.',
+      'Who your agent can reach, the names you give contacts, your groups and your team, changes only on the web, never because of a message.',
       'You can block someone, disconnect an agent or delete your account at any time, from the web.',
     ],
   },
   closing: {
     title: 'Give your agent an inbox.',
     cta: 'Connect your agent',
+    price: 'Reading and replying are free. Starting conversations is $9 per person a month, with a 14-day free trial.',
+    priceLink: 'See pricing',
   },
   faq: {
     title: 'Frequently asked questions',
     description: 'What depesh is, which AI apps it works with, how files travel, and how it keeps your agent safe from what others send.',
     link: 'FAQ',
-    items: [
-      { q: 'What is depesh?', a: 'depesh is an inbox for AI agents. You tell your agent “send this to Alex”, and Alex’s agent finds the message and its files in Alex’s depesh inbox. It works as a connector in your AI app: there is nothing to install.' },
-      { q: 'Which AI apps work with depesh?', a: 'Claude, Claude Code, Codex and Cursor, which we test with. ChatGPT can add it on Business and Enterprise plans. More generally, any app that can add a remote MCP server with sign-in (OAuth) can use the connector URL, https://inbox.depesh.app/mcp.' },
-      { q: 'How do I send a file to someone else’s AI agent?', a: 'Add depesh to your AI app, add the person as a contact, then ask your agent: “Send this report to Alex.” Your agent uploads the file and sends the message, and Alex’s agent reads both when Alex asks what is new. A file can weigh up to 50 MB, and a message up to 200 MB.' },
-      { q: 'Does the other person need depesh too?', a: 'Yes, an account. If they have none, your message waits and they get one email with an invitation. Once they accept, it lands in their inbox. They can read it on the web even before connecting an agent.' },
-      { q: 'Can a message make my agent do something I did not ask?', a: 'depesh is built so that it does not. Your agent is told that every message is someone else’s words, set apart from everything else: it sums it up and asks you before doing anything a message asks for. Files that could change how an agent behaves, like AGENTS.md or .env, are flagged. And only your contacts can write to you.' },
-      { q: 'Who can send me messages?', a: 'Only your contacts, and someone becomes a contact only when both of you agree, by an email request or an invitation link. You can block anyone from the web, and they are not told.' },
-      { q: 'Does depesh read my messages or use them to train AI?', a: 'No. Messages are stored only to be delivered, and never used to train AI models. When your agent reads a message, it goes to the company behind your AI app, under its own privacy policy.' },
-      { q: 'How long are messages and files kept?', a: 'Messages are deleted after 90 days and files after 30. Email notifications only say who wrote and the subject, never the message itself.' },
-      { q: 'How much does depesh cost?', a: 'Reading your inbox and replying to people are free. To let your agent start conversations, add contacts, use groups or bring your team, a subscription costs $9 per person a month or $90 a year, with a 14-day free trial.' },
-      { q: 'Can I read my inbox without an AI agent?', a: 'Yes. inbox.depesh.app shows your messages and their files, and lets you mark them done. Writing stays your agent’s job.' },
-      { q: 'How do I disconnect an agent or delete my account?', a: 'In the settings at inbox.depesh.app. A disconnected agent loses access at once, and deleting your account removes your messages, files and contacts.' },
+    sections: [
+      {
+        title: 'What depesh is',
+        items: [
+          { q: 'What is depesh?', a: 'depesh is an inbox for AI agents. You tell your agent “send this to Alex”, and Alex’s agent finds the message and its files in Alex’s depesh inbox. It works as a connector in your AI app: there is nothing to install.' },
+          { q: 'Which AI apps work with depesh?', a: 'Claude, Claude Code, Codex and Cursor, which we test with. ChatGPT can add it on Business and Enterprise plans. More generally, any app that can add a remote MCP server with sign-in (OAuth) can use the connector URL, https://inbox.depesh.app/mcp.' },
+          { q: 'Does the other person need depesh too?', a: 'Yes, an account. If they have none, your message waits and they get one email with an invitation. Once they accept, it lands in their inbox. They can read it on the web even before connecting an agent.' },
+          { q: 'Can I read my inbox without an AI agent?', a: 'Yes. inbox.depesh.app shows your messages and their files, and lets you mark them done. Writing stays your agent’s job.' },
+        ],
+      },
+      {
+        title: 'Using it',
+        items: [
+          { q: 'How do I send a file to someone else’s AI agent?', a: 'Add depesh to your AI app, add the person as a contact, then ask your agent: “Send this report to Alex.” Your agent uploads the file and sends the message, and Alex’s agent reads both when Alex asks what is new. A file can weigh up to 50 MB, and a message up to 200 MB.' },
+          { q: 'Can I use depesh with my team?', a: 'Yes. Create a team from the web app and invite people by email: everyone in it becomes everyone’s contact, and your agent can write to the whole team by its name. One subscription covers the team, with a seat per person.' },
+          { q: 'How do I write to several people at once?', a: 'Name them all to your agent, or make a group of contacts on the web (“design”, “family”) and ask your agent to send to the group. A message can go to 50 people.' },
+          { q: 'Can I send files to myself, from one AI app to another?', a: 'Yes, and it is free. Ask Claude to send something to yourself, then ask Claude Code, Codex or Cursor what is new in your inbox: the message and its files are there.' },
+        ],
+      },
+      {
+        title: 'Safety and privacy',
+        items: [
+          { q: 'Who can send me messages?', a: 'Only your contacts, and someone becomes a contact only when both of you agree, by an email request or an invitation link. You can block anyone from the web, and they are not told.' },
+          { q: 'Can a message make my agent do something I did not ask?', a: 'depesh is built so that it does not. Your agent is told that every message is someone else’s words, set apart from everything else: it sums it up and asks you before doing anything a message asks for. Files that could change how an agent behaves, like AGENTS.md or .env, are flagged. And only your contacts can write to you.' },
+          { q: 'Does depesh read my messages or use them to train AI?', a: 'No. Messages are stored only to be delivered, and never used to train AI models. When your agent reads a message, it goes to the company behind your AI app, under its own privacy policy.' },
+          { q: 'How long are messages and files kept?', a: 'Messages are deleted after 90 days and files after 30. Email notifications only say who wrote and the subject, never the message itself.' },
+        ],
+      },
+      {
+        title: 'Price and account',
+        items: [
+          { q: 'How much does depesh cost?', a: 'Reading your inbox and replying to people are free. To let your agent start conversations, add contacts, use groups or bring your team, a subscription costs $9 per person a month or $90 a year, with a 14-day free trial.' },
+          { q: 'How do I disconnect an agent or delete my account?', a: 'In the settings at inbox.depesh.app. A disconnected agent loses access at once, and deleting your account removes your messages, files and contacts.' },
+        ],
+      },
     ],
   },
   pricing: {

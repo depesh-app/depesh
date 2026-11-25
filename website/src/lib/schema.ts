@@ -80,7 +80,7 @@ export function faqSchema(t: Messages, locale: Locale): object[] {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     'inLanguage': locale,
-    'mainEntity': t.faq.items.map(item => ({
+    'mainEntity': t.faq.sections.flatMap(section => section.items).map(item => ({
       '@type': 'Question',
       'name': item.q,
       'acceptedAnswer': { '@type': 'Answer', 'text': item.a },

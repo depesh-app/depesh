@@ -1,6 +1,6 @@
 ---
 import type { Locale } from '../i18n'
-import { texts } from '../i18n'
+import { routes, texts } from '../i18n'
 import Base from '../layouts/Base.astro'
 import { CONNECT_URL } from '../lib/links'
 import Clients from './Clients.astro'
@@ -78,6 +78,21 @@ const s = t.story
       </section>
 
       <section class="mt-24">
+        <h2 class="heading thread-heading">{t.team.title}</h2>
+        <ul class="mt-6 space-y-8">
+          {t.team.items.map(item => (
+            <li class="station station-top">
+              <span class="stamp"></span>
+              <div class="max-w-[58ch]">
+                <h3 class="font-medium">{item.title}</h3>
+                <p class="mt-1 text-ink-soft">{item.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="mt-24">
         <h2 class="heading thread-heading">{t.clients.title}</h2>
         <div class="thread-body mt-8">
           <Clients locale={locale} />
@@ -95,6 +110,9 @@ const s = t.story
         <span class="stamp"></span>
         <div>
           <h2 class="display max-w-[16ch] text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">{t.closing.title}</h2>
+          <p class="mt-5 max-w-[52ch] text-ink-soft">
+            {t.closing.price} <a href={routes.pricing[locale]} class="text-ink underline underline-offset-4">{t.closing.priceLink}</a>
+          </p>
           <a href={CONNECT_URL} class="button mt-8" data-umami-event="open-app" data-umami-event-from="closing">{t.closing.cta}</a>
         </div>
       </section>

@@ -16,11 +16,18 @@ const t = texts(locale)
 <Base locale={locale} page="faq" title={`${t.faq.title} | depesh`} description={t.faq.description} jsonLd={faqSchema(t, locale)}>
   <main class="pt-10 lg:pt-16">
     <h1 class="display text-[clamp(2.1rem,1.5rem+2.2vw,3.1rem)]">{t.faq.title}</h1>
-    <div class="mt-12 max-w-[68ch] space-y-10">
-      {t.faq.items.map(item => (
+    <div class="mt-12 max-w-[68ch] space-y-16">
+      {t.faq.sections.map(section => (
         <section>
-          <h2 class="text-xl font-medium tracking-tight">{item.q}</h2>
-          <p class="mt-3 text-ink-soft">{item.a}</p>
+          <h2 class="border-b border-line pb-3 text-2xl font-medium tracking-tight">{section.title}</h2>
+          <div class="mt-8 space-y-10">
+            {section.items.map(item => (
+              <div>
+                <h3 class="text-lg font-medium tracking-tight">{item.q}</h3>
+                <p class="mt-3 text-ink-soft">{item.a}</p>
+              </div>
+            ))}
+          </div>
         </section>
       ))}
     </div>
