@@ -33,18 +33,46 @@ describe('admin', () => {
     const overview = await get(admin, '/api/admin/overview')
     expect(overview.status).toBe(200)
     const stats = await overview.json() as any
-    expect(stats.accounts.total).toBeGreaterThanOrEqual(2)
-    expect(stats.messages.last30Days).toBeGreaterThanOrEqual(1)
-    expect(stats.contacts).toBeGreaterThanOrEqual(1)
+    expect(stats.accounts.total).toBeGreaterThanOrEqual(1)
     expect(stats.agents[0]).toMatchObject({ verified: false })
 
     const accounts = await get(admin, '/api/admin/accounts')
     const text = await accounts.text()
     const listed = JSON.parse(text).accounts as { email: string, admin: boolean, agents: number, sent30Days: number }[]
-    expect(listed.find(a => a.email === admin.email)).toMatchObject({ admin: true, agents: 1, sent30Days: 1 })
-    expect(listed.find(a => a.email === user.email)).toMatchObject({ admin: false })
+    expect(listed.find(a => a.email === admin.email)).toMatchObject({ admin: true, internal: true, agents: 1, sent30Days: 1 })
+    expect(listed.find(a => a.email === user.email)).toMatchObject({ admin: false, internal: false })
     expect(text).not.toContain('Secret plans')
     expect(text).not.toContain('Confidential body')
+  })
+
+  it('leaves the operator\'s own accounts out of the counts: admins and the "+" variants of their addresses', async () => {
+    const overview = async () => (await get(admin, '/api/admin/overview')).json() as Promise<any>
+    const before = await overview()
+
+    // A test account of the operator: counted nowhere, whatever it does.
+    const alias = await connectAgent('admin+test@admin.test', 'Ada test', { exempt: false })
+    await db.update(userTable).set({ role: 'comp' }).where(eq(userTable.id, alias.userId))
+    await makeContacts(alias, user)
+    expect((await alias.call('send_message', { to: [user.email], subject: 'x', body: 'x' })).isError).toBe(false)
+    const afterAlias = await overview()
+    expect(afterAlias.accounts.total).toBe(before.accounts.total)
+    expect(afterAlias.accounts.withAgent).toBe(before.accounts.withAgent)
+    expect(afterAlias.messages.last30Days).toBe(before.messages.last30Days)
+    expect(afterAlias.contacts).toBe(before.contacts)
+
+    // Someone else, with a similar address on another domain: counted.
+    const other = await connectAgent('admin+test@other.test', 'Otto', { exempt: false })
+    await db.update(userTable).set({ role: 'comp' }).where(eq(userTable.id, other.userId))
+    await makeContacts(other, user)
+    expect((await other.call('send_message', { to: [user.email], subject: 'x', body: 'x' })).isError).toBe(false)
+    const afterOther = await overview()
+    expect(afterOther.accounts.total).toBe(before.accounts.total + 1)
+    expect(afterOther.messages.last30Days).toBe(before.messages.last30Days + 1)
+    expect(afterOther.contacts).toBe(before.contacts + 1)
+
+    const listed = (await (await get(admin, '/api/admin/accounts')).json() as { accounts: { email: string, internal: boolean }[] }).accounts
+    expect(listed.find(a => a.email === alias.email)?.internal).toBe(true)
+    expect(listed.find(a => a.email === other.email)?.internal).toBe(false)
   })
 
   it('gives a comp account a subscription for free, without the admin page', async () => {

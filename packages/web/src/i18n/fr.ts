@@ -370,6 +370,8 @@ const fr: Messages = {
     agentsDescription: 'Comptes par client, selon l\'hôte de ses métadonnées (vérifié) ou de son adresse de retour.',
     unverified: 'non vérifié',
     comp: 'Offert',
+    internal: 'Interne',
+    excluded: 'Vos propres comptes sont exclus de tous les chiffres : les admins, et les variantes + de leurs adresses.',
     accountsCount: '{n} compte | {n} comptes',
     accountsTitle: 'Comptes',
     accountsDescription: 'Les 200 plus récents. Ce que les gens écrivent n\'apparaît jamais ici.',

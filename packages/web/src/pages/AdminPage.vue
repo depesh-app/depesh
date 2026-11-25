@@ -60,6 +60,9 @@ function scaled(buckets: { start: string, count: number }[]) {
           </CardContent>
         </Card>
       </div>
+      <p class="-mt-3 text-xs text-muted-foreground">
+        {{ t('admin.excluded') }}
+      </p>
 
       <div class="grid gap-3 md:grid-cols-2">
         <Card>
@@ -162,6 +165,9 @@ function scaled(buckets: { start: string, count: number }[]) {
                   </Badge>
                   <Badge v-else-if="account.comp" variant="outline">
                     {{ t('admin.comp') }}
+                  </Badge>
+                  <Badge v-if="account.internal && !account.admin" variant="outline">
+                    {{ t('admin.internal') }}
                   </Badge>
                 </p>
                 <p v-if="account.name" class="truncate text-muted-foreground">

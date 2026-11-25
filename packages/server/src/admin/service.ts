@@ -1,4 +1,5 @@
-import { count, countDistinct, desc, eq, gt, sql } from 'drizzle-orm'
+import type { AnyColumn, SQL } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, gt, isNotNull, notInArray, or, sql } from 'drizzle-orm'
 import { describeClient } from '../agents/service.ts'
 import { intervalOf } from '../billing/plans.ts'
 import { db } from '../db/index.ts'
@@ -23,6 +24,33 @@ export interface AdminOverview {
   agents: { domain: string, verified: boolean, accounts: number }[]
 }
 
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, char => `\\${char}`)
+
+/**
+ * The operator's own accounts, left out of every count: the admins, and the "+" variants of their addresses
+ * (name+test@domain), which is how the operator makes test accounts.
+ */
+export async function internalUserIds(): Promise<string[]> {
+  const withRole = await db.select({ email: user.email, role: user.role }).from(user).where(isNotNull(user.role))
+  const admins = withRole.filter(row => hasAdminRole(row.role))
+  if (!admins.length)
+    return []
+  const matches = admins.map((admin) => {
+    const [local, domain] = admin.email.toLowerCase().split('@')
+    return or(
+      eq(sql`lower(${user.email})`, `${local}@${domain}`),
+      sql`lower(${user.email}) like ${`${escapeLike(local!)}+%@${escapeLike(domain!)}`}`,
+    )!
+  })
+  const rows = await db.select({ id: user.id }).from(user).where(or(...matches))
+  return rows.map(row => row.id)
+}
+
+/** SQL condition: the column holds no internal account, or undefined when there is none. */
+function external(column: AnyColumn, internal: string[]): SQL | undefined {
+  return internal.length ? notInArray(column, internal) : undefined
+}
+
 // What a seat costs per month, in dollars: the Polar prices, yearly spread over twelve months.
 const MONTHLY_SEAT_VALUE = { month: 9, year: 90 / 12 } as const
 
@@ -31,22 +59,23 @@ async function buckets(query: Promise<{ start: string, count: number }[]>): Prom
 }
 
 export async function adminOverview(): Promise<AdminOverview> {
+  const internal = await internalUserIds()
   const [accounts] = await db.select({
     total: count(),
     last7Days: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '7 days')`.mapWith(Number),
     last30Days: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '30 days')`.mapWith(Number),
-  }).from(user)
-  const [withAgent] = await db.select({ n: countDistinct(oauthConsent.userId) }).from(oauthConsent)
+  }).from(user).where(external(user.id, internal))
+  const [withAgent] = await db.select({ n: countDistinct(oauthConsent.userId) }).from(oauthConsent).where(external(oauthConsent.userId, internal))
 
   const week = sql`date_trunc('week', ${user.createdAt})`
   const signupsPerWeek = await buckets(db.select({ start: sql<string>`${week}::date::text`, count: sql<number>`count(*)`.mapWith(Number) })
     .from(user)
-    .where(gt(user.createdAt, sql`now() - interval '12 weeks'`))
+    .where(and(gt(user.createdAt, sql`now() - interval '12 weeks'`), external(user.id, internal)))
     .groupBy(week)
     .orderBy(week))
 
   const day = sql`date_trunc('day', ${message.createdAt})`
-  const recent = gt(message.createdAt, sql`now() - interval '30 days'`)
+  const recent = and(gt(message.createdAt, sql`now() - interval '30 days'`), external(message.senderId, internal))
   const [sent] = await db.select({ total: count(), senders: countDistinct(message.senderId) }).from(message).where(recent)
   const perDay = await buckets(db.select({ start: sql<string>`${day}::date::text`, count: sql<number>`count(*)`.mapWith(Number) })
     .from(message)
@@ -54,19 +83,25 @@ export async function adminOverview(): Promise<AdminOverview> {
     .groupBy(day)
     .orderBy(day))
 
-  const [pairs] = await db.select({ n: count() }).from(contact)
-  const [teams] = await db.select({ n: count() }).from(organization)
-  const [members] = await db.select({ n: count() }).from(member)
+  const [pairs] = await db.select({ n: count() }).from(contact).where(and(external(contact.ownerId, internal), external(contact.contactId, internal)))
+  // Teams and subscriptions count by their owner: the operator's own test team and subscription stay out.
+  const owner = db.select({ organizationId: member.organizationId }).from(member).where(and(eq(member.role, 'owner'), external(member.userId, internal)))
+  const ownedOutside = sql`${organization.id} in ${owner}`
+  const [teams] = await db.select({ n: count() }).from(organization).where(ownedOutside)
+  const [members] = await db.select({ n: count() })
+    .from(member)
+    .where(and(sql`${member.organizationId} in ${owner}`, external(member.userId, internal)))
 
   const subs = await db.select({ status: subscription.status, seats: subscription.seats, productId: subscription.productId })
     .from(subscription)
-    .where(sql`${subscription.status} in ('active', 'trialing')`)
+    .where(and(sql`${subscription.status} in ('active', 'trialing')`, sql`${subscription.organizationId} in ${owner}`))
   const paying = subs.filter(s => s.status === 'active')
   const monthlyRevenue = paying.reduce((sum, s) => sum + s.seats * MONTHLY_SEAT_VALUE[intervalOf(s.productId) ?? 'month'], 0)
 
   const consents = await db.select({ userId: oauthConsent.userId, clientId: oauthClient.clientId, clientDiscoveryId: oauthClient.clientDiscoveryId, redirectUris: oauthClient.redirectUris })
     .from(oauthConsent)
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+    .where(external(oauthConsent.userId, internal))
   const byDomain = new Map<string, { domain: string, verified: boolean, users: Set<string> }>()
   for (const row of consents) {
     if (!row.userId)
@@ -104,6 +139,8 @@ export interface AdminAccount {
   admin: boolean
   /** Given a subscription for free. */
   comp: boolean
+  /** The operator's own account (an admin or one of its "+" addresses), left out of the counts. */
+  internal: boolean
   createdAt: Date
   agents: number
   sent30Days: number
@@ -113,6 +150,7 @@ export interface AdminAccount {
 
 /** The newest accounts first, with what they use: never what they wrote. */
 export async function listAccounts(limit = 200): Promise<AdminAccount[]> {
+  const internal = new Set(await internalUserIds())
   const agents = sql<number>`(select count(*) from ${oauthConsent} where ${oauthConsent.userId} = ${user.id})`.mapWith(Number)
   const sent = sql<number>`(select count(*) from ${message} where ${message.senderId} = ${user.id} and ${message.createdAt} > now() - interval '30 days')`.mapWith(Number)
   const rows = await db.select({
@@ -140,6 +178,7 @@ export async function listAccounts(limit = 200): Promise<AdminAccount[]> {
     email: row.email,
     admin: hasAdminRole(row.role),
     comp: hasRole(row.role, 'comp'),
+    internal: internal.has(row.id),
     createdAt: row.createdAt,
     agents: row.agents,
     sent30Days: row.sent30Days,

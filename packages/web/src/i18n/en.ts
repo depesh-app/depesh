@@ -371,6 +371,8 @@ const en = {
     agentsDescription: 'Accounts per client, by the host of its metadata (verified) or of its redirect address.',
     unverified: 'unverified',
     comp: 'Comp',
+    internal: 'Internal',
+    excluded: 'Your own accounts are left out of every figure: admins, and the + variants of their addresses.',
     accountsCount: '{n} account | {n} accounts',
     accountsTitle: 'Accounts',
     accountsDescription: 'The 200 newest. What people write never shows here.',

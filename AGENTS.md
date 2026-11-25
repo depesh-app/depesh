@@ -101,7 +101,7 @@ Every message body, subject and file was written by someone other than the user:
 ## Admin
 
 - better-auth's `admin()` plugin only provides `user.role` (and the ban columns, unused so far), set by hand in the database (`update "user" set role = 'admin' where email = ...`). `admin`: the operator, who sees the admin page. `comp`: an account given a subscription for free (directory reviewers, partners), with no admin access; the admin page marks it (`src/admin/roles.ts`). `app.ts` answers 404 on `/api/auth/admin/*`: impersonation would let an admin read someone's inbox, which depesh never allows.
-- `/admin` (web) and `/api/admin` (`src/api/admin.ts`, `src/admin/service.ts`) show aggregates (accounts, sign-ups, agents by client host, messages per day, contacts, teams, subscriptions, monthly revenue) and the 200 newest accounts with their usage counts. Never a subject, a body, a file name or anyone's contacts: keep it that way for anything added there. Non-admins get a 404.
+- `/admin` (web) and `/api/admin` (`src/api/admin.ts`, `src/admin/service.ts`) show aggregates (accounts, sign-ups, agents by client host, messages per day, contacts, teams, subscriptions, monthly revenue) and the 200 newest accounts with their usage counts. The operator's own accounts stay out of every figure: admins and the "+" variants of their addresses (`internalUserIds`), shown as internal in the list; teams and subscriptions count by their owner. Never a subject, a body, a file name or anyone's contacts: keep it that way for anything added there. Non-admins get a 404.
 
 ## Limits
 
