@@ -9,6 +9,7 @@ export const routes = {
   faq: { en: '/faq', fr: '/fr/faq' },
   pricing: { en: '/pricing', fr: '/fr/tarifs' },
   terms: { en: '/terms', fr: '/fr/conditions' },
+  help: { en: '/help', fr: '/fr/aide' },
 } as const
 
 export type Page = keyof typeof routes

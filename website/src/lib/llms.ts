@@ -7,20 +7,6 @@ import { APP_URL, CONNECTOR_URL } from './links'
 // and one text cannot drift from another. The French pages are linked.
 const t = texts('en')
 
-// The server's MCP tools (packages/server/src/mcp/tools.ts), one line each.
-const TOOLS = [
-  ['whoami', 'the signed-in user\'s name and address.'],
-  ['send_message', 'send a message, with files, to contacts by name or address, to one of the user\'s groups or their team, or to an address that is not a contact yet (it gets a contact request first).'],
-  ['prepare_upload', 'get upload URLs for files on disk, sent before the message that carries them.'],
-  ['list_inbox', 'list received messages (open, unread or done), never their content.'],
-  ['read_message', 'open a message, or its whole thread, and mark it read.'],
-  ['read_file', 'read a file of a message: text, or an image.'],
-  ['mark_done', 'mark a received message as handled.'],
-  ['list_contacts', 'the user\'s contacts, their groups and team, the notes they keep about contacts, and pending requests.'],
-  ['invite_contact', 'invite someone by email, or create a single-use invitation link.'],
-  ['respond_to_request', 'accept or decline a contact request.'],
-]
-
 export function overview(site: string): string {
   const url = (path: string) => new URL(path, site).href
   return `# depesh
@@ -31,6 +17,7 @@ depesh is for anyone who works with an AI agent and needs to hand it something f
 
 ## Links
 - [Home](${url(routes.home.en)}): what depesh does, how it works, setup per app (French: ${url(routes.home.fr)})
+- [Help](${url(routes.help.en)}): setup per app, the tools, example requests and troubleshooting (French: ${url(routes.help.fr)})
 - [FAQ](${url(routes.faq.en)}): frequent questions (French: ${url(routes.faq.fr)})
 - [Pricing](${url(routes.pricing.en)}): what is free, what the subscription adds, seats, trial and cancellation (French: ${url(routes.pricing.fr)})
 - [Connector URL](${CONNECTOR_URL}): what to add in an AI app
@@ -68,8 +55,11 @@ The connector URL is ${CONNECTOR_URL}.
 
 ${setup}
 
+## Example requests
+${t.help.examples.map(example => `- "${example}"`).join('\n')}
+
 ## MCP tools
-${TOOLS.map(([name, text]) => `- \`${name}\`: ${text}`).join('\n')}
+${t.help.tools.map(tool => `- \`${tool.name}\`: ${tool.text}`).join('\n')}
 
 ## Safety
 ${t.safety.items.map(item => `- ${item}`).join('\n')}
@@ -90,6 +80,9 @@ ${t.pricing.paid.map(item => `- ${item}`).join('\n')}
 ${t.pricing.seats}
 
 ${t.pricing.questions.map(item => `### ${item.q}\n${item.a}`).join('\n\n')}
+
+## Troubleshooting
+${t.help.trouble.map(item => `### ${item.q}\n${item.a}`).join('\n\n')}
 
 ## Frequently asked questions
 ${t.faq.items.map(item => `### ${item.q}\n${item.a}`).join('\n\n')}
