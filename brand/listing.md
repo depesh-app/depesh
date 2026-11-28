@@ -107,7 +107,7 @@ hi@depesh.app and we enable sending on your account."
 | MCP Registry | `mcp-publisher login http --domain depesh.app`, then `mcp-publisher publish` from the repo root | listed, 1.0.0 (2026-11-25) |
 | Glama connectors | Picks up the MCP Registry. Claimed by DNS (`_glama-claim.depesh.app` TXT record, keep it), test profile connected by OAuth with an internal "+glama" account | listed, TDQS A (2026-11-28) |
 | awesome-remote-mcp-servers | PR in Communication, entry below (star the repo first, and the Glama badge must resolve) | PR #6360 open, checks passed |
-| Claude connectors directory | https://claude.ai/directory/manage, Submit new, MCP connector | to do |
+| Claude connectors directory | https://claude.ai/directory/manage, Submit new, MCP connector (from the operator's personal Claude account, CIMD, slug `depesh`) | submitted 2026-11-28, in review |
 | PulseMCP | Imports the MCP Registry | to check |
 | mcp.so | Submit form | to do |
 | Smithery | External remote server listing | to do |
