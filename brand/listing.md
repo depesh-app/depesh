@@ -112,6 +112,8 @@ hi@depesh.app and we enable sending on your account."
 | mcp.so | Submit form | to do |
 | Smithery | External remote server listing | to do |
 
+Once a listing is public, add its URL to `PROFILES` in `website/src/lib/schema.ts` (the `sameAs` of the home page's JSON-LD).
+
 awesome-remote-mcp-servers entry:
 
 ```markdown

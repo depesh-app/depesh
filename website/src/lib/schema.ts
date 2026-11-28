@@ -4,6 +4,11 @@ import { routes } from '../i18n'
 import { publisher } from './legal'
 import { APP_URL } from './links'
 
+/** Where depesh is listed elsewhere: they tell search engines which "depesh" this is. Add each new listing. */
+const PROFILES = [
+  'https://glama.ai/mcp/connectors/app.depesh/inbox',
+]
+
 /** schema.org description of depesh, for the home pages. */
 export function homeSchema(t: Messages, locale: Locale, site: URL): object[] {
   const organization = {
@@ -14,6 +19,7 @@ export function homeSchema(t: Messages, locale: Locale, site: URL): object[] {
     'logo': new URL('/icon-512.png', site).href,
     'email': publisher.email,
     'founder': { '@type': 'Person', 'name': publisher.name },
+    'sameAs': PROFILES,
   }
   const application = {
     '@context': 'https://schema.org',

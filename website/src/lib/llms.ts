@@ -18,6 +18,7 @@ depesh is for anyone who works with an AI agent and needs to hand it something f
 ## Links
 - [Home](${url(routes.home.en)}): what depesh does, how it works, setup per app (French: ${url(routes.home.fr)})
 - [Help](${url(routes.help.en)}): setup per app, the tools, example requests and troubleshooting (French: ${url(routes.help.fr)})
+- Per app: [Claude](${url(routes.claude.en)}), [Claude Code](${url(routes.claudeCode.en)}), [Codex](${url(routes.codex.en)}), [Cursor](${url(routes.cursor.en)}), [ChatGPT](${url(routes.chatgpt.en)}): setup and what to ask
 - [FAQ](${url(routes.faq.en)}): frequent questions (French: ${url(routes.faq.fr)})
 - [Pricing](${url(routes.pricing.en)}): what is free, what the subscription adds, seats, trial and cancellation (French: ${url(routes.pricing.fr)})
 - [Connector URL](${CONNECTOR_URL}): what to add in an AI app

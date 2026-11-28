@@ -10,6 +10,11 @@ export const routes = {
   pricing: { en: '/pricing', fr: '/fr/tarifs' },
   terms: { en: '/terms', fr: '/fr/conditions' },
   help: { en: '/help', fr: '/fr/aide' },
+  claude: { en: '/claude', fr: '/fr/claude' },
+  claudeCode: { en: '/claude-code', fr: '/fr/claude-code' },
+  codex: { en: '/codex', fr: '/fr/codex' },
+  cursor: { en: '/cursor', fr: '/fr/cursor' },
+  chatgpt: { en: '/chatgpt', fr: '/fr/chatgpt' },
 } as const
 
 export type Page = keyof typeof routes
