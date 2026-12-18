@@ -43,6 +43,7 @@ A message could otherwise get an agent to cut the user off, give an attacker the
 - Every read checks `expires_at` itself: the purge only frees space, so a late run never shows expired data.
 - Periodic work is a script run by a cron (`scripts/purge.ts` hourly, `scripts/notify.ts` every minute), never a `setInterval` in the server.
 - Billing checks are on the server (`requireCovered` in `src/billing/service.ts`); refusals carry `subscription_required` and the settings URL so agents can tell their user. Admin and `comp` accounts (`user.role`) need no subscription; the integration tests' agents are admins unless a test says otherwise.
+- Keep Polar's `experimental_organizationSync` off: depesh already maps teams to subscriptions and counts seats itself, and the sync would create a second Polar customer per team and risk double billing. The Polar access token needs `checkouts:write`, `customer_sessions:write`, `subscriptions:read`/`write` and `members:read`.
 - Limits live in `REQUEST_RULES`, `GROUP_RULES`, `TEAM_RULES`, `LIMITS` and `FILE_LIMITS`. Groups and teams are capped at the recipient limit so they always fit in one message.
 
 ## Keep in step
