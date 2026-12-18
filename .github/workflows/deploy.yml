@@ -11,6 +11,12 @@ on:
         description: Build and deploy the website (depesh.app)
         type: boolean
         default: false
+  # A `release: x.y.z` commit ships both, once Release has published its self-host image.
+  workflow_run:
+    workflows:
+      - Release
+    types:
+      - completed
 
 permissions:
   contents: read
@@ -20,12 +26,56 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      deploy_server: ${{ steps.target.outputs.deploy_server }}
+      deploy_website: ${{ steps.target.outputs.deploy_website }}
+    steps:
+      - name: Resolve what to deploy
+        id: target
+        env:
+          DEPLOY_SERVER: ${{ inputs.deploy_server }}
+          DEPLOY_WEBSITE: ${{ inputs.deploy_website }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ]; then
+            {
+              echo "sha=$GITHUB_SHA"
+              echo "deploy_server=$DEPLOY_SERVER"
+              echo "deploy_website=$DEPLOY_WEBSITE"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A manual Release run on any commit must not deploy it.
+          subject="${HEAD_COMMIT_MESSAGE%%$'\n'*}"
+          if [[ ! "$subject" =~ ^release:\ [0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Not a release commit, nothing to deploy."
+            echo "deploy_server=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_website=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "sha=$HEAD_SHA"
+            echo "deploy_server=true"
+            echo "deploy_website=true"
+          } >> "$GITHUB_OUTPUT"
+
   build-server:
-    if: ${{ inputs.deploy_server }}
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.deploy_server == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -45,12 +95,12 @@ jobs:
           provenance: false
           tags: |
             ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.SERVER_IMAGE }}:latest
-            ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.SERVER_IMAGE }}:${{ github.sha }}
+            ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.SERVER_IMAGE }}:${{ needs.prepare.outputs.sha }}
           # The image also builds the web app: its error reports, source maps and audience go to Sonar.
           build-args: |
             VITE_SENTRY_DSN=${{ vars.WEB_SENTRY_DSN }}
             VITE_SONAR_WEBSITE_ID=30fdb5d0-5392-4d56-8428-6054fec5dca4
-            VITE_SENTRY_RELEASE=${{ github.sha }}
+            VITE_SENTRY_RELEASE=${{ needs.prepare.outputs.sha }}
             SENTRY_URL=${{ vars.SENTRY_URL }}
             SENTRY_ORG=${{ vars.SENTRY_ORG }}
             SENTRY_PROJECT=${{ vars.WEB_SENTRY_PROJECT }}
@@ -58,8 +108,8 @@ jobs:
             sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
 
   deploy-server:
-    needs: [build-server]
-    if: ${{ !cancelled() && inputs.deploy_server && needs.build-server.result == 'success' }}
+    needs: [prepare, build-server]
+    if: ${{ !cancelled() && needs.build-server.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -68,12 +118,13 @@ jobs:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_SERVER_COMPOSE_ID }}
+          SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
           jq -n \
             --arg composeId "$DOKPLOY_COMPOSE_ID" \
             --arg title "Deploy depesh server" \
-            --arg description "GitHub Actions run $GITHUB_RUN_NUMBER: $GITHUB_SHA" \
+            --arg description "GitHub Actions run $GITHUB_RUN_NUMBER: $SHA" \
             '{ composeId: $composeId, title: $title, description: $description }' \
           | curl -fsSL -X POST "$DOKPLOY_URL/api/compose.deploy" \
             -H "Content-Type: application/json" \
@@ -81,11 +132,14 @@ jobs:
             --data @-
 
   build-website:
-    if: ${{ inputs.deploy_website }}
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.deploy_website == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -105,12 +159,12 @@ jobs:
           provenance: false
           tags: |
             ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.WEBSITE_IMAGE }}:latest
-            ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.WEBSITE_IMAGE }}:${{ github.sha }}
+            ${{ secrets.DOCKER_REGISTRY }}/${{ secrets.WEBSITE_IMAGE }}:${{ needs.prepare.outputs.sha }}
 
   # Static and independent of the server: deployed as soon as its image is pushed.
   deploy-website:
-    needs: [build-website]
-    if: ${{ !cancelled() && inputs.deploy_website && needs.build-website.result == 'success' }}
+    needs: [prepare, build-website]
+    if: ${{ !cancelled() && needs.build-website.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -119,12 +173,13 @@ jobs:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_WEBSITE_COMPOSE_ID }}
+          SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
           jq -n \
             --arg composeId "$DOKPLOY_COMPOSE_ID" \
             --arg title "Deploy depesh website" \
-            --arg description "GitHub Actions run $GITHUB_RUN_NUMBER: $GITHUB_SHA" \
+            --arg description "GitHub Actions run $GITHUB_RUN_NUMBER: $SHA" \
             '{ composeId: $composeId, title: $title, description: $description }' \
           | curl -fsSL -X POST "$DOKPLOY_URL/api/compose.deploy" \
             -H "Content-Type: application/json" \

@@ -85,3 +85,4 @@ pnpm notify            # notification mails
 - To try a connector locally, point the MCP client at `http://localhost:5185/mcp`.
 - Billing outside production uses the Polar sandbox: run `polar listen http://localhost:3400/api/auth/polar/webhooks` in a terminal, with `POLAR_WEBHOOK_SECRET` from `polar listen --print-secret`.
 - Astro's dev server backgrounds itself when run by an agent: the `dev` script sets `ASTRO_DEV_BACKGROUND=0` so portcall can keep it.
+- Releasing: bump `version` in the root `package.json` and push a commit with subject `release: x.y.z` to main. Once CI passes, `release.yml` publishes the self-host image (`ghcr.io/depesh-app/depesh:x.y.z` and `latest`) and the GitHub release, then `deploy.yml` deploys the server and the website. Other pushes deploy nothing; `deploy.yml` also runs by hand.
