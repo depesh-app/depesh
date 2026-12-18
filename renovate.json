@@ -1,0 +1,41 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "mode": "full",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "rangeStrategy": "bump",
+  "minimumReleaseAge": "1 day",
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 10,
+  "platformAutomerge": true,
+  "postUpdateOptions": ["pnpmDedupe"],
+  "lockFileMaintenance": { "enabled": true, "automerge": true },
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "automerge": true
+    },
+    {
+      "description": "better-auth packages pin better-call to an exact version, so bumping one alone splits @better-auth/core into two pnpm instances and every plugin endpoint drops out of InferAPI",
+      "groupName": "better-auth",
+      "matchSourceUrls": ["https://github.com/better-auth/better-auth"]
+    },
+    {
+      "description": "@polar-sh/better-auth peers on a specific @polar-sh/sdk major and imports its internal paths, so bumping either one alone breaks at runtime",
+      "groupName": "polar",
+      "matchPackageNames": ["@polar-sh/**"]
+    },
+    {
+      "description": "The official node image comes out hours after a Node release, so its update lands after the .node-version one, on the same branch and title, and Renovate refuses to automerge a title it already automerged. Its own group gives it its own branch and title",
+      "groupName": "node Docker image",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["node"]
+    }
+  ]
+}
