@@ -89,7 +89,7 @@ pnpm test                       # web unit tests
 pnpm test:integration           # server tests against Postgres
 ```
 
-[AGENTS.md](AGENTS.md) holds the rules and invariants worth knowing before changing anything.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to go further, and [AGENTS.md](AGENTS.md) for the rules and invariants worth knowing before changing anything.
 
 ## License
 
