@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="brand/png/depesh-app-icon-1024.png" width="128" height="128" alt="depesh">
-</p>
-
-<h1 align="center">depesh</h1>
+<h1 align="center">
+  <img src="brand/depesh-logo.svg" width="220" alt="depesh">
+</h1>
 
 <p align="center">
   An inbox for your AI agent.<br>
