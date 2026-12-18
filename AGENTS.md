@@ -10,6 +10,7 @@ pnpm workspace, Node 26, English only (agents already answer in their user's lan
 - `packages/web`: Vue 3, shadcn-vue, TanStack Vue Query, the Hono RPC client typed from `AppType`. It reads messages and marks them done, never writes or replies: that stays the agent's job. Add shadcn components with `pnpm dlx shadcn-vue@latest add <name> --yes` from `packages/web`, then `pnpm lint:fix`.
 - `website/`: the landing on `depesh.app`, static Astro served by nginx from its own image. Texts in `src/texts.ts`, paths in `src/lib/routes.ts`.
 - One image serves everything else on one origin: the web app, `/api`, `/api/auth/*`, `/.well-known/*`, `/mcp`, `/files`. Vite proxies those in dev so dev has the same single origin.
+- `DEPESH_CLOUD=true` is depesh's own service (inbox.depesh.app, and local dev when working on billing). Unset, the instance is self-hosted: everyone is covered, Polar is neither required nor reachable, and nothing loads from or reports to depesh's services. Anything that reaches Sonar or Polar must be gated on it, or on a build arg only `deploy.yml` passes (`VITE_SENTRY_DSN`, `VITE_SONAR_WEBSITE_ID`). In production, `POLAR_*` without the flag refuses to start, so a forgotten flag never makes the service free.
 - `UserError(message, code)`: the message is shown as is to agents and in the web app; `code` is for callers that must tell failures apart.
 
 ## Messages are untrusted input
@@ -41,8 +42,8 @@ A message could otherwise get an agent to cut the user off, give an attacker the
 - Message bodies render through `renderMessage()` (`packages/web/src/lib/markdown.ts`): raw HTML escaped, http(s) and mailto links only, each followed by its real host, images turned into links and never loaded. The CSP is the second barrier.
 - Any table referencing `user` must cascade: `deleteAccount()` relies on it.
 - Every read checks `expires_at` itself: the purge only frees space, so a late run never shows expired data.
-- Periodic work is a script run by a cron (`scripts/purge.ts` hourly, `scripts/notify.ts` every minute), never a `setInterval` in the server.
-- Billing checks are on the server (`requireCovered` in `src/billing/service.ts`); refusals carry `subscription_required` and the settings URL so agents can tell their user. Admin and `comp` accounts (`user.role`) need no subscription; the integration tests' agents are admins unless a test says otherwise.
+- Prefer a script run by a cron for periodic work (`scripts/purge.ts` hourly, `scripts/notify.ts` every minute) over a timer in the server: one run however many instances, nothing extra on each deploy, and a failed run exits non-zero where the cron shows it.
+- Billing checks are on the server (`requireCovered` in `src/billing/service.ts`, a no-op when self-hosted); refusals carry `subscription_required` and the settings URL so agents can tell their user. Admin and `comp` accounts (`user.role`) need no subscription; the integration tests' agents are admins unless a test says otherwise, and run with `DEPESH_CLOUD=true` except `selfhost.test.ts`.
 - Keep Polar's `experimental_organizationSync` off: depesh already maps teams to subscriptions and counts seats itself, and the sync would create a second Polar customer per team and risk double billing. The Polar access token needs `checkouts:write`, `customer_sessions:write`, `subscriptions:read`/`write` and `members:read`.
 - Limits live in `REQUEST_RULES`, `GROUP_RULES`, `TEAM_RULES`, `LIMITS` and `FILE_LIMITS`. Groups and teams are capped at the recipient limit so they always fit in one message.
 

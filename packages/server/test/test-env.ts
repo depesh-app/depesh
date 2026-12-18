@@ -29,6 +29,8 @@ export const TEST_ENV: Record<keyof Env, string> = {
   S3_SECRET_ACCESS_KEY: '',
   SENTRY_DSN: '',
   // Never called in tests: webhooks are signed here, and checkout stops before Polar.
+  // The billing tests need the cloud; selfhost.test.ts turns it off.
+  DEPESH_CLOUD: 'true',
   POLAR_ACCESS_TOKEN: 'polar_test_token',
   POLAR_WEBHOOK_SECRET: 'polar-test-webhook-secret',
   POLAR_SERVER: 'sandbox',

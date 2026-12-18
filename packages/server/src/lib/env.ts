@@ -36,8 +36,10 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional().transform(v => v || undefined),
   // DSN of the "depesh-backend" project in Sonar (Sentry-compatible). Unset: no error reports.
   SENTRY_DSN: z.string().optional().transform(v => v || undefined),
-  // Billing through Polar (sandbox outside production). Without a token, nobody can subscribe: only accounts marked
-  // billing_exempt can send beyond replies.
+  // depesh's own service (inbox.depesh.app): subscriptions through Polar, and the tracker. Off for a self-hosted
+  // instance, where everyone can send and nothing reaches depesh's own services.
+  DEPESH_CLOUD: z.enum(['true', 'false', '']).optional().transform(v => v === 'true'),
+  // Billing through Polar, cloud only (sandbox outside production).
   POLAR_ACCESS_TOKEN: z.string().optional().transform(v => v || undefined),
   POLAR_WEBHOOK_SECRET: z.string().optional().transform(v => v || undefined),
   POLAR_SERVER: z.enum(['sandbox', 'production']).optional().transform(v => v ?? 'sandbox'),
@@ -50,9 +52,14 @@ const envSchema = z.object({
     path: ['SMTP_HOST'],
   })
 
-  .refine(value => value.NODE_ENV !== 'production' || Boolean(value.POLAR_ACCESS_TOKEN && value.POLAR_WEBHOOK_SECRET && value.POLAR_PRODUCT_MONTHLY && value.POLAR_PRODUCT_YEARLY && value.POLAR_SERVER === 'production'), {
-    message: 'POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_MONTHLY, POLAR_PRODUCT_YEARLY and POLAR_SERVER=production are required in production',
+  .refine(value => value.NODE_ENV !== 'production' || !value.DEPESH_CLOUD || Boolean(value.POLAR_ACCESS_TOKEN && value.POLAR_WEBHOOK_SECRET && value.POLAR_PRODUCT_MONTHLY && value.POLAR_PRODUCT_YEARLY && value.POLAR_SERVER === 'production'), {
+    message: 'POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_MONTHLY, POLAR_PRODUCT_YEARLY and POLAR_SERVER=production are required with DEPESH_CLOUD in production',
     path: ['POLAR_ACCESS_TOKEN'],
+  })
+  // A production with Polar set but the flag forgotten would quietly let everyone send for free.
+  .refine(value => value.NODE_ENV !== 'production' || value.DEPESH_CLOUD || !value.POLAR_ACCESS_TOKEN, {
+    message: 'POLAR_ACCESS_TOKEN is set without DEPESH_CLOUD=true: set it, or remove POLAR_* on a self-hosted instance',
+    path: ['DEPESH_CLOUD'],
   })
 
 export type Env = z.input<typeof envSchema>

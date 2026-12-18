@@ -4,7 +4,7 @@ import { env } from '../lib/env.ts'
 import { logger } from '../lib/logger.ts'
 import { syncCustomerState } from './sync.ts'
 
-export const polarClient = env.POLAR_ACCESS_TOKEN
+export const polarClient = env.DEPESH_CLOUD && env.POLAR_ACCESS_TOKEN
   ? createPolarCore({ accessToken: env.POLAR_ACCESS_TOKEN, environment: env.POLAR_SERVER })
   : null
 

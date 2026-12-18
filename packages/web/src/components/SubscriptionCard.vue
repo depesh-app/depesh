@@ -87,7 +87,8 @@ watch(() => billing.value?.covered, (covered) => {
 </script>
 
 <template>
-  <Card id="subscription" class="scroll-mt-6">
+  <!-- A self-hosted instance sells nothing: no card. -->
+  <Card v-if="error || billing?.enabled" id="subscription" class="scroll-mt-6">
     <CardHeader>
       <CardTitle class="flex items-center gap-2">
         Subscription

@@ -30,6 +30,8 @@ export interface SubscriptionView {
 }
 
 export interface Coverage {
+  /** Whether this instance sells subscriptions: off on a self-hosted one, where everyone is covered. */
+  enabled: boolean
   /** Whether the user can send beyond replies and to themselves. */
   covered: boolean
   /** An admin or comp account, which needs no subscription. */
@@ -52,7 +54,7 @@ export async function coverageOf(userId: string): Promise<Coverage> {
   const exempt = await needsNoSubscription(userId)
   const team = await teamOf(userId)
   if (!team)
-    return { covered: exempt, exempt, team: null, subscription: null, members: 0, pendingInvitations: 0 }
+    return { enabled: env.DEPESH_CLOUD, covered: exempt || !env.DEPESH_CLOUD, exempt, team: null, subscription: null, members: 0, pendingInvitations: 0 }
 
   const roster = await db.select({ userId: member.userId, role: member.role, name: user.name, email: user.email })
     .from(member)
@@ -67,9 +69,10 @@ export async function coverageOf(userId: string): Promise<Coverage> {
     ? { status: sub.status, interval: intervalOf(sub.productId), seats: sub.seats, currentPeriodEnd: sub.currentPeriodEnd, trialEnd: sub.trialEnd, cancelAtPeriodEnd: sub.cancelAtPeriodEnd }
     : null
   const rank = roster.findIndex(m => m.userId === userId)
-  const covered = exempt || (isLive(view, new Date()) && rank >= 0 && rank < view!.seats)
+  const covered = !env.DEPESH_CLOUD || exempt || (isLive(view, new Date()) && rank >= 0 && rank < view!.seats)
   const owner = roster.find(m => m.role === 'owner') ?? roster[0]!
   return {
+    enabled: env.DEPESH_CLOUD,
     covered,
     exempt,
     team: { ...team, owner: { name: owner.name, email: owner.email } },
@@ -94,6 +97,8 @@ export async function requireCovered(userId: string, action: string): Promise<vo
 
 /** Whether the owner's team can take one more person: members and pending invitations both hold a seat. */
 export async function requireFreeSeat(userId: string): Promise<void> {
+  if (!env.DEPESH_CLOUD)
+    return
   const coverage = await coverageOf(userId)
   if (coverage.exempt && !isLive(coverage.subscription, new Date()))
     return

@@ -229,7 +229,7 @@ function confirmAction(): void {
               Add seats
             </RouterLink>
           </p>
-          <p v-else-if="billing && !billing.exempt" class="text-sm text-muted-foreground">
+          <p v-else-if="billing?.enabled && !billing.exempt" class="text-sm text-muted-foreground">
             Inviting people takes a subscription, with a seat for each.
             <RouterLink :to="{ name: 'settings', hash: '#subscription' }" class="underline underline-offset-4">
               See the subscription

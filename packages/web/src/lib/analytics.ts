@@ -1,11 +1,12 @@
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router'
 
-// Audience measurement with Sonar's tracker (Umami's API), production only, without cookies or identity.
+// Audience measurement with Sonar's tracker (Umami's API), without cookies or identity. Only depesh's own build passes
+// the site id: a self-hosted image loads nothing.
 // Several addresses here are secrets or identifiers (invitation tokens, message ids, unsubscribe and deletion
 // tokens, OAuth parameters): nothing is sent with the real address. Page views and events carry the route's pattern
 // ("/invite/:token") instead, and only an external referrer is kept. Never use data-umami-event attributes in the
 // app: the tracker would send them with the address the page was loaded at.
-const WEBSITE_ID = '30fdb5d0-5392-4d56-8428-6054fec5dca4'
+const WEBSITE_ID = import.meta.env.VITE_SONAR_WEBSITE_ID as string | undefined
 const SCRIPT_URL = 'https://sonar.jorisgallot.dev/script.js'
 
 type EventData = Record<string, string>
@@ -52,7 +53,7 @@ export function track(name: string, data?: EventData): void {
 }
 
 export function initAnalytics(app: Router): void {
-  if (!import.meta.env.PROD)
+  if (!import.meta.env.PROD || !WEBSITE_ID)
     return
   router = app
   const script = document.createElement('script')

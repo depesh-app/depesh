@@ -33,8 +33,9 @@ const openIdConfigMetadata = oauthProviderOpenIdConfigMetadata(auth, { headers: 
 
 // The web app reports its errors to Sonar, the same instance as the server's DSN.
 const sonarOrigin = env.SENTRY_DSN ? [new URL(env.SENTRY_DSN).origin] : []
-// Audience measurement (packages/web/src/lib/analytics.ts): Sonar serves the tracker and takes its events.
-const ANALYTICS_ORIGIN = 'https://sonar.jorisgallot.dev'
+// Audience measurement on depesh's own service (packages/web/src/lib/analytics.ts): Sonar serves the tracker and
+// takes its events. A self-hosted instance loads nothing from it.
+const analyticsOrigin = env.DEPESH_CLOUD ? ['https://sonar.jorisgallot.dev'] : []
 
 export const app = new Hono()
   .use(contextStorage())
@@ -51,11 +52,11 @@ export const app = new Hono()
     // The SPA only talks to its own origin; inline styles come from Vue bindings and Reka UI positioning.
     contentSecurityPolicy: {
       defaultSrc: ['\'self\''],
-      scriptSrc: ['\'self\'', ANALYTICS_ORIGIN],
+      scriptSrc: ['\'self\'', ...analyticsOrigin],
       styleSrc: ['\'self\'', '\'unsafe-inline\''],
       imgSrc: ['\'self\'', 'data:'],
       fontSrc: ['\'self\''],
-      connectSrc: [...new Set(['\'self\'', ...sonarOrigin, ANALYTICS_ORIGIN])],
+      connectSrc: [...new Set(['\'self\'', ...sonarOrigin, ...analyticsOrigin])],
       frameAncestors: ['\'none\''],
       baseUri: ['\'self\''],
       // The consent form posts, then the browser follows the redirect to the MCP client's callback.

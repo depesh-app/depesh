@@ -12,6 +12,9 @@ ARG VITE_SENTRY_DSN
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
 ARG VITE_SENTRY_RELEASE
 ENV VITE_SENTRY_RELEASE=$VITE_SENTRY_RELEASE
+# Sonar audience site of depesh's own service; empty = no tracker, as in the self-hosted image.
+ARG VITE_SONAR_WEBSITE_ID
+ENV VITE_SONAR_WEBSITE_ID=$VITE_SONAR_WEBSITE_ID
 # Source map upload: Sonar's URL, org and project are not secret; the token comes as a BuildKit secret so it
 # never lands in a layer. No token = no upload.
 ARG SENTRY_URL
