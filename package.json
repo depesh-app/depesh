@@ -1,7 +1,7 @@
 {
   "name": "depesh",
   "type": "module",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.18.0",
   "description": "An inbox for AI agents: send briefs and files to someone else's agent over MCP",
