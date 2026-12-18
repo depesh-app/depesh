@@ -2,18 +2,23 @@
 import type { Interval } from '@/lib/billing'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { currentLocale, formatLongDay } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { fetchBilling, formatPrice, openPortal, SEAT_PRICES, startCheckout } from '@/lib/billing'
+import { formatLongDay } from '@/lib/format'
 
-const { t } = useI18n()
+const INTERVAL_LABELS: Record<Interval, string> = { year: 'Yearly', month: 'Monthly' }
+
+const PRICE_LINES: Record<Interval, (price: string) => string> = {
+  year: price => `${price} per person per year, two months free`,
+  month: price => `${price} per person per month`,
+}
+
 const route = useRoute()
 const queryClient = useQueryClient()
 
@@ -33,7 +38,7 @@ const live = computed(() => {
 const isOwner = computed(() => !billing.value?.team || billing.value.team.role === 'owner')
 const minimumSeats = computed(() => Math.max(1, (billing.value?.members ?? 0) + (billing.value?.pendingInvitations ?? 0)))
 
-const termsUrl = computed(() => currentLocale() === 'fr' ? 'https://depesh.app/fr/conditions' : 'https://depesh.app/terms')
+const TERMS_URL = 'https://depesh.app/terms'
 
 const interval = ref<Interval>('year')
 const seats = ref(1)
@@ -58,12 +63,13 @@ const statusLine = computed(() => {
   const sub = billing.value?.subscription
   if (!sub || !live.value)
     return ''
-  const plan = t(`billing.plan.${sub.interval ?? 'other'}`, { seats: sub.seats }, sub.seats)
+  const count = sub.seats === 1 ? '1 seat' : `${sub.seats} seats`
+  const plan = sub.interval ? `${INTERVAL_LABELS[sub.interval]}, ${count}` : count
   if (sub.status === 'trialing' && sub.trialEnd)
-    return `${plan} · ${t('billing.trialUntil', { day: formatLongDay(sub.trialEnd) })}`
+    return `${plan} · trial until ${formatLongDay(sub.trialEnd)}`
   if (sub.cancelAtPeriodEnd && sub.currentPeriodEnd)
-    return `${plan} · ${t('billing.endsOn', { day: formatLongDay(sub.currentPeriodEnd) })}`
-  return sub.currentPeriodEnd ? `${plan} · ${t('billing.renewsOn', { day: formatLongDay(sub.currentPeriodEnd) })}` : plan
+    return `${plan} · ends on ${formatLongDay(sub.currentPeriodEnd)}`
+  return sub.currentPeriodEnd ? `${plan} · renews on ${formatLongDay(sub.currentPeriodEnd)}` : plan
 })
 
 // Links from agents and the inbox point at #subscription: the card only exists once the page has loaded.
@@ -84,23 +90,23 @@ watch(() => billing.value?.covered, (covered) => {
   <Card id="subscription" class="scroll-mt-6">
     <CardHeader>
       <CardTitle class="flex items-center gap-2">
-        {{ t('billing.title') }}
+        Subscription
         <Badge v-if="billing?.subscription?.status === 'trialing'" variant="secondary">
-          {{ t('billing.trial') }}
+          Trial
         </Badge>
       </CardTitle>
       <CardDescription v-if="billing">
         <template v-if="billing.exempt">
-          {{ t('billing.exempt') }}
+          Your account needs no subscription: your agent can write to anyone.
         </template>
         <template v-else-if="billing.covered && billing.team && billing.team.role !== 'owner'">
-          {{ t('billing.coveredByTeam', { team: billing.team.name, owner: billing.team.owner.name || billing.team.owner.email }) }}
+          You are covered by the subscription of {{ billing.team.name }}, which {{ billing.team.owner.name || billing.team.owner.email }} manages.
         </template>
         <template v-else-if="billing.covered">
-          {{ t('billing.covered') }}
+          Your agent can write to anyone, add contacts, and use groups and your team.
         </template>
         <template v-else>
-          {{ t('billing.free') }}
+          Without a subscription, your agent reads your inbox, replies to the people in a thread and writes to you. With one, it can write to anyone, add contacts, and use groups and teams.
         </template>
       </CardDescription>
     </CardHeader>
@@ -109,7 +115,7 @@ watch(() => billing.value?.covered, (covered) => {
         {{ error.message }}
       </p>
       <p v-if="justPaid && billing && !billing.covered" class="text-sm text-muted-foreground">
-        {{ t('billing.confirming') }}
+        Payment received. Your subscription shows here as soon as Polar confirms it.
       </p>
 
       <template v-if="billing && !billing.exempt">
@@ -119,15 +125,15 @@ watch(() => billing.value?.covered, (covered) => {
             {{ statusLine }}
           </p>
           <p class="text-sm text-muted-foreground">
-            {{ t('billing.seatsUsed', { used: billing.members + billing.pendingInvitations, seats: billing.subscription!.seats }) }}
+            Seats used: {{ billing.members + billing.pendingInvitations }} of {{ billing.subscription!.seats }}, counting pending invitations.
           </p>
           <div class="flex flex-wrap gap-2">
             <Button size="sm" :disabled="portal.isPending.value" @click="portal.mutate()">
-              {{ t('billing.manage') }}
+              Manage billing
             </Button>
             <Button as-child size="sm" variant="outline">
               <RouterLink :to="{ name: 'team' }">
-                {{ t('billing.inviteTeam') }}
+                Invite to the team
               </RouterLink>
             </Button>
           </div>
@@ -138,13 +144,18 @@ watch(() => billing.value?.covered, (covered) => {
 
         <!-- A member the team's subscription does not cover: only the owner can change that. -->
         <p v-else-if="!billing.covered && billing.team && billing.team.role !== 'owner'" class="text-sm text-muted-foreground">
-          {{ t(live ? 'billing.noSeat' : 'billing.teamUnpaid', { team: billing.team.name, owner: billing.team.owner.name || billing.team.owner.email }) }}
+          <template v-if="live">
+            The subscription of {{ billing.team.name }} has no seat left for you. Ask {{ billing.team.owner.name || billing.team.owner.email }} to add one.
+          </template>
+          <template v-else>
+            {{ billing.team.name }} has no subscription running. Ask {{ billing.team.owner.name || billing.team.owner.email }}, who manages it.
+          </template>
         </p>
 
         <form v-else-if="!billing.covered" class="space-y-4" @submit.prevent="checkout.mutate()">
           <fieldset class="grid gap-2 sm:grid-cols-2">
             <legend class="sr-only">
-              {{ t('billing.intervalLabel') }}
+              Billing period
             </legend>
             <label
               v-for="option in (['year', 'month'] as const)"
@@ -152,30 +163,26 @@ watch(() => billing.value?.covered, (covered) => {
               class="flex cursor-pointer flex-col gap-0.5 rounded-md border px-3 py-2.5 text-sm has-[:checked]:border-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
             >
               <input v-model="interval" type="radio" name="interval" :value="option" class="sr-only">
-              <span class="font-medium">{{ t(`billing.interval.${option}`) }}</span>
-              <span class="text-muted-foreground">{{ t(`billing.price.${option}`, { price: formatPrice(SEAT_PRICES[option]) }) }}</span>
+              <span class="font-medium">{{ INTERVAL_LABELS[option] }}</span>
+              <span class="text-muted-foreground">{{ PRICE_LINES[option](formatPrice(SEAT_PRICES[option])) }}</span>
             </label>
           </fieldset>
           <div class="space-y-2">
-            <Label for="billing-seats">{{ t('billing.seatsLabel') }}</Label>
+            <Label for="billing-seats">Seats</Label>
             <Input id="billing-seats" v-model.number="seats" type="number" :min="minimumSeats" max="1000" class="w-28" />
             <p class="text-xs text-muted-foreground">
-              {{ t('billing.seatsHelp', { total: formatPrice(SEAT_PRICES[interval] * Math.max(minimumSeats, seats || 1)) }) }}
+              One per person in your team, you included. {{ formatPrice(SEAT_PRICES[interval] * Math.max(minimumSeats, seats || 1)) }} in all, before taxes. You can change it later.
             </p>
           </div>
           <p v-if="checkout.error.value" class="text-sm text-destructive">
             {{ checkout.error.value.message }}
           </p>
           <Button type="submit" :disabled="checkout.isPending.value">
-            {{ t('billing.startTrial') }}
+            Start the 14-day trial
           </Button>
           <p class="text-xs text-muted-foreground">
-            {{ t('billing.trialNote') }}
-            <i18n-t keypath="billing.acceptTerms" tag="span">
-              <template #terms>
-                <a :href="termsUrl" target="_blank" rel="noopener" class="underline underline-offset-4">{{ t('billing.terms') }}</a>
-              </template>
-            </i18n-t>
+            Polar handles the payment. A card is asked up front and charged when the trial ends; cancel any time before from the billing portal.
+            Starting the trial means you accept the <a :href="TERMS_URL" target="_blank" rel="noopener" class="underline underline-offset-4">terms of service</a>.
           </p>
         </form>
       </template>

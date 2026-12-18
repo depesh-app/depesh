@@ -1,20 +1,13 @@
 ---
-import type { Locale } from '../i18n'
-import { texts } from '../i18n'
 import Base from '../layouts/Base.astro'
 import { SUBSCRIBE_URL } from '../lib/links'
 import { pricingSchema } from '../lib/schema'
+import { t } from '../texts'
 
-interface Props {
-  locale: Locale
-}
-
-const { locale } = Astro.props
-const t = texts(locale)
 const p = t.pricing
 ---
 
-<Base locale={locale} page="pricing" title={`${p.title} | depesh`} description={p.description} jsonLd={pricingSchema(t, locale, Astro.site!)}>
+<Base page="pricing" title={`${p.title} | depesh`} description={p.description} jsonLd={pricingSchema(Astro.site!)}>
   <main class="pt-10 lg:pt-16">
     <h1 class="display max-w-[16ch]">{p.heading}</h1>
     <p class="mt-6 max-w-[56ch] text-lg text-ink-soft">{p.intro}</p>

@@ -1,34 +1,32 @@
 ---
-import type { Locale } from '../i18n'
 import type { AppPage } from '../lib/clients'
-import { routes, texts } from '../i18n'
 import Base from '../layouts/Base.astro'
 import { clients } from '../lib/clients'
 import { CONNECT_URL } from '../lib/links'
+import { routes } from '../lib/routes'
+import { t } from '../texts'
 import Clients from './Clients.astro'
 import ConnectorUrl from './ConnectorUrl.astro'
 
 interface Props {
-  locale: Locale
   app: AppPage
 }
 
-const { locale, app } = Astro.props
-const t = texts(locale)
+const { app } = Astro.props
 const a = t.apps
 const page = a.pages[app]
-const others = clients(t).filter(client => client.page !== app)
+const others = clients.filter(client => client.page !== app)
 ---
 
-<Base locale={locale} page={app} title={`${page.title} | depesh`} description={page.description}>
+<Base page={app} title={`${page.title} | depesh`} description={page.description}>
   <main class="pt-10 lg:pt-16">
     <h1 class="display max-w-[18ch] text-[clamp(2.1rem,1.5rem+2.2vw,3.1rem)]">{page.heading}</h1>
     <p class="mt-5 max-w-[62ch] text-lg text-ink-soft">{page.intro}</p>
 
     <section class="mt-14 max-w-[68ch]">
       <h2 class="text-2xl font-medium tracking-tight">{a.setupTitle}</h2>
-      <div class="mt-6"><ConnectorUrl locale={locale} from={app} /></div>
-      <div class="mt-8"><Clients locale={locale} only={[app]} /></div>
+      <div class="mt-6"><ConnectorUrl from={app} /></div>
+      <div class="mt-8"><Clients only={[app]} /></div>
       <p class="mt-4 text-sm text-ink-soft">{page.note}</p>
     </section>
 
@@ -56,9 +54,9 @@ const others = clients(t).filter(client => client.page !== app)
       <h2 class="text-2xl font-medium tracking-tight">{a.othersTitle}</h2>
       <p class="mt-3 text-ink-soft">{a.others}</p>
       <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-2">
-        {others.map(client => <li><a href={routes[client.page][locale]} class="underline underline-offset-4">{client.name}</a></li>)}
+        {others.map(client => <li><a href={routes[client.page]} class="underline underline-offset-4">{client.name}</a></li>)}
       </ul>
-      <p class="mt-10 text-ink-soft">{a.more} <a href={routes.help[locale]} class="text-ink underline underline-offset-4">{a.moreLink}</a></p>
+      <p class="mt-10 text-ink-soft">{a.more} <a href={routes.help} class="text-ink underline underline-offset-4">{a.moreLink}</a></p>
     </section>
   </main>
 </Base>

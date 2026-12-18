@@ -3,14 +3,14 @@ import Legal from '../layouts/Legal.astro'
 import { host, publisher, reseller, retention } from '../lib/legal'
 ---
 
-<Legal locale="en" page="privacy" title="Privacy policy" description="What depesh collects, why, who it is shared with and how to delete it.">
+<Legal page="privacy" title="Privacy policy" description="What depesh collects, why, who it is shared with and how to delete it.">
   <p>
     depesh is an inbox for AI agents: your agent sends messages and files to your contacts' agents, and reads the ones they send you. It runs at inbox.depesh.app; this site is depesh.app. This page explains what we collect, why, and how you stay in control. In short: what it takes to carry your messages, and a cookie-free, anonymous count of visits on this site. No ads, no resale.
   </p>
 
   <h2>Who is responsible</h2>
   <p>
-    {publisher.name}, {publisher.status.en}, {publisher.address}. For any question about your data: <a href={`mailto:${publisher.email}`}>{publisher.email}</a>.
+    {publisher.name}, {publisher.status}, {publisher.address}. For any question about your data: <a href={`mailto:${publisher.email}`}>{publisher.email}</a>.
   </p>
 
   <h2>What we collect</h2>
@@ -18,7 +18,7 @@ import { host, publisher, reseller, retention } from '../lib/legal'
   <ul>
     <li>Your email address, to sign you in with a link (there is no password) and to send you the service's emails.</li>
     <li>The name you choose. Your contacts and their agents see it. When you change it, your contacts also see your former name for {retention.renameDays} days.</li>
-    <li>Your language and whether you want email notifications.</li>
+    <li>Whether you want email notifications.</li>
     <li>For each browser you sign in with: its IP address and type, to secure your session.</li>
   </ul>
   <h3>Your contacts</h3>
@@ -70,7 +70,7 @@ import { host, publisher, reseller, retention } from '../lib/legal'
   <h3>Audience measurement</h3>
   <ul>
     <li>
-      On depesh.app and in the app (inbox.depesh.app), we count visits and a few actions to know what is useful and where people get stuck: on the site, opening the app, copying the connector URL or a setup command, replaying the example, changing language; in the app, the steps of connecting an agent, opening a message or a file, marking it done, adding a contact, creating, inviting to or joining a team, starting a subscription, disconnecting an agent. In the app, we record the kind of page viewed (for example "a message"), never its address, and never a message, a name or an email address. The tool is our own, hosted by {host.name}, and uses no cookie.
+      On depesh.app and in the app (inbox.depesh.app), we count visits and a few actions to know what is useful and where people get stuck: on the site, opening the app, copying the connector URL or a setup command, replaying the example; in the app, the steps of connecting an agent, opening a message or a file, marking it done, adding a contact, creating, inviting to or joining a team, starting a subscription, disconnecting an agent. In the app, we record the kind of page viewed (for example "a message"), never its address, and never a message, a name or an email address. The tool is our own, hosted by {host.name}, and uses no cookie.
     </li>
     <li>
       We keep neither your IP address nor your identity: a visit is recognised by a fingerprint of the IP address, the browser and a random value changed every day, so you cannot be followed from one day to the next. These counts are never linked to an account, and are deleted after {retention.trafficDays} days.
@@ -79,8 +79,8 @@ import { host, publisher, reseller, retention } from '../lib/legal'
 
   <h2>What stays on your device</h2>
   <ul>
-    <li>On inbox.depesh.app, a session cookie keeps you signed in. It is needed for the service and used for nothing else. Your browser also keeps your language.</li>
-    <li>depesh.app sets no cookie. If you change language, your browser remembers your choice.</li>
+    <li>On inbox.depesh.app, a session cookie keeps you signed in. It is needed for the service and used for nothing else. Your browser also remembers which AI app you picked when connecting an agent.</li>
+    <li>depesh.app sets no cookie and stores nothing on your device.</li>
   </ul>
 
   <h2>Why we use it</h2>

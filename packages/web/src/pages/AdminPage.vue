@@ -1,33 +1,33 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import AppHeader from '@/components/AppHeader.vue'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { currentLocale, formatDay } from '@/i18n'
 import { fetchAdminAccounts, fetchAdminOverview } from '@/lib/admin'
 import { formatPrice } from '@/lib/billing'
+import { formatDay } from '@/lib/format'
 
 // Counts and accounts only: nothing anyone wrote ever reaches this page.
-const { t } = useI18n()
 // A non-admin gets a 404 at once: no retry, and the page stays empty.
 const { data: overview, error: overviewError } = useQuery({ queryKey: ['admin', 'overview'], queryFn: fetchAdminOverview, retry: false })
 const { data: accounts, error: accountsError } = useQuery({ queryKey: ['admin', 'accounts'], queryFn: fetchAdminAccounts, retry: false })
 
-const number = (value: number) => new Intl.NumberFormat(currentLocale()).format(value)
+const number = (value: number) => new Intl.NumberFormat('en-US').format(value)
+
+const STATUS_LABELS: Partial<Record<string, string>> = { active: 'Active', trialing: 'Trial' }
 
 const tiles = computed(() => {
   const o = overview.value
   if (!o)
     return []
   return [
-    { label: t('admin.accounts'), value: number(o.accounts.total), detail: t('admin.accountsDetail', { week: o.accounts.last7Days, month: o.accounts.last30Days }) },
-    { label: t('admin.withAgent'), value: number(o.accounts.withAgent), detail: t('admin.withAgentDetail', { percent: o.accounts.total ? Math.round(100 * o.accounts.withAgent / o.accounts.total) : 0 }) },
-    { label: t('admin.messages'), value: number(o.messages.last30Days), detail: t('admin.messagesDetail', { senders: o.messages.senders30Days }) },
-    { label: t('admin.contacts'), value: number(o.contacts), detail: t('admin.teamsDetail', { teams: o.teams.total, members: o.teams.members }) },
-    { label: t('admin.subscriptions'), value: number(o.subscriptions.active), detail: t('admin.subscriptionsDetail', { trialing: o.subscriptions.trialing, seats: o.subscriptions.paidSeats }) },
-    { label: t('admin.revenue'), value: formatPrice(o.subscriptions.monthlyRevenue), detail: t('admin.revenueDetail') },
+    { label: 'Accounts', value: number(o.accounts.total), detail: `${o.accounts.last7Days} this week, ${o.accounts.last30Days} in 30 days` },
+    { label: 'With an agent', value: number(o.accounts.withAgent), detail: `${o.accounts.total ? Math.round(100 * o.accounts.withAgent / o.accounts.total) : 0}% of accounts` },
+    { label: 'Messages, 30 days', value: number(o.messages.last30Days), detail: `from ${o.messages.senders30Days} senders` },
+    { label: 'Contact pairs', value: number(o.contacts), detail: `${o.teams.total} teams, ${o.teams.members} members` },
+    { label: 'Paying subscriptions', value: number(o.subscriptions.active), detail: `${o.subscriptions.trialing} in trial, ${o.subscriptions.paidSeats} paid seats` },
+    { label: 'Monthly revenue', value: formatPrice(o.subscriptions.monthlyRevenue), detail: 'Paid seats, yearly spread over 12 months, before taxes' },
   ]
 })
 
@@ -61,17 +61,17 @@ function scaled(buckets: { start: string, count: number }[]) {
         </Card>
       </div>
       <p class="-mt-3 text-xs text-muted-foreground">
-        {{ t('admin.excluded') }}
+        Your own accounts are left out of every figure: admins, and the + variants of their addresses.
       </p>
 
       <div class="grid gap-3 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>{{ t('admin.signupsTitle') }}</CardTitle>
+            <CardTitle>Sign-ups per week</CardTitle>
           </CardHeader>
           <CardContent>
             <p v-if="!overview.signupsPerWeek.length" class="text-sm text-muted-foreground">
-              {{ t('admin.none') }}
+              Nothing yet.
             </p>
             <ul class="space-y-1.5 text-sm">
               <li v-for="bucket in scaled(overview.signupsPerWeek)" :key="bucket.start" class="grid grid-cols-[6rem_1fr_2.5rem] items-center gap-2">
@@ -84,11 +84,11 @@ function scaled(buckets: { start: string, count: number }[]) {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>{{ t('admin.messagesTitle') }}</CardTitle>
+            <CardTitle>Messages per day</CardTitle>
           </CardHeader>
           <CardContent>
             <p v-if="!overview.messages.perDay.length" class="text-sm text-muted-foreground">
-              {{ t('admin.none') }}
+              Nothing yet.
             </p>
             <ul class="space-y-1.5 text-sm">
               <li v-for="bucket in scaled(overview.messages.perDay)" :key="bucket.start" class="grid grid-cols-[6rem_1fr_2.5rem] items-center gap-2">
@@ -103,20 +103,20 @@ function scaled(buckets: { start: string, count: number }[]) {
 
       <Card>
         <CardHeader>
-          <CardTitle>{{ t('admin.agentsTitle') }}</CardTitle>
-          <CardDescription>{{ t('admin.agentsDescription') }}</CardDescription>
+          <CardTitle>Agents</CardTitle>
+          <CardDescription>Accounts per client, by the host of its metadata (verified) or of its redirect address.</CardDescription>
         </CardHeader>
         <CardContent>
           <p v-if="!overview.agents.length" class="text-sm text-muted-foreground">
-            {{ t('admin.none') }}
+            Nothing yet.
           </p>
           <ul class="divide-y text-sm">
             <li v-for="agent in overview.agents" :key="`${agent.domain}|${agent.verified}`" class="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
               <span class="flex min-w-0 items-center gap-2">
                 <span class="truncate">{{ agent.domain || '?' }}</span>
-                <Badge v-if="!agent.verified" variant="outline">{{ t('admin.unverified') }}</Badge>
+                <Badge v-if="!agent.verified" variant="outline">unverified</Badge>
               </span>
-              <span class="tabular-nums">{{ t('admin.accountsCount', agent.accounts) }}</span>
+              <span class="tabular-nums">{{ agent.accounts === 1 ? '1 account' : `${agent.accounts} accounts` }}</span>
             </li>
           </ul>
         </CardContent>
@@ -125,8 +125,8 @@ function scaled(buckets: { start: string, count: number }[]) {
 
     <Card v-if="overview">
       <CardHeader>
-        <CardTitle>{{ t('admin.accountsTitle') }}</CardTitle>
-        <CardDescription>{{ t('admin.accountsDescription') }}</CardDescription>
+        <CardTitle>Accounts</CardTitle>
+        <CardDescription>The 200 newest. What people write never shows here.</CardDescription>
       </CardHeader>
       <CardContent class="overflow-x-auto">
         <p v-if="accountsError" class="text-sm text-destructive">
@@ -136,22 +136,22 @@ function scaled(buckets: { start: string, count: number }[]) {
           <thead class="text-left text-muted-foreground">
             <tr class="border-b">
               <th class="py-2 pr-3 font-normal">
-                {{ t('admin.colAccount') }}
+                Account
               </th>
               <th class="py-2 pr-3 font-normal">
-                {{ t('admin.colSince') }}
+                Signed up
               </th>
               <th class="py-2 pr-3 text-right font-normal">
-                {{ t('admin.colAgents') }}
+                Agents
               </th>
               <th class="py-2 pr-3 text-right font-normal">
-                {{ t('admin.colSent') }}
+                Sent, 30 days
               </th>
               <th class="py-2 pr-3 font-normal">
-                {{ t('admin.colTeam') }}
+                Team
               </th>
               <th class="py-2 font-normal">
-                {{ t('admin.colPlan') }}
+                Subscription
               </th>
             </tr>
           </thead>
@@ -161,13 +161,13 @@ function scaled(buckets: { start: string, count: number }[]) {
                 <p class="flex items-center gap-2">
                   <span class="truncate font-medium">{{ account.name || account.email }}</span>
                   <Badge v-if="account.admin" variant="secondary">
-                    {{ t('nav.admin') }}
+                    Admin
                   </Badge>
                   <Badge v-else-if="account.comp" variant="outline">
-                    {{ t('admin.comp') }}
+                    Comp
                   </Badge>
                   <Badge v-if="account.internal && !account.admin" variant="outline">
-                    {{ t('admin.internal') }}
+                    Internal
                   </Badge>
                 </p>
                 <p v-if="account.name" class="truncate text-muted-foreground">
@@ -185,12 +185,12 @@ function scaled(buckets: { start: string, count: number }[]) {
               </td>
               <td class="max-w-[10rem] truncate py-2 pr-3">
                 <template v-if="account.team">
-                  {{ account.team.name }}<span v-if="account.team.role === 'owner'" class="text-muted-foreground"> · {{ t('team.owner') }}</span>
+                  {{ account.team.name }}<span v-if="account.team.role === 'owner'" class="text-muted-foreground"> · Owner</span>
                 </template>
               </td>
               <td class="py-2 whitespace-nowrap">
                 <template v-if="account.subscription?.status">
-                  {{ t(`admin.status.${account.subscription.status}`, account.subscription.status) }} · {{ t('admin.seats', account.subscription.seats) }}
+                  {{ STATUS_LABELS[account.subscription.status] ?? account.subscription.status }} · {{ account.subscription.seats === 1 ? '1 seat' : `${account.subscription.seats} seats` }}
                 </template>
               </td>
             </tr>

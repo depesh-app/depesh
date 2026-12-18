@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AuthCard from '@/components/AuthCard.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { currentLocale } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { authClient, hasSignedOAuthQuery, magicLinkCallback } from '@/lib/auth'
 
-const { t } = useI18n()
 const route = useRoute()
 const email = ref('')
 const sending = ref(false)
@@ -22,15 +19,13 @@ async function submit(): Promise<void> {
   sending.value = true
   error.value = null
   const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : '/'
-  // The server writes the mail in the language of this page.
   const { error: failure } = await authClient.signIn.magicLink({
     email: email.value.trim(),
     callbackURL: magicLinkCallback(redirect),
-    metadata: { locale: currentLocale() },
   })
   sending.value = false
   if (failure) {
-    error.value = t('signIn.failed')
+    error.value = 'Could not send the link. Try again.'
     return
   }
   sentTo.value = email.value.trim()
@@ -39,27 +34,25 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <AuthCard :title="t('signIn.title')" :description="connecting ? t('signIn.connecting') : t('signIn.description')">
+  <AuthCard title="Sign in" :description="connecting ? 'Your agent wants to connect to your depesh inbox. Sign in to continue.' : 'We email you a link, no password needed.'">
     <div v-if="sentTo" class="space-y-2 text-sm">
-      <i18n-t keypath="signIn.sentTo" tag="p">
-        <template #email>
-          <strong>{{ sentTo }}</strong>
-        </template>
-      </i18n-t>
+      <p>
+        Check your inbox: a sign-in link is on its way to <strong>{{ sentTo }}</strong>.
+      </p>
       <p class="text-muted-foreground">
-        {{ t('signIn.openHere') }}
+        Open it in this browser to continue.
       </p>
     </div>
     <form v-else class="space-y-4" @submit.prevent="submit">
       <div class="space-y-2">
-        <Label for="email">{{ t('signIn.email') }}</Label>
+        <Label for="email">Email</Label>
         <Input id="email" v-model="email" type="email" autocomplete="email" required autofocus />
       </div>
       <p v-if="error" class="text-sm text-destructive">
         {{ error }}
       </p>
       <Button type="submit" class="w-full" :disabled="sending">
-        {{ sending ? t('signIn.sending') : t('signIn.sendLink') }}
+        {{ sending ? 'Sending...' : 'Email me a link' }}
       </Button>
     </form>
   </AuthCard>

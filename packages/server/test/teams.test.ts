@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { deleteAccount } from '../src/account/service.ts'
 import { db } from '../src/db/index.ts'
-import { contact, contactBlock, member, organization, userSettings } from '../src/db/schemas/index.ts'
+import { contact, contactBlock, member, organization } from '../src/db/schemas/index.ts'
 import { BASE, connectAgent, makeContacts, request } from './helpers.ts'
 import { sentMails } from './mail-capture.ts'
 
@@ -53,7 +53,6 @@ beforeAll(async () => {
   eve = await connectAgent('eve@teams.test', 'Eve')
   // Olga and Cyd were contacts before the team: that pair must outlive it.
   await makeContacts(owner, cyd)
-  await db.insert(userSettings).values({ userId: ben.userId, locale: 'fr' })
 })
 
 describe('teams', () => {
@@ -75,11 +74,11 @@ describe('teams', () => {
     expect(direct.status).toBe(404)
   })
 
-  it('mails invitations in the invitee\'s language, and only the invited account can answer', async () => {
+  it('mails invitations, and only the invited account can answer', async () => {
     const id = await invite(owner, ben)
     const mail = sentMails.findLast(m => m.to === ben.email)!
     expect(mail.kind).toBe('team-invitation')
-    expect(mail.subject).toBe('Olga vous invite dans l\'équipe "Acme studio" sur depesh')
+    expect(mail.subject).toBe('Olga invited you to the "Acme studio" team on depesh')
     expect(await code(api(owner, 'POST', '/invitations', { email: ben.email }))).toBe('team_already_invited')
     expect(await code(api(owner, 'POST', '/invitations', { email: 'nope' }))).toBe('not_an_email')
 

@@ -10,10 +10,7 @@ import { contact, contactBlock, contactRequest, message, messageRecipient, user 
 import { env } from '../lib/env.ts'
 import { UserError } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
-import { DEFAULT_LOCALE } from '../lib/locale.ts'
-import { logger } from '../lib/logger.ts'
 import { cleanLine, normalizeName } from '../lib/text.ts'
-import { savedLocales } from '../settings/locale.ts'
 import { renamesOf } from '../settings/renames.ts'
 import { groupNamed, listGroups } from './groups.ts'
 import { sendRequestMail } from './mail.ts'
@@ -273,25 +270,10 @@ export async function createEmailRequest(tx: Tx, senderId: string, toEmail: stri
   return { id, token, toEmail, toUserId, expiresAt: row!.expiresAt }
 }
 
-/**
- * Mails each new request once the transaction that created it has committed, in the recipient's language when they
- * have an account that saved one, else in the sender's: they know each other, so it is the likeliest guess.
- */
-export async function mailRequests(sender: Person, requests: CreatedRequest[], subject?: string): Promise<void> {
-  if (!requests.length)
-    return
-  try {
-    const recipients = requests.map(r => r.toUserId).filter((id): id is string => Boolean(id))
-    const locales = await savedLocales([sender.id, ...recipients])
-    for (const request of requests) {
-      const locale = (request.toUserId && locales.get(request.toUserId)) || locales.get(sender.id) || DEFAULT_LOCALE
-      sendRequestMail(locale, { sender, to: request.toEmail, url: inviteUrl(request.token), expiresAt: request.expiresAt, subject })
-    }
-  }
-  catch (err) {
-    // The requests are committed: a failed lookup must not turn a successful send into an error.
-    logger.error({ err }, 'could not mail contact requests')
-  }
+/** Mails each new request once the transaction that created it has committed. */
+export function mailRequests(sender: Person, requests: CreatedRequest[], subject?: string): void {
+  for (const request of requests)
+    sendRequestMail({ sender, to: request.toEmail, url: inviteUrl(request.token), expiresAt: request.expiresAt, subject })
 }
 
 export type InviteResult
@@ -308,7 +290,7 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
     const expiresAt = await db.transaction(async (tx) => {
       await lockRequests(tx, sender.id)
       if (await pendingLinks(tx, sender.id) >= REQUEST_RULES.pendingLinks)
-        throw new UserError(`${REQUEST_RULES.pendingLinks} invitation links are waiting to be used, the limit. Revoke one on the contacts page or wait for them to expire.`, 'link_quota', { limit: REQUEST_RULES.pendingLinks })
+        throw new UserError(`${REQUEST_RULES.pendingLinks} invitation links are waiting to be used, the limit. Revoke one on the contacts page or wait for them to expire.`, 'link_quota')
       const [row] = await tx.insert(contactRequest).values({
         id: newId('req'),
         fromId: sender.id,
@@ -323,7 +305,7 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
 
   const email = rawEmail.trim().toLowerCase()
   if (!isEmail(email))
-    throw new UserError(`${rawEmail} is not an email address.`, 'not_an_email', { email: rawEmail })
+    throw new UserError(`${rawEmail} is not an email address.`, 'not_an_email')
   if (email === sender.email.toLowerCase())
     throw new UserError('that is your own address.', 'own_address')
 
@@ -336,7 +318,7 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
     const plan = await planStranger(tx, sender, email)
     switch (plan.kind) {
       case 'blocked':
-        throw new UserError(plan.problem, plan.code, { email })
+        throw new UserError(plan.problem, plan.code)
       case 'connected':
         return plan
       case 'existing':
@@ -344,14 +326,14 @@ export async function invite(userId: string, rawEmail?: string): Promise<InviteR
       case 'new': {
         const problem = await checkRequestQuota(tx, sender.id, 1)
         if (problem)
-          throw new UserError(problem, 'request_quota', { limit: REQUEST_RULES.perDay })
+          throw new UserError(problem, 'request_quota')
         created = await createEmailRequest(tx, sender.id, email, plan.recipientId)
         return { kind: 'request', email, existing: false }
       }
     }
   })
   if (created)
-    await mailRequests(sender, [created])
+    mailRequests(sender, [created])
   return result
 }
 
@@ -488,15 +470,15 @@ export async function updateContact(userId: string, contactId: string, changes: 
   if (changes.alias !== undefined) {
     alias = cleanLine(changes.alias ?? '') || null
     if (alias && alias.length > ALIAS_MAX)
-      throw new UserError(`Keep the name under ${ALIAS_MAX} characters.`, 'alias_too_long', { max: ALIAS_MAX })
+      throw new UserError(`Keep the name under ${ALIAS_MAX} characters.`, 'alias_too_long')
     if (alias && /[@<>]/.test(alias))
       throw new UserError('The name cannot contain "@", "<" or ">".', 'alias_characters')
     const taken = alias && others.find(other => other.id !== contactId && other.alias && normalizeName(other.alias) === normalizeName(alias!))
     if (taken)
-      throw new UserError(`You already call another contact "${taken.alias}".`, 'alias_taken', { name: taken.alias! })
+      throw new UserError(`You already call another contact "${taken.alias}".`, 'alias_taken')
     const group = alias && await groupNamed(userId, alias)
     if (group)
-      throw new UserError(`You already have a group called "${group}".`, 'alias_is_group', { name: group })
+      throw new UserError(`You already have a group called "${group}".`, 'alias_is_group')
   }
 
   let note = current.note
@@ -504,7 +486,7 @@ export async function updateContact(userId: string, contactId: string, changes: 
     // One paragraph: it shows on one line on the web and in what the agent reads.
     note = cleanLine(changes.note ?? '') || null
     if (note && note.length > NOTE_MAX)
-      throw new UserError(`Keep the note under ${NOTE_MAX} characters.`, 'note_too_long', { max: NOTE_MAX })
+      throw new UserError(`Keep the note under ${NOTE_MAX} characters.`, 'note_too_long')
   }
 
   await db.update(contact).set({ alias, note }).where(and(eq(contact.ownerId, userId), eq(contact.contactId, contactId)))
@@ -666,7 +648,7 @@ export async function acceptInvite(token: string, userId: string): Promise<{ fro
     throw new UserError('This is your own invitation: send the link to the person you want to add.', 'invite_own')
   // A request by email holds messages addressed to that mailbox: only its owner may take them.
   if (request.kind === 'email' && request.toEmail !== me.email.toLowerCase())
-    throw new UserError(`This request was sent to ${request.toEmail}. Sign in with that address to accept it.`, 'invite_wrong_mailbox', { email: request.toEmail! })
+    throw new UserError(`This request was sent to ${request.toEmail}. Sign in with that address to accept it.`, 'invite_wrong_mailbox')
   if (await blockBetween(db, me.email, request.email, false) === 'by_them')
     throw new UserError('This invitation is no longer valid.', 'invite_invalid')
   const from: Person = { id: request.fromId, name: request.name, email: request.email }

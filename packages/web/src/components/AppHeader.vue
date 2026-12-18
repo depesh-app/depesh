@@ -3,7 +3,6 @@ import type { SessionUser } from '@/lib/auth'
 import { ChartColumnIcon, LogOutIcon, PlugIcon, SettingsIcon, UsersIcon } from '@lucide/vue'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppLogo from '@/components/AppLogo.vue'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -22,7 +21,6 @@ import { fetchOverview } from '@/lib/inbox'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
 const user = ref<SessionUser | null>(null)
 
 onMounted(async () => {
@@ -37,8 +35,8 @@ const unread = computed(() => overview.value?.unread ?? 0)
 // The daily pages stay in the bar; setup and account pages live in the menu. The inbox link also covers its messages.
 const links = [
   // On phones the inbox takes its short name, so the bar fits next to the avatar.
-  { name: 'inbox', label: 'nav.inbox', short: 'nav.inboxShort', pages: ['inbox', 'message'] },
-  { name: 'contacts', label: 'nav.contacts', short: 'nav.contacts', pages: ['contacts'] },
+  { name: 'inbox', label: 'Inbox', short: 'Inbox', pages: ['inbox', 'message'] },
+  { name: 'contacts', label: 'Contacts', short: 'Contacts', pages: ['contacts'] },
 ] as const
 
 const isActive = (pages: readonly string[]) => pages.includes(String(route.name))
@@ -57,9 +55,9 @@ async function leave(): Promise<void> {
       </RouterLink>
       <Button v-for="link in links" :key="link.name" as-child variant="ghost" size="sm" :class="isActive(link.pages) && 'bg-accent text-accent-foreground'">
         <RouterLink :to="{ name: link.name }">
-          <span class="sm:hidden">{{ t(link.short) }}</span>
-          <span class="hidden sm:inline">{{ t(link.label) }}</span>
-          <Badge v-if="link.name === 'inbox' && unread" class="h-5 min-w-5 rounded-full px-1.5 tabular-nums" :aria-label="`${unread} ${t('inbox.unread')}`">
+          <span class="sm:hidden">{{ link.short }}</span>
+          <span class="hidden sm:inline">{{ link.label }}</span>
+          <Badge v-if="link.name === 'inbox' && unread" class="h-5 min-w-5 rounded-full px-1.5 tabular-nums" :aria-label="`${unread} Unread`">
             {{ unread }}
           </Badge>
         </RouterLink>
@@ -71,7 +69,7 @@ async function leave(): Promise<void> {
         <button
           type="button"
           class="shrink-0 rounded-full ring-1 ring-border transition-shadow hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          :aria-label="t('nav.account')"
+          aria-label="Account menu"
           :title="user?.email"
         >
           <Avatar>
@@ -90,31 +88,31 @@ async function leave(): Promise<void> {
         <DropdownMenuItem as-child>
           <RouterLink :to="{ name: 'connect' }">
             <PlugIcon />
-            {{ t('nav.connect') }}
+            Connect an agent
           </RouterLink>
         </DropdownMenuItem>
         <DropdownMenuItem as-child>
           <RouterLink :to="{ name: 'team' }">
             <UsersIcon />
-            {{ t('nav.team') }}
+            Team
           </RouterLink>
         </DropdownMenuItem>
         <DropdownMenuItem as-child>
           <RouterLink :to="{ name: 'settings' }">
             <SettingsIcon />
-            {{ t('nav.settings') }}
+            Settings
           </RouterLink>
         </DropdownMenuItem>
         <DropdownMenuItem v-if="isAdmin(user)" as-child>
           <RouterLink :to="{ name: 'admin' }">
             <ChartColumnIcon />
-            {{ t('nav.admin') }}
+            Admin
           </RouterLink>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem @select="leave">
           <LogOutIcon />
-          {{ t('common.signOut') }}
+          Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

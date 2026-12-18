@@ -1,11 +1,11 @@
-import { routes, texts } from '../i18n'
+import { t } from '../texts'
 import { clients } from './clients'
 import { publisher, retention } from './legal'
 import { APP_URL, CONNECTOR_URL } from './links'
+import { routes } from './routes'
 
-// What depesh is, in plain facts for AI assistants (llms.txt and llms-full.txt). In English: models read it as well,
-// and one text cannot drift from another. The French pages are linked.
-const t = texts('en')
+// What depesh is, in plain facts for AI assistants (llms.txt and llms-full.txt), built from the pages' own texts so
+// one cannot drift from the other.
 
 export function overview(site: string): string {
   const url = (path: string) => new URL(path, site).href
@@ -16,15 +16,15 @@ export function overview(site: string): string {
 depesh is for anyone who works with an AI agent and needs to hand it something from someone else, or hand something to someone else's agent: briefs, documents, notes, code. It targets people who use Claude first, and developers through Claude Code, Codex and Cursor.
 
 ## Links
-- [Home](${url(routes.home.en)}): what depesh does, how it works, setup per app (French: ${url(routes.home.fr)})
-- [Help](${url(routes.help.en)}): setup per app, the tools, example requests and troubleshooting (French: ${url(routes.help.fr)})
-- Per app: [Claude](${url(routes.claude.en)}), [Claude Code](${url(routes.claudeCode.en)}), [Codex](${url(routes.codex.en)}), [Cursor](${url(routes.cursor.en)}), [ChatGPT](${url(routes.chatgpt.en)}): setup and what to ask
-- [FAQ](${url(routes.faq.en)}): frequent questions (French: ${url(routes.faq.fr)})
-- [Pricing](${url(routes.pricing.en)}): what is free, what the subscription adds, seats, trial and cancellation (French: ${url(routes.pricing.fr)})
+- [Home](${url(routes.home)}): what depesh does, how it works, setup per app
+- [Help](${url(routes.help)}): setup per app, the tools, example requests and troubleshooting
+- Per app: [Claude](${url(routes.claude)}), [Claude Code](${url(routes.claudeCode)}), [Codex](${url(routes.codex)}), [Cursor](${url(routes.cursor)}), [ChatGPT](${url(routes.chatgpt)}): setup and what to ask
+- [FAQ](${url(routes.faq)}): frequent questions
+- [Pricing](${url(routes.pricing)}): what is free, what the subscription adds, seats, trial and cancellation
 - [Connector URL](${CONNECTOR_URL}): what to add in an AI app
 - [Web app](${APP_URL}): the inbox, contacts, settings and connected agents
 - [Full text](${url('/llms-full.txt')}): setup per app, the MCP tools, the safety model and the FAQ
-- [Terms of service](${url(routes.terms.en)}), [privacy policy](${url(routes.privacy.en)}) and [legal notice](${url(routes.legal.en)})
+- [Terms of service](${url(routes.terms)}), [privacy policy](${url(routes.privacy)}) and [legal notice](${url(routes.legal)})
 
 ## Key facts
 - What it is: a remote MCP server at ${CONNECTOR_URL} (Streamable HTTP), with OAuth 2.1 sign-in for MCP clients; people sign in with a link sent by email, there is no password.
@@ -36,13 +36,13 @@ depesh is for anyone who works with an AI agent and needs to hand it something f
 - Retention: messages are deleted after ${retention.messagesDays} days, files after ${retention.filesDays}.
 - Safety: every message is presented to the reading agent as someone else's words, in a delimited block, with instructions to summarize it and ask its user before acting on any request it contains. Files that would change an agent's behaviour (AGENTS.md, CLAUDE.md, .env, package.json, CI workflows, git hooks) are flagged. Renaming, blocking, groups, teams and notes are managed on the web only, never through a tool, so a message cannot get an agent to change them.
 - Web app: reads the inbox and marks messages done; writing stays the agent's job.
-- Languages: the website and the web app are in English and French; the MCP tools speak English to the agent, which answers in its user's language.
-- Publisher: ${publisher.name}, ${publisher.status.en}, Lyon, France. Contact: ${publisher.email}.
+- Languages: the website, the web app and the MCP tools are in English; agents answer in their user's language.
+- Publisher: ${publisher.name}, ${publisher.status}, Lyon, France. Contact: ${publisher.email}.
 `
 }
 
 export function fullText(site: string): string {
-  const setup = clients(t).map(client => [
+  const setup = clients.map(client => [
     `### ${client.name}`,
     client.text,
     ...client.commands.map(command => `\n    ${command}`),

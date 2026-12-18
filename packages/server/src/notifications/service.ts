@@ -1,10 +1,8 @@
-import type { Locale } from '../lib/locale.ts'
 import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '../db/index.ts'
 import { contact, message, messageRecipient, user, userSettings } from '../db/schemas/index.ts'
 import { env } from '../lib/env.ts'
-import { DEFAULT_LOCALE } from '../lib/locale.ts'
 import { notificationMail } from '../lib/mail-texts.ts'
 import { deliverMail } from '../lib/mailer.ts'
 import { cleanLine, cleanName, defang } from '../lib/text.ts'
@@ -26,8 +24,6 @@ interface Pending {
   senderAlias: string | null
   senderEmail: string
   subject: string
-  /** The recipient's language, null until they saved one. */
-  locale: Locale | null
 }
 
 /**
@@ -46,7 +42,6 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
     senderEmail: senderUser.email,
     senderAlias: contact.alias,
     subject: message.subject,
-    locale: userSettings.locale,
   })
     .from(messageRecipient)
     .innerJoin(message, eq(message.id, messageRecipient.messageId))
@@ -111,7 +106,7 @@ function buildMail(items: Pending[]) {
   return {
     kind: 'notification' as const,
     to: first.recipientEmail,
-    ...notificationMail(first.locale ?? DEFAULT_LOCALE, {
+    ...notificationMail({
       who: name ? `${name} (${first.senderEmail})` : first.senderEmail,
       shortName: name || first.senderEmail,
       subjects: items.slice(0, LISTED_SUBJECTS).map(item => `"${defang(cleanLine(item.subject))}"`),

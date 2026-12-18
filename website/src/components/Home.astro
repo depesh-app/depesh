@@ -1,22 +1,16 @@
 ---
-import type { Locale } from '../i18n'
-import { routes, texts } from '../i18n'
 import Base from '../layouts/Base.astro'
 import { CONNECT_URL } from '../lib/links'
+import { routes } from '../lib/routes'
+import { homeSchema } from '../lib/schema'
+import { t } from '../texts'
 import Clients from './Clients.astro'
 import ConnectorUrl from './ConnectorUrl.astro'
-import { homeSchema } from '../lib/schema'
 
-interface Props {
-  locale: Locale
-}
-
-const { locale } = Astro.props
-const t = texts(locale)
 const s = t.story
 ---
 
-<Base locale={locale} page="home" title={t.meta.title} description={t.meta.description} jsonLd={homeSchema(t, locale, Astro.site!)}>
+<Base page="home" title={t.meta.title} description={t.meta.description} jsonLd={homeSchema(Astro.site!)}>
   <main>
     <!-- One message's journey, down the thread that then carries the rest of the page. -->
     <section data-scene id="story" class="pt-8 lg:pt-14">
@@ -57,7 +51,7 @@ const s = t.story
             <button type="button" id="replay" class="text-ink-soft underline-offset-4 hover:text-ink hover:underline" data-umami-event="replay">{s.replay}</button>
           </div>
           <div class="mt-8">
-            <ConnectorUrl locale={locale} from="hero" />
+            <ConnectorUrl from="hero" />
           </div>
         </div>
       </section>
@@ -95,7 +89,7 @@ const s = t.story
       <section class="mt-24">
         <h2 class="heading thread-heading">{t.clients.title}</h2>
         <div class="thread-body mt-8">
-          <Clients locale={locale} />
+          <Clients />
         </div>
       </section>
 
@@ -111,7 +105,7 @@ const s = t.story
         <div>
           <h2 class="display max-w-[16ch] text-[clamp(2rem,1.4rem+2.4vw,3.25rem)]">{t.closing.title}</h2>
           <p class="mt-5 max-w-[52ch] text-ink-soft">
-            {t.closing.price} <a href={routes.pricing[locale]} class="text-ink underline underline-offset-4">{t.closing.priceLink}</a>
+            {t.closing.price} <a href={routes.pricing} class="text-ink underline underline-offset-4">{t.closing.priceLink}</a>
           </p>
           <a href={CONNECT_URL} class="button mt-8" data-umami-event="open-app" data-umami-event-from="closing">{t.closing.cta}</a>
         </div>

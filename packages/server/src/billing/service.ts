@@ -6,10 +6,9 @@ import { listSubscriptions, revokeSubscriptions } from '@polar-sh/sdk/2026-10/se
 import { and, asc, count, eq, gt, sql } from 'drizzle-orm'
 import { needsNoSubscription } from '../admin/roles.ts'
 import { db } from '../db/index.ts'
-import { invitation, member, subscription, user, userSettings } from '../db/schemas/index.ts'
+import { invitation, member, subscription, user } from '../db/schemas/index.ts'
 import { env } from '../lib/env.ts'
 import { UserError } from '../lib/errors.ts'
-import { asLocale, DEFAULT_LOCALE } from '../lib/locale.ts'
 import { cleanName } from '../lib/text.ts'
 import { createTeam, teamOf } from '../teams/service.ts'
 import { intervalOf, productFor } from './plans.ts'
@@ -105,7 +104,6 @@ export async function requireFreeSeat(userId: string): Promise<void> {
     throw new UserError(
       `All ${coverage.subscription!.seats} seats of the subscription are taken (members and pending invitations). Add seats from the billing portal first.`,
       'team_no_seat',
-      { seats: coverage.subscription!.seats },
     )
   }
 }
@@ -116,19 +114,13 @@ function requirePolar() {
   return polarClient
 }
 
-async function localeOf(userId: string) {
-  const [row] = await db.select({ locale: userSettings.locale }).from(userSettings).where(eq(userSettings.userId, userId))
-  return asLocale(row?.locale) ?? DEFAULT_LOCALE
-}
-
 /** A subscriber without a team gets one of their own, which they can rename and invite people to later. */
 async function ensureOwnTeam(headers: Headers, userId: string): Promise<{ id: string, members: number, pending: number }> {
   let team = await teamOf(userId)
   if (!team) {
     const [me] = await db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId))
     const first = cleanName(me!.name).split(' ')[0] || me!.email.split('@')[0]!
-    const name = (await localeOf(userId)) === 'fr' ? `Équipe de ${first}` : `${first}'s team`
-    team = await createTeam(headers, userId, name)
+    team = await createTeam(headers, userId, `${first}'s team`)
   }
   if (team.role !== 'owner')
     throw new UserError('Only the team owner can subscribe for the team.', 'team_owner_only')

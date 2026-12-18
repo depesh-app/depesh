@@ -77,13 +77,13 @@ async function checkName(userId: string, raw: string, groupId?: string): Promise
   if (!name)
     throw new UserError('Give the group a name.', 'group_name_empty')
   if (name.length > GROUP_RULES.nameMax)
-    throw new UserError(`Keep the group name under ${GROUP_RULES.nameMax} characters.`, 'group_name_too_long', { max: GROUP_RULES.nameMax })
+    throw new UserError(`Keep the group name under ${GROUP_RULES.nameMax} characters.`, 'group_name_too_long')
   if (/[@<>]/.test(name))
     throw new UserError('The group name cannot contain "@", "<" or ">".', 'group_name_characters')
   // A group name must resolve on its own in send_message: never the same as a contact or another group.
   const taken = await nameInUse(userId, name, groupId)
   if (taken)
-    throw new UserError(`"${taken}" is already the name of a contact, a group or your team.`, 'group_name_taken', { name: taken })
+    throw new UserError(`"${taken}" is already the name of a contact, a group or your team.`, 'group_name_taken')
   return name
 }
 
@@ -96,7 +96,7 @@ async function ownGroup(userId: string, groupId: string): Promise<void> {
 export async function createGroup(userId: string, rawName: string): Promise<{ id: string, name: string }> {
   const [existing] = await db.select({ n: count() }).from(contactGroup).where(eq(contactGroup.ownerId, userId))
   if ((existing?.n ?? 0) >= GROUP_RULES.groups)
-    throw new UserError(`You have ${GROUP_RULES.groups} groups, the limit.`, 'group_quota', { limit: GROUP_RULES.groups })
+    throw new UserError(`You have ${GROUP_RULES.groups} groups, the limit.`, 'group_quota')
   const name = await checkName(userId, rawName)
   const id = newId('grp')
   await db.insert(contactGroup).values({ id, ownerId: userId, name })
@@ -120,7 +120,7 @@ export async function setMembers(userId: string, groupId: string, contactIds: st
   await ownGroup(userId, groupId)
   const ids = [...new Set(contactIds)]
   if (ids.length > GROUP_RULES.members)
-    throw new UserError(`A group holds ${GROUP_RULES.members} contacts at most.`, 'group_too_big', { max: GROUP_RULES.members })
+    throw new UserError(`A group holds ${GROUP_RULES.members} contacts at most.`, 'group_too_big')
   const contacts = ids.length
     ? await db.select({ id: contact.contactId }).from(contact).where(and(eq(contact.ownerId, userId), inArray(contact.contactId, ids)))
     : []

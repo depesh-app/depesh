@@ -53,7 +53,7 @@ describe('names the user gives contacts', () => {
   it('refuses a name already given to another contact, ignoring accents and case', async () => {
     const taken = await rename(olga, paulDurand.userId, 'PÀUL Compta')
     expect(taken.status).toBe(409)
-    expect(await taken.json()).toMatchObject({ code: 'alias_taken', params: { name: 'Paul compta' } })
+    expect(await taken.json()).toMatchObject({ code: 'alias_taken' })
     expect((await rename(olga, paulDurand.userId, 'boss@evil.example')).status).toBe(409)
     expect(await (await rename(olga, 'not-a-contact', 'X')).json()).toMatchObject({ code: 'not_a_contact' })
   })

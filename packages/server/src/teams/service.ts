@@ -99,7 +99,7 @@ function checkName(raw: string): string {
   if (!name)
     throw new UserError('Give the team a name.', 'team_name_empty')
   if (name.length > TEAM_RULES.nameMax)
-    throw new UserError(`Keep the team name under ${TEAM_RULES.nameMax} characters.`, 'team_name_too_long', { max: TEAM_RULES.nameMax })
+    throw new UserError(`Keep the team name under ${TEAM_RULES.nameMax} characters.`, 'team_name_too_long')
   // Agents write to a team by its name, like a group.
   if (/[@<>]/.test(name))
     throw new UserError('The team name cannot contain "@", "<" or ">".', 'team_name_characters')
@@ -137,9 +137,9 @@ export async function inviteToTeam(headers: Headers, userId: string, rawEmail: s
     throw new UserError(...PLUGIN_ERRORS.YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION!)
   const email = rawEmail.trim().toLowerCase()
   if (!isEmail(email))
-    throw new UserError(`${rawEmail.trim()} is not a valid email address.`, 'not_an_email', { email: rawEmail.trim() })
+    throw new UserError(`${rawEmail.trim()} is not a valid email address.`, 'not_an_email')
   if (await unansweredInvitationsToday(userId) >= TEAM_RULES.invitationsPerDay)
-    throw new UserError(`You sent ${TEAM_RULES.invitationsPerDay} invitations nobody accepted in the last 24 hours, the limit. Try again later.`, 'team_invitation_daily_quota', { limit: TEAM_RULES.invitationsPerDay })
+    throw new UserError(`You sent ${TEAM_RULES.invitationsPerDay} invitations nobody accepted in the last 24 hours, the limit. Try again later.`, 'team_invitation_daily_quota')
   const created = await plugin(() => auth.api.createInvitation({ headers, body: { organizationId: team.id, email, role: 'member' } }))
   return { email, expiresAt: new Date(created.expiresAt) }
 }
@@ -203,7 +203,7 @@ async function dropTeammates(tx: Tx, teamId: string, userId: string): Promise<vo
 export async function acceptInvitation(headers: Headers, userId: string, invitationId: string): Promise<Team> {
   const view = await getInvitation(userId, invitationId)
   if (view.currentTeam)
-    throw new UserError(`You are already in the team "${view.currentTeam}". Leave it first.`, 'team_already_in_one', { name: view.currentTeam })
+    throw new UserError(`You are already in the team "${view.currentTeam}". Leave it first.`, 'team_already_in_one')
   const accepted = await plugin(() => auth.api.acceptInvitation({ headers, body: { invitationId } }))
   const teamId = accepted!.member.organizationId
   const me = await getUser(userId)

@@ -1,25 +1,22 @@
 ---
-import type { Locale } from '../i18n'
-import { routes, texts } from '../i18n'
 import { clients } from '../lib/clients'
+import { routes } from '../lib/routes'
+import { t } from '../texts'
 import CopyButton from './CopyButton.astro'
 
 interface Props {
-  locale: Locale
   /** Only these apps; all by default. */
   only?: string[]
 }
 
-const { locale, only } = Astro.props
-const t = texts(locale)
-
-const items = clients(t).filter(client => !only || only.includes(client.page))
+const { only } = Astro.props
+const items = clients.filter(client => !only || only.includes(client.page))
 ---
 
 <dl class="divide-y divide-line">
   {items.map(client => (
     <div class="grid gap-2 py-5 first:pt-0 sm:grid-cols-[9rem_1fr] sm:gap-6">
-      <dt class="font-medium"><a href={routes[client.page][locale]} class="underline-offset-4 hover:underline">{client.name}</a></dt>
+      <dt class="font-medium"><a href={routes[client.page]} class="underline-offset-4 hover:underline">{client.name}</a></dt>
       <dd class="min-w-0 space-y-3">
         <p class="text-ink-soft">{client.text}</p>
         {client.commands.map(command => (

@@ -40,7 +40,7 @@ describe('contact notes', () => {
   it('refuse notes that are too long, other people\'s contacts and other sites', async () => {
     const long = await patch(ivo, jan.userId, { note: 'x'.repeat(501) })
     expect(long.status).toBe(409)
-    expect(await long.json()).toMatchObject({ code: 'note_too_long', params: { max: 500 } })
+    expect(await long.json()).toMatchObject({ code: 'note_too_long' })
     expect((await patch(jan, kim.userId, { note: 'x' })).status).toBe(409)
     expect((await patch(ivo, jan.userId, { note: 'x' }, 'https://evil.example')).status).toBe(403)
   })

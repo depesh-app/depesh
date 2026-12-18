@@ -1,4 +1,3 @@
-import type { Locale } from '../lib/locale.ts'
 import { eq, sql } from 'drizzle-orm'
 import { getUser } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
@@ -15,8 +14,6 @@ export interface Settings {
   name: string
   email: string
   emailNotifications: boolean
-  /** Null until the web app saves the browser's language. */
-  locale: Locale | null
 }
 
 /** Whether the user has ever allowed an agent (an OAuth consent), to tell newcomers how to connect one. */
@@ -27,8 +24,8 @@ export async function hasConnectedAgent(userId: string): Promise<boolean> {
 
 export async function getSettings(userId: string): Promise<Settings> {
   const account = await getUser(userId)
-  const [row] = await db.select({ emailNotifications: userSettings.emailNotifications, locale: userSettings.locale }).from(userSettings).where(eq(userSettings.userId, userId))
-  return { name: account.name, email: account.email, emailNotifications: row?.emailNotifications ?? true, locale: row?.locale ?? null }
+  const [row] = await db.select({ emailNotifications: userSettings.emailNotifications }).from(userSettings).where(eq(userSettings.userId, userId))
+  return { name: account.name, email: account.email, emailNotifications: row?.emailNotifications ?? true }
 }
 
 /** The name contacts see and address messages to. No "@" or angle brackets: a name must not pass for an address. */
@@ -37,7 +34,7 @@ export function validateName(raw: string): string {
   if (!name)
     throw new UserError('Enter your name.', 'name_empty')
   if (name.length > NAME_MAX)
-    throw new UserError(`Keep your name under ${NAME_MAX} characters.`, 'name_too_long', { max: NAME_MAX })
+    throw new UserError(`Keep your name under ${NAME_MAX} characters.`, 'name_too_long')
   if (/[@<>]/.test(name))
     throw new UserError('Your name cannot contain "@", "<" or ">".', 'name_characters')
   if (mixesScripts(name))
@@ -94,16 +91,11 @@ async function rename(userId: string, name: string): Promise<void> {
   })
 }
 
-export async function updateSettings(userId: string, changes: { name?: string, emailNotifications?: boolean, locale?: Locale }): Promise<Settings> {
+export async function updateSettings(userId: string, changes: { name?: string, emailNotifications?: boolean }): Promise<Settings> {
   if (changes.name !== undefined)
     await rename(userId, validateName(changes.name))
   if (changes.emailNotifications !== undefined)
     await setEmailNotifications(userId, changes.emailNotifications)
-  if (changes.locale !== undefined) {
-    await db.insert(userSettings)
-      .values({ userId, locale: changes.locale })
-      .onConflictDoUpdate({ target: userSettings.userId, set: { locale: changes.locale, updatedAt: sql`now()` } })
-  }
   return getSettings(userId)
 }
 

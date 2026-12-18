@@ -4,25 +4,22 @@ import { CheckIcon, CopyIcon, ExternalLinkIcon } from '@lucide/vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useClipboard, useLocalStorage } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import claudeDialogEn from '@/assets/onboarding/claude-add-connector-en.png'
-import claudeDialogFr from '@/assets/onboarding/claude-add-connector-fr.png'
+import claudeDialog from '@/assets/onboarding/claude-add-connector.png'
 import AppHeader from '@/components/AppHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { firstName } from '@/i18n'
 import { fetchAgents } from '@/lib/account'
 import { track } from '@/lib/analytics'
 import { currentUser } from '@/lib/auth'
 import { fetchContacts, inviteByEmail } from '@/lib/contacts'
+import { firstName } from '@/lib/format'
 import { fetchOverview } from '@/lib/inbox'
 import { saveSettings } from '@/lib/settings'
 
-const { t, locale } = useI18n()
 const queryClient = useQueryClient()
 const connectorUrl = `${window.location.origin}/mcp`
 const host = window.location.host
@@ -31,10 +28,6 @@ const isCopied = (value: string) => copied.value && copiedText.value === value
 
 // Where Claude lists connectors; Pro and free accounts are redirected to their own page.
 const CLAUDE_CONNECTORS = 'https://claude.ai/customize/connectors'
-// Claude's "Add custom connector" window, in the language the page is shown in.
-const claudeDialog = computed(() => locale.value === 'fr'
-  ? { src: claudeDialogFr, width: 508, height: 444 }
-  : { src: claudeDialogEn, width: 510, height: 396 })
 
 const APPS = ['claude', 'chatgpt', 'claude-code', 'codex', 'cursor'] as const
 type App = (typeof APPS)[number]
@@ -49,13 +42,23 @@ function copyConnector(value: string): void {
   track('copy-connector', { app: app.value })
 }
 
-const commands = computed<Record<App, { text: string, commands: string[], note?: string }>>(() => ({
+const commands: Record<App, { text: string, commands: string[], note?: string }> = {
   'claude': { text: '', commands: [] },
-  'chatgpt': { text: t('connect.chatgpt'), commands: [] },
-  'claude-code': { text: t('connect.claudeCode'), commands: [`claude mcp add --transport http depesh ${connectorUrl}`] },
-  'codex': { text: t('connect.codex'), commands: [`codex mcp add depesh --url ${connectorUrl}`, 'codex mcp login depesh'], note: t('connect.codexNote', { host }) },
-  'cursor': { text: t('connect.cursor'), commands: [JSON.stringify({ mcpServers: { depesh: { url: connectorUrl } } })], note: t('connect.cursorNote', { host }) },
-}))
+  'chatgpt': { text: 'On Business and Enterprise plans, add a custom MCP connector in ChatGPT\'s settings and paste the URL.', commands: [] },
+  'claude-code': { text: 'Run this, then type /mcp in Claude Code to sign in.', commands: [`claude mcp add --transport http depesh ${connectorUrl}`] },
+  'codex': {
+    text: 'Run these two commands; the second one signs you in.',
+    commands: [`codex mcp add depesh --url ${connectorUrl}`, 'codex mcp login depesh'],
+    note: `The first time it sends a file, Codex asks to run curl outside its sandbox: allow it for ${host}.`,
+  },
+  'cursor': {
+    text: 'Add this to ~/.cursor/mcp.json, then click Connect next to depesh in Cursor\'s MCP settings.',
+    commands: [JSON.stringify({ mcpServers: { depesh: { url: connectorUrl } } })],
+    note: `Before uploading a file, Cursor asks you to confirm sending it to ${host}.`,
+  },
+}
+
+const TRY_PROMPT = 'Send me a test message on depesh.'
 
 // Step 1, only when the account has no name yet.
 const needsName = ref(false)
@@ -78,7 +81,7 @@ const overview = useQuery({
 const connected = computed(() => overview.data.value?.hasAgent === true)
 const arrived = computed(() => (overview.data.value?.total ?? 0) > 0)
 const agents = useQuery({ queryKey: ['agents'], queryFn: fetchAgents, enabled: connected })
-const agentName = computed(() => agents.data.value?.agents[0]?.name || t('connect.connectedStep.anAgent'))
+const agentName = computed(() => agents.data.value?.agents[0]?.name || 'Your agent')
 
 const contacts = useQuery({ queryKey: ['contacts'], queryFn: fetchContacts })
 const reached = computed(() => {
@@ -123,8 +126,8 @@ countStep(ready, overview.isSuccess, 'ready')
 
     <Card>
       <CardHeader>
-        <CardTitle>{{ t('connect.title') }}</CardTitle>
-        <CardDescription>{{ t('connect.description') }}</CardDescription>
+        <CardTitle>Connect your agent</CardTitle>
+        <CardDescription>A few minutes, and your agent can read and send depesh messages.</CardDescription>
       </CardHeader>
       <CardContent>
         <ol class="space-y-8">
@@ -135,16 +138,16 @@ countStep(ready, overview.isSuccess, 'ready')
             </span>
             <div class="min-w-0 space-y-3">
               <h3 class="font-medium">
-                {{ t('connect.nameStep.title') }}
+                Your name
               </h3>
               <template v-if="!nameDone">
                 <p class="text-sm text-muted-foreground">
-                  {{ t('connect.nameStep.help', { first: firstName(name) }) }}
+                  What your contacts see, and how their agents find you ("send this to {{ firstName(name) }}").
                 </p>
                 <form class="flex gap-2" @submit.prevent="saveName.mutate()">
-                  <Input v-model="name" :aria-label="t('connect.nameStep.label')" autocomplete="name" maxlength="80" required class="flex-1" />
+                  <Input v-model="name" aria-label="Your name" autocomplete="name" maxlength="80" required class="flex-1" />
                   <Button type="submit" :disabled="saveName.isPending.value">
-                    {{ t('common.save') }}
+                    Save
                   </Button>
                 </form>
                 <p v-if="saveName.error.value" class="text-sm text-destructive">
@@ -161,10 +164,10 @@ countStep(ready, overview.isSuccess, 'ready')
             </span>
             <div class="min-w-0 space-y-4">
               <h3 class="font-medium">
-                {{ t('connect.appStep.title') }}
+                Add depesh to your AI app
               </h3>
               <Tabs v-model="app">
-                <TabsList class="h-auto w-full flex-wrap justify-start" :aria-label="t('connect.appStep.label')">
+                <TabsList class="h-auto w-full flex-wrap justify-start" aria-label="Your AI app">
                   <TabsTrigger v-for="choice in APPS" :key="choice" :value="choice" class="flex-none">
                     {{ APP_NAMES[choice] }}
                   </TabsTrigger>
@@ -174,13 +177,13 @@ countStep(ready, overview.isSuccess, 'ready')
               <div v-if="app === 'claude'" class="space-y-4 text-sm">
                 <Button as-child variant="outline" size="sm">
                   <a :href="CLAUDE_CONNECTORS" target="_blank" rel="noopener noreferrer">
-                    {{ t('connect.claude.open') }}
+                    Open Claude's connectors
                     <ExternalLinkIcon />
                   </a>
                 </Button>
-                <p>{{ t('connect.claude.menu') }}</p>
+                <p>Click "Add", then "Add custom connector".</p>
                 <dl class="space-y-2">
-                  <div v-for="field in [{ label: t('connect.claude.name'), value: 'depesh' }, { label: t('connect.claude.url'), value: connectorUrl }]" :key="field.label" class="grid grid-cols-[4.5rem_1fr] items-center gap-2">
+                  <div v-for="field in [{ label: 'Name', value: 'depesh' }, { label: 'URL', value: connectorUrl }]" :key="field.label" class="grid grid-cols-[4.5rem_1fr] items-center gap-2">
                     <dt class="text-muted-foreground">
                       {{ field.label }}
                     </dt>
@@ -188,7 +191,7 @@ countStep(ready, overview.isSuccess, 'ready')
                       <InputGroup>
                         <InputGroupInput :model-value="field.value" readonly :aria-label="field.label" class="font-mono text-sm" />
                         <InputGroupAddon align="inline-end">
-                          <InputGroupButton size="icon-xs" :aria-label="isCopied(field.value) ? t('common.copied') : t('common.copy')" @click="field.value === connectorUrl ? copyConnector(field.value) : copy(field.value)">
+                          <InputGroupButton size="icon-xs" :aria-label="isCopied(field.value) ? 'Copied' : 'Copy'" @click="field.value === connectorUrl ? copyConnector(field.value) : copy(field.value)">
                             <CheckIcon v-if="isCopied(field.value)" />
                             <CopyIcon v-else />
                           </InputGroupButton>
@@ -197,20 +200,20 @@ countStep(ready, overview.isSuccess, 'ready')
                     </dd>
                   </div>
                 </dl>
-                <img :src="claudeDialog.src" :alt="t('connect.claude.imageAlt')" :width="claudeDialog.width" :height="claudeDialog.height" class="w-full max-w-md rounded-xl border" loading="lazy">
-                <p>{{ t('connect.claude.after') }}</p>
+                <img :src="claudeDialog" alt="Claude's &quot;Add custom connector&quot; window, with the name depesh and the connector URL filled in." width="510" height="396" class="w-full max-w-md rounded-xl border" loading="lazy">
+                <p>Click "Continue", then "Connect". Claude opens depesh: confirm with the link you get by email, then click "Allow".</p>
                 <ul class="list-disc space-y-1 pl-5 text-muted-foreground">
-                  <li>{{ t('connect.claude.free') }}</li>
-                  <li>{{ t('connect.claude.team') }}</li>
+                  <li>On the free plan, Claude allows one custom connector at a time.</li>
+                  <li>On a Team or Enterprise account, only an owner can add it; each member then connects it.</li>
                 </ul>
               </div>
 
               <div v-else class="space-y-3 text-sm">
                 <p>{{ commands[app].text }}</p>
                 <InputGroup v-if="!commands[app].commands.length">
-                  <InputGroupInput :model-value="connectorUrl" readonly :aria-label="t('connect.urlLabel')" class="font-mono text-sm" />
+                  <InputGroupInput :model-value="connectorUrl" readonly aria-label="Connector URL" class="font-mono text-sm" />
                   <InputGroupAddon align="inline-end">
-                    <InputGroupButton size="icon-xs" :aria-label="isCopied(connectorUrl) ? t('common.copied') : t('common.copy')" @click="copyConnector(connectorUrl)">
+                    <InputGroupButton size="icon-xs" :aria-label="isCopied(connectorUrl) ? 'Copied' : 'Copy'" @click="copyConnector(connectorUrl)">
                       <CheckIcon v-if="isCopied(connectorUrl)" />
                       <CopyIcon v-else />
                     </InputGroupButton>
@@ -219,7 +222,7 @@ countStep(ready, overview.isSuccess, 'ready')
                 <InputGroup v-for="command in commands[app].commands" :key="command">
                   <InputGroupInput :model-value="command" readonly :aria-label="APP_NAMES[app]" class="font-mono text-xs" />
                   <InputGroupAddon align="inline-end">
-                    <InputGroupButton size="icon-xs" :aria-label="isCopied(command) ? t('common.copied') : t('common.copy')" @click="copyConnector(command)">
+                    <InputGroupButton size="icon-xs" :aria-label="isCopied(command) ? 'Copied' : 'Copy'" @click="copyConnector(command)">
                       <CheckIcon v-if="isCopied(command)" />
                       <CopyIcon v-else />
                     </InputGroupButton>
@@ -239,10 +242,10 @@ countStep(ready, overview.isSuccess, 'ready')
             </span>
             <div class="min-w-0 space-y-1">
               <h3 class="font-medium">
-                {{ t('connect.connectedStep.title') }}
+                Connection
               </h3>
               <p class="text-sm" :class="connected ? '' : 'text-muted-foreground'" aria-live="polite">
-                {{ connected ? t('connect.connectedStep.done', { name: agentName }) : t('connect.connectedStep.waiting') }}
+                {{ connected ? `${agentName} is connected.` : 'This step checks itself as soon as your agent is connected.' }}
               </p>
             </div>
           </li>
@@ -254,27 +257,27 @@ countStep(ready, overview.isSuccess, 'ready')
             </span>
             <div class="min-w-0 space-y-3 text-sm">
               <h3 class="text-base font-medium">
-                {{ t('connect.tryStep.title') }}
+                First try
               </h3>
               <template v-if="!arrived">
-                <p>{{ t('connect.tryStep.ask') }}</p>
+                <p>Ask your agent:</p>
                 <InputGroup>
-                  <InputGroupInput :model-value="t('connect.tryStep.prompt')" readonly :aria-label="t('connect.tryStep.ask')" />
+                  <InputGroupInput :model-value="TRY_PROMPT" readonly aria-label="Ask your agent:" />
                   <InputGroupAddon align="inline-end">
-                    <InputGroupButton size="icon-xs" :aria-label="isCopied(t('connect.tryStep.prompt')) ? t('common.copied') : t('common.copy')" @click="copy(t('connect.tryStep.prompt'))">
-                      <CheckIcon v-if="isCopied(t('connect.tryStep.prompt'))" />
+                    <InputGroupButton size="icon-xs" :aria-label="isCopied(TRY_PROMPT) ? 'Copied' : 'Copy'" @click="copy(TRY_PROMPT)">
+                      <CheckIcon v-if="isCopied(TRY_PROMPT)" />
                       <CopyIcon v-else />
                     </InputGroupButton>
                   </InputGroupAddon>
                 </InputGroup>
                 <p class="text-muted-foreground" aria-live="polite">
-                  {{ t('connect.tryStep.waiting') }}
+                  This step checks itself when the message arrives.
                 </p>
               </template>
               <p v-else aria-live="polite">
-                {{ t('connect.tryStep.done') }}
+                Your first message arrived.
                 <RouterLink :to="{ name: 'inbox' }" class="font-medium underline underline-offset-4">
-                  {{ t('connect.tryStep.open') }}
+                  Open it
                 </RouterLink>
               </p>
             </div>
@@ -287,26 +290,26 @@ countStep(ready, overview.isSuccess, 'ready')
             </span>
             <div class="min-w-0 space-y-3 text-sm">
               <h3 class="text-base font-medium">
-                {{ t('connect.contactStep.title') }}
+                Add someone
               </h3>
               <p v-if="reached">
-                {{ t('connect.contactStep.done') }}
+                A contact or a request is on its way.
               </p>
               <template v-else>
                 <p class="text-muted-foreground">
-                  {{ t('connect.contactStep.help') }}
+                  Only contacts can write to each other. They get an email to accept.
                 </p>
                 <form class="flex gap-2" @submit.prevent="invite.mutate(email)">
-                  <Input v-model="email" type="email" placeholder="alex@example.com" :aria-label="t('contacts.emailLabel')" required class="flex-1" />
+                  <Input v-model="email" type="email" placeholder="alex@example.com" aria-label="Email address" required class="flex-1" />
                   <Button type="submit" variant="outline" :disabled="invite.isPending.value">
-                    {{ t('connect.contactStep.send') }}
+                    Send a request
                   </Button>
                 </form>
                 <p v-if="invite.error.value" class="text-destructive">
                   {{ invite.error.value.message }}
                 </p>
                 <RouterLink :to="{ name: 'contacts' }" class="text-muted-foreground underline underline-offset-4 hover:text-foreground">
-                  {{ t('connect.contactStep.link') }}
+                  Or create an invitation link in Contacts.
                 </RouterLink>
               </template>
             </div>
@@ -317,11 +320,11 @@ countStep(ready, overview.isSuccess, 'ready')
 
     <div v-if="ready" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-5 py-4">
       <p class="font-medium">
-        {{ t('connect.ready.title') }}
+        All set.
       </p>
       <Button as-child>
         <RouterLink :to="{ name: 'inbox' }">
-          {{ t('connect.ready.cta') }}
+          Go to my inbox
         </RouterLink>
       </Button>
     </div>

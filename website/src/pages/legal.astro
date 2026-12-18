@@ -3,10 +3,10 @@ import Legal from '../layouts/Legal.astro'
 import { host, publisher, reseller } from '../lib/legal'
 ---
 
-<Legal locale="en" page="legal" title="Legal notice" description="Publisher, host and contact of depesh.app and inbox.depesh.app.">
+<Legal page="legal" title="Legal notice" description="Publisher, host and contact of depesh.app and inbox.depesh.app.">
   <h2>Publisher</h2>
   <p>
-    depesh.app and inbox.depesh.app are published by {publisher.name}, {publisher.status.en}.<br />
+    depesh.app and inbox.depesh.app are published by {publisher.name}, {publisher.status}.<br />
     Address: {publisher.address}<br />
     SIRET: {publisher.siret}<br />
     Email: <a href={`mailto:${publisher.email}`}>{publisher.email}</a>

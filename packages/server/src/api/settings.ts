@@ -1,13 +1,11 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { LOCALES } from '../lib/locale.ts'
 import { getSettings, unsubscribe, updateSettings } from '../settings/service.ts'
 import { requireUser, sameOrigin } from './session.ts'
 
 const settingsPatch = z.object({
   name: z.string().optional(),
   emailNotifications: z.boolean().optional(),
-  locale: z.enum(LOCALES).optional(),
 })
 
 export const settingsRoute = new Hono()

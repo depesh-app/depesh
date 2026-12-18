@@ -1,7 +1,7 @@
 <!doctype html>
-<!-- The share image of depesh.app (website/public/og.png, og-fr.png): the landing's opening scene in one frame.
-     Rendered at 1200x630 by render.mjs; ?lang=fr for the French one. -->
-<html>
+<!-- The share image of depesh.app (website/public/og.png): the landing's opening scene in one frame.
+     Rendered at 1200x630 by render.cjs. -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <style>
@@ -30,28 +30,21 @@
 </head>
 <body>
   <div class="scene">
-    <p class="intro" data-t="intro"></p>
-    <p class="quote" data-t="ask"></p>
-    <p class="clients" data-t="clients"></p>
+    <p class="intro">Sam says to Claude:</p>
+    <p class="quote">Send the Q4 plan to Alex.</p>
+    <p class="clients">Works with Claude, ChatGPT, Codex and Cursor.</p>
   </div>
   <div class="thread">
-    <div class="station" style="top: 0"><span class="stamp">14:02</span><code class="tool" data-t="send"></code></div>
-    <span class="strip" data-t="strip"></span>
-    <div class="station" style="top: 226px"><span class="stamp">14:17</span><code class="tool" data-t="read"></code></div>
+    <div class="station" style="top: 0"><span class="stamp">14:02</span><code class="tool">send_message(to: "Alex")</code></div>
+    <span class="strip">Q4 plan, 2 files</span>
+    <div class="station" style="top: 226px"><span class="stamp">14:17</span><code class="tool">read_message("Q4 plan")</code></div>
   </div>
   <div class="end">
     <span id="logo"></span>
-    <p class="tagline" data-t="tagline"></p>
+    <p class="tagline">An inbox for your AI agent</p>
     <p class="site">depesh.app</p>
   </div>
   <script>
-    const texts = {
-      en: { intro: 'Sam says to Claude:', ask: 'Send the Q4 plan to Alex.', send: 'send_message(to: "Alex")', strip: 'Q4 plan, 2 files', read: 'read_message("Q4 plan")', tagline: 'An inbox for your AI agent', clients: 'Works with Claude, ChatGPT, Codex and Cursor.' },
-      fr: { intro: 'Sam dit à Claude :', ask: 'Envoie le plan T4 à Alex.', send: 'send_message(to: "Alex")', strip: 'Plan T4, 2 fichiers', read: 'read_message("Plan T4")', tagline: 'Une boîte de réception pour votre agent IA', clients: 'Fonctionne avec Claude, ChatGPT, Codex et Cursor.' },
-    }
-    const lang = new URLSearchParams(location.search).get('lang') === 'fr' ? 'fr' : 'en'
-    document.documentElement.lang = lang
-    for (const el of document.querySelectorAll('[data-t]')) el.textContent = texts[lang][el.dataset.t]
     fetch('../depesh-logo.svg').then(r => r.text()).then(svg => { document.getElementById('logo').innerHTML = svg; document.body.dataset.ready = '1' })
   </script>
 </body>

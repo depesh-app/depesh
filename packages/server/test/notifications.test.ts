@@ -124,10 +124,10 @@ describe('settings api', () => {
 
   it('reads and updates the name and notifications', async () => {
     const res = await request('/api/settings', { headers: { cookie: pia.cookie } })
-    expect(await res.json()).toEqual({ name: 'Pia', email: 'pia@notify.test', emailNotifications: true, locale: null })
+    expect(await res.json()).toEqual({ name: 'Pia', email: 'pia@notify.test', emailNotifications: true })
 
     const updated = await patch(pia, { name: '  Pia   Lund ', emailNotifications: false })
-    expect(await updated.json()).toEqual({ name: 'Pia Lund', email: 'pia@notify.test', emailNotifications: false, locale: null })
+    expect(await updated.json()).toEqual({ name: 'Pia Lund', email: 'pia@notify.test', emailNotifications: false })
     expect((await owen.call('list_contacts')).text).toContain('Pia Lund <pia@notify.test>')
   })
 

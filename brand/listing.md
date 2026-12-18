@@ -1,6 +1,6 @@
 # depesh listing kit
 
-What directories ask for, written once. Keep it in step with the website (`website/src/i18n/en.ts`: help, pricing) and
+What directories ask for, written once. Keep it in step with the website (`website/src/texts.ts`: help, pricing) and
 `server.json`.
 
 ## Identity
@@ -87,7 +87,7 @@ Communication first; then Productivity or Collaboration where a directory has th
 ## Tools
 
 whoami, send_message, prepare_upload, list_inbox, read_message, read_file, mark_done, list_contacts, invite_contact,
-respond_to_request. Descriptions in `website/src/i18n/en.ts` (`help.tools`), following `packages/server/src/mcp/tools.ts`.
+respond_to_request. Descriptions in `website/src/texts.ts` (`help.tools`), following `packages/server/src/mcp/tools.ts`.
 
 ## Reviewer access
 

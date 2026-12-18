@@ -1,8 +1,7 @@
-import type { Locale } from '../i18n'
-import type { Messages } from '../i18n/en'
-import { routes } from '../i18n'
+import { t } from '../texts'
 import { publisher } from './legal'
 import { APP_URL } from './links'
+import { routes } from './routes'
 
 /** Where depesh is listed elsewhere: they tell search engines which "depesh" this is. Add each new listing. */
 const PROFILES = [
@@ -10,7 +9,7 @@ const PROFILES = [
 ]
 
 /** schema.org description of depesh, for the home pages. */
-export function homeSchema(t: Messages, locale: Locale, site: URL): object[] {
+export function homeSchema(site: URL): object[] {
   const organization = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
@@ -25,21 +24,21 @@ export function homeSchema(t: Messages, locale: Locale, site: URL): object[] {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     'name': 'depesh',
-    'url': new URL(routes.home[locale], site).href,
+    'url': new URL(routes.home, site).href,
     'description': t.meta.description,
     'applicationCategory': 'CommunicationApplication',
     'operatingSystem': 'Web',
-    'inLanguage': locale,
+    'inLanguage': 'en',
     'installUrl': APP_URL,
     'publisher': { '@type': 'Organization', 'name': 'depesh', 'url': site.href },
-    'offers': offers(locale, site),
+    'offers': offers(site),
   }
   return [organization, application]
 }
 
 /** The subscription, per person, as the pricing page states it. */
-function offers(locale: Locale, site: URL): object[] {
-  const url = new URL(routes.pricing[locale], site).href
+function offers(site: URL): object[] {
+  const url = new URL(routes.pricing, site).href
   return ([['9', 'P1M'], ['90', 'P1Y']] as const).map(([price, duration]) => ({
     '@type': 'Offer',
     url,
@@ -56,21 +55,21 @@ function offers(locale: Locale, site: URL): object[] {
 }
 
 /** schema.org for the pricing page: the application with its offers, and the questions the page answers. */
-export function pricingSchema(t: Messages, locale: Locale, site: URL): object[] {
+export function pricingSchema(site: URL): object[] {
   return [
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
       'name': 'depesh',
-      'url': new URL(routes.home[locale], site).href,
+      'url': new URL(routes.home, site).href,
       'applicationCategory': 'CommunicationApplication',
       'operatingSystem': 'Web',
-      'offers': offers(locale, site),
+      'offers': offers(site),
     },
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      'inLanguage': locale,
+      'inLanguage': 'en',
       'mainEntity': t.pricing.questions.map(item => ({
         '@type': 'Question',
         'name': item.q,
@@ -81,11 +80,11 @@ export function pricingSchema(t: Messages, locale: Locale, site: URL): object[] 
 }
 
 /** schema.org FAQ, from the same questions and answers the page shows. */
-export function faqSchema(t: Messages, locale: Locale): object[] {
+export function faqSchema(): object[] {
   return [{
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    'inLanguage': locale,
+    'inLanguage': 'en',
     'mainEntity': t.faq.sections.flatMap(section => section.items).map(item => ({
       '@type': 'Question',
       'name': item.q,

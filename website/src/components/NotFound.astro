@@ -1,19 +1,14 @@
 ---
-import type { Locale } from '../i18n'
-import { routes, texts } from '../i18n'
 import Base from '../layouts/Base.astro'
+import { routes } from '../lib/routes'
+import { t } from '../texts'
 
-interface Props {
-  locale: Locale
-}
-
-const { locale } = Astro.props
-const t = texts(locale).notFound
+const n = t.notFound
 ---
 
-<Base locale={locale} page="home" title={`${t.title} | depesh`} description={t.text} noindex>
+<Base page="home" title={`${n.title} | depesh`} description={n.text} noindex>
   <main class="pt-16">
-    <h1 class="display text-[clamp(2.1rem,1.5rem+2.2vw,3.1rem)]">{t.title}</h1>
-    <p class="mt-4 text-ink-soft">{t.text} <a href={routes.home[locale]} class="text-ink underline">{t.back}</a></p>
+    <h1 class="display text-[clamp(2.1rem,1.5rem+2.2vw,3.1rem)]">{n.title}</h1>
+    <p class="mt-4 text-ink-soft">{n.text} <a href={routes.home} class="text-ink underline">{n.back}</a></p>
   </main>
 </Base>

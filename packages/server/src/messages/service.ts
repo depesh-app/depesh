@@ -325,7 +325,7 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
     .from(message)
     .where(and(eq(message.senderId, senderId), gt(message.createdAt, sql`now() - interval '1 day'`)))
   if ((sentToday?.count ?? 0) >= LIMITS.messagesPerDay)
-    throw new UserError(`nothing was sent: this account sent ${LIMITS.messagesPerDay} messages in the last 24 hours, the limit. Try again later.`, 'message_quota', { limit: LIMITS.messagesPerDay })
+    throw new UserError(`nothing was sent: this account sent ${LIMITS.messagesPerDay} messages in the last 24 hours, the limit. Try again later.`, 'message_quota')
   const body = cleanBody(input.body)
   if (!body.trim())
     throw new UserError('the body is empty.')
@@ -425,7 +425,7 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
     throw err
   })
 
-  await mailRequests(sender, created, subject)
+  mailRequests(sender, created, subject)
   const files = [...uploads, ...staged]
     .map(file => ({ path: file.path, size: file.size, sensitive: isSensitive(file.path) }))
     .sort((a, b) => a.path.localeCompare(b.path))

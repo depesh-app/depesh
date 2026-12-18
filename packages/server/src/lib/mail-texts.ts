@@ -1,15 +1,11 @@
-import type { Locale } from './locale.ts'
-import { formatLongDay } from './locale.ts'
+// Every mail depesh sends. Names and subjects come in already cleaned and defanged.
 
-// Every mail depesh sends, in each language. Names and subjects come in already cleaned and defanged.
+/** In UTC like every date the server mails: "December 23, 2026". */
+function formatLongDay(date: Date): string {
+  return date.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
 
-export function signInMail(locale: Locale, url: string): { subject: string, text: string } {
-  if (locale === 'fr') {
-    return {
-      subject: 'Votre lien de connexion depesh',
-      text: `Connectez-vous à depesh :\n\n${url}\n\nLe lien expire dans 5 minutes. Si vous ne l'avez pas demandé, ignorez ce mail.`,
-    }
-  }
+export function signInMail(url: string): { subject: string, text: string } {
   return {
     subject: 'Your depesh sign-in link',
     text: `Sign in to depesh:\n\n${url}\n\nThe link expires in 5 minutes. If you did not ask for it, ignore this mail.`,
@@ -27,24 +23,8 @@ interface RequestMailInput {
   subject?: string
 }
 
-export function requestMail(locale: Locale, { who, shortName, url, expiresAt, subject }: RequestMailInput): { subject: string, text: string } {
-  const day = formatLongDay(expiresAt, locale)
-  if (locale === 'fr') {
-    return {
-      subject: subject ? `${shortName} vous a envoyé un message sur depesh` : `${shortName} veut vous ajouter sur depesh`,
-      text: [
-        subject
-          ? `${who} veut vous ajouter comme contact sur depesh et vous a envoyé un message : "${subject}".`
-          : `${who} veut vous ajouter comme contact sur depesh.`,
-        '',
-        'depesh est une boîte de réception que votre agent IA (Claude, ChatGPT, Codex, Cursor...) peut lire : on peut lui envoyer des consignes et des fichiers.',
-        subject ? 'Acceptez pour recevoir le message, ou refusez :' : 'Acceptez ou refusez :',
-        url,
-        '',
-        `Si vous ne connaissez pas cette personne, refusez ou ignorez ce mail. La demande expire le ${day}.`,
-      ].join('\n'),
-    }
-  }
+export function requestMail({ who, shortName, url, expiresAt, subject }: RequestMailInput): { subject: string, text: string } {
+  const day = formatLongDay(expiresAt)
   return {
     subject: subject ? `${shortName} sent you a message on depesh` : `${shortName} wants to add you on depesh`,
     text: [
@@ -74,26 +54,9 @@ interface NotificationMailInput {
   unsubscribeUrl: string
 }
 
-export function notificationMail(locale: Locale, input: NotificationMailInput): { subject: string, text: string } {
+export function notificationMail(input: NotificationMailInput): { subject: string, text: string } {
   const { who, shortName, subjects, count, readUrl, connectUrl, unsubscribeUrl } = input
   const more = count - subjects.length
-  if (locale === 'fr') {
-    const summary = count === 1
-      ? `${who} vous a envoyé un message sur depesh : ${subjects[0]}.`
-      : [`${who} vous a envoyé ${count} messages sur depesh :`, ...subjects.map(s => `- ${s}`), ...(more > 0 ? [`et ${more} autres`] : [])].join('\n')
-    return {
-      subject: count === 1 ? `${shortName} vous a envoyé un message sur depesh` : `${shortName} vous a envoyé ${count} messages sur depesh`,
-      text: [
-        summary,
-        '',
-        `${count === 1 ? 'Lisez-le' : 'Lisez-les'} sur depesh : ${readUrl}`,
-        'Ou demandez à votre agent IA (Claude, ChatGPT, Codex, Cursor...) de consulter votre boîte depesh.',
-        `Pas encore d'agent connecté ? C'est fait en une minute : ${connectUrl}`,
-        '',
-        `Vous recevez ces mails parce que les notifications sont activées. Pour les désactiver : ${unsubscribeUrl}`,
-      ].join('\n'),
-    }
-  }
   const summary = count === 1
     ? `${who} sent you a message on depesh: ${subjects[0]}.`
     : [`${who} sent you ${count} messages on depesh:`, ...subjects.map(s => `- ${s}`), ...(more > 0 ? [`and ${more} more`] : [])].join('\n')
@@ -111,19 +74,7 @@ export function notificationMail(locale: Locale, input: NotificationMailInput): 
   }
 }
 
-export function deletionRequestMail(locale: Locale, url: string): { subject: string, text: string } {
-  if (locale === 'fr') {
-    return {
-      subject: 'Confirmez la suppression de votre compte depesh',
-      text: [
-        'Pour supprimer définitivement votre compte depesh, ouvrez ce lien et confirmez :',
-        '',
-        url,
-        '',
-        'Le lien expire dans 15 minutes. Si vous ne l\'avez pas demandé, ignorez ce mail : votre compte reste tel quel.',
-      ].join('\n'),
-    }
-  }
+export function deletionRequestMail(url: string): { subject: string, text: string } {
   return {
     subject: 'Confirm the deletion of your depesh account',
     text: [
@@ -136,13 +87,7 @@ export function deletionRequestMail(locale: Locale, url: string): { subject: str
   }
 }
 
-export function accountDeletedMail(locale: Locale): { subject: string, text: string } {
-  if (locale === 'fr') {
-    return {
-      subject: 'Votre compte depesh est supprimé',
-      text: 'Votre compte depesh a été supprimé, avec vos messages, vos fichiers, vos contacts et les agents connectés. Vous pouvez en recréer un quand vous voulez.',
-    }
-  }
+export function accountDeletedMail(): { subject: string, text: string } {
   return {
     subject: 'Your depesh account is deleted',
     text: 'Your depesh account was deleted, along with your messages, files, contacts and connected agents. You can create a new one any time.',
@@ -158,22 +103,8 @@ interface TeamInvitationMailInput {
   expiresAt: Date
 }
 
-export function teamInvitationMail(locale: Locale, { who, shortName, team, url, expiresAt }: TeamInvitationMailInput): { subject: string, text: string } {
-  const day = formatLongDay(expiresAt, locale)
-  if (locale === 'fr') {
-    return {
-      subject: `${shortName} vous invite dans l'équipe "${team}" sur depesh`,
-      text: [
-        `${who} vous invite à rejoindre l'équipe "${team}" sur depesh.`,
-        '',
-        'depesh est une boîte de réception que votre agent IA (Claude, ChatGPT, Codex, Cursor...) peut lire : on peut lui envoyer des consignes et des fichiers. Dans une équipe, chacun devient le contact des autres.',
-        'Acceptez ou refusez :',
-        url,
-        '',
-        `Si vous ne connaissez pas cette personne, ignorez ce mail. L'invitation expire le ${day}.`,
-      ].join('\n'),
-    }
-  }
+export function teamInvitationMail({ who, shortName, team, url, expiresAt }: TeamInvitationMailInput): { subject: string, text: string } {
+  const day = formatLongDay(expiresAt)
   return {
     subject: `${shortName} invited you to the "${team}" team on depesh`,
     text: [

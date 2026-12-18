@@ -1,19 +1,11 @@
 ---
-import type { Locale } from '../i18n'
-import { texts } from '../i18n'
 import Base from '../layouts/Base.astro'
 import { CONNECT_URL } from '../lib/links'
 import { faqSchema } from '../lib/schema'
-
-interface Props {
-  locale: Locale
-}
-
-const { locale } = Astro.props
-const t = texts(locale)
+import { t } from '../texts'
 ---
 
-<Base locale={locale} page="faq" title={`${t.faq.title} | depesh`} description={t.faq.description} jsonLd={faqSchema(t, locale)}>
+<Base page="faq" title={`${t.faq.title} | depesh`} description={t.faq.description} jsonLd={faqSchema()}>
   <main class="pt-10 lg:pt-16">
     <h1 class="display text-[clamp(2.1rem,1.5rem+2.2vw,3.1rem)]">{t.faq.title}</h1>
     <div class="mt-12 max-w-[68ch] space-y-16">

@@ -1,4 +1,3 @@
-import type { Locale } from '../lib/locale.ts'
 import { requestMail } from '../lib/mail-texts.ts'
 import { sendMail } from '../lib/mailer.ts'
 import { cleanLine, cleanName, defang } from '../lib/text.ts'
@@ -12,13 +11,13 @@ interface RequestMail {
   subject?: string
 }
 
-export function sendRequestMail(locale: Locale, { sender, to, url, expiresAt, subject }: RequestMail): void {
+export function sendRequestMail({ sender, to, url, expiresAt, subject }: RequestMail): void {
   // The verified address is depesh's to show as is; the name and subject are the sender's, defanged.
   const name = defang(cleanName(sender.name))
   sendMail({
     kind: 'contact-request',
     to,
-    ...requestMail(locale, {
+    ...requestMail({
       who: name ? `${name} (${sender.email})` : sender.email,
       shortName: name || sender.email,
       url,

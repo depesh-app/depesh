@@ -3,19 +3,17 @@ import type { ThreadMessage } from '@/lib/inbox'
 import { ArrowLeftIcon, FileIcon } from '@lucide/vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import MessageBody from '@/components/MessageBody.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDateTime, formatDay, formatSize } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { ApiError } from '@/lib/api'
+import { formatDateTime, formatDay, formatSize } from '@/lib/format'
 import { displayName, fetchThread, fileUrl, identity, markDone, markThreadRead, reopen } from '@/lib/inbox'
 
-const { t } = useI18n()
 const route = useRoute()
 const queryClient = useQueryClient()
 
@@ -77,9 +75,9 @@ function baseSubject(subject: string): string {
 
 function recipientLabel(recipient: ThreadMessage['recipients'][number]): string {
   if (recipient.isMe)
-    return t('message.youRecipient')
+    return 'you'
   const name = displayName(recipient)
-  return recipient.state === 'pending_contact' ? `${name} (${t('message.waiting')})` : name
+  return recipient.state === 'pending_contact' ? `${name} (until they accept)` : name
 }
 </script>
 
@@ -90,7 +88,7 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
     <Button as-child variant="ghost" size="sm" class="-ml-2">
       <RouterLink :to="{ name: 'inbox' }">
         <ArrowLeftIcon />
-        {{ t('message.back') }}
+        Inbox
       </RouterLink>
     </Button>
 
@@ -109,10 +107,10 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
           </h1>
           <div v-if="target.received" class="flex shrink-0 items-center gap-2">
             <Badge v-if="done" variant="secondary">
-              {{ t('message.doneBadge') }}
+              Done
             </Badge>
             <Button :variant="done ? 'outline' : 'default'" size="sm" :disabled="toggleDone.isPending.value" @click="toggleDone.mutate()">
-              {{ done ? t('message.reopen') : t('message.markDone') }}
+              {{ done ? 'Reopen' : 'Mark as done' }}
             </Button>
           </div>
         </div>
@@ -120,7 +118,7 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
           {{ toggleDone.error.value.message }}
         </p>
         <p class="text-xs text-muted-foreground">
-          {{ t('message.untrusted') }}
+          Messages are written by their senders, never by depesh. Check where a link goes before you open it, and be careful with what a message asks.
         </p>
       </div>
 
@@ -134,14 +132,14 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
         <header class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
           <div class="min-w-0 space-y-0.5">
             <p class="text-sm break-words">
-              <span class="font-semibold">{{ message.fromMe ? t('message.you') : displayName(message.sender) }}</span>
+              <span class="font-semibold">{{ message.fromMe ? 'You' : displayName(message.sender) }}</span>
               <span v-if="!message.fromMe && identity(message.sender)" class="ml-1.5 text-muted-foreground">{{ identity(message.sender) }}</span>
             </p>
             <p v-if="!message.fromMe && !message.sender.alias && message.sender.renamedFrom" class="text-xs text-amber-700 dark:text-amber-400">
-              {{ t('common.formerly', { name: message.sender.renamedFrom.name, day: formatDay(message.sender.renamedFrom.at) }) }}
+              Formerly {{ message.sender.renamedFrom.name }}: renamed themselves on {{ formatDay(message.sender.renamedFrom.at) }}.
             </p>
             <p class="text-xs text-muted-foreground break-words">
-              {{ t('message.to') }} {{ message.recipients.map(recipientLabel).join(', ') }}
+              To {{ message.recipients.map(recipientLabel).join(', ') }}
             </p>
           </div>
           <time :datetime="message.createdAt" class="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -156,7 +154,7 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
 
         <div v-if="message.files.length" class="space-y-2">
           <p class="text-xs font-medium text-muted-foreground">
-            {{ t('message.filesTitle') }}
+            Files
           </p>
           <ul class="divide-y rounded-md border">
             <li v-for="file in message.files" :key="file.id" class="flex items-start gap-3 px-3 py-2 text-sm">
@@ -166,22 +164,22 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
                   <span class="[overflow-wrap:anywhere]">{{ file.path }}</span>
                   <span class="text-xs text-muted-foreground tabular-nums">{{ formatSize(file.size) }}</span>
                   <Badge v-if="file.sensitive" variant="outline" class="border-destructive/50 text-destructive">
-                    {{ t('message.sensitive') }}
+                    Sensitive
                   </Badge>
                 </div>
                 <p v-if="file.expired" class="text-xs text-muted-foreground">
-                  {{ t('message.expired') }}
+                  Expired: files are kept 30 days.
                 </p>
                 <p v-if="file.sensitive" class="text-xs text-muted-foreground">
-                  {{ t('message.sensitiveHelp') }}
+                  Saved in a project, this file can change what an AI agent does. Read it before you use it.
                 </p>
               </div>
               <div v-if="!file.expired" class="-my-0.5 flex shrink-0 items-center">
                 <Button v-if="file.viewable" as-child variant="ghost" size="sm" class="h-7">
-                  <a :href="fileUrl(file.id)" target="_blank" rel="noopener noreferrer" @click="track('open-file', { kind: 'view' })">{{ t('message.openFile') }}</a>
+                  <a :href="fileUrl(file.id)" target="_blank" rel="noopener noreferrer" @click="track('open-file', { kind: 'view' })">Open</a>
                 </Button>
                 <Button as-child variant="ghost" size="sm" class="h-7">
-                  <a :href="fileUrl(file.id)" download @click="track('open-file', { kind: 'download' })">{{ t('message.download') }}</a>
+                  <a :href="fileUrl(file.id)" download @click="track('open-file', { kind: 'download' })">Download</a>
                 </Button>
               </div>
             </li>

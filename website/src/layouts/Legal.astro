@@ -1,20 +1,18 @@
 ---
-import type { Locale, Page } from '../i18n'
-import { texts } from '../i18n'
+import type { Page } from '../lib/routes'
+import { t } from '../texts'
 import Base from './Base.astro'
 
 interface Props {
-  locale: Locale
   page: Page
   title: string
   description: string
 }
 
-const { locale, page, title, description } = Astro.props
-const t = texts(locale)
+const { page, title, description } = Astro.props
 ---
 
-<Base locale={locale} page={page} title={`${title} | depesh`} description={description}>
+<Base page={page} title={`${title} | depesh`} description={description}>
   <main class="pt-10 lg:pt-16">
     <h1 class="display text-[clamp(2.1rem,1.5rem+2.2vw,3.1rem)]">{title}</h1>
     <p class="mt-3 text-ink-soft">{t.legal.updated.replace('{date}', t.legal.date)}</p>

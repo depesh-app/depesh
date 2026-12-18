@@ -3,7 +3,6 @@ import { CheckIcon, CopyIcon, EllipsisIcon } from '@lucide/vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useClipboard } from '@vueuse/core'
 import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import AppHeader from '@/components/AppHeader.vue'
 import {
   AlertDialog,
@@ -23,11 +22,10 @@ import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { EXAMPLE_NAME, firstName, formatDay, formatLongDay } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { answerRequest, block, createGroup, createLink, deleteGroup, fetchContacts, inviteByEmail, removeContact, renameGroup, setGroupMembers, unblock, updateContact, withdraw } from '@/lib/contacts'
+import { EXAMPLE_NAME, firstName, formatDay, formatLongDay } from '@/lib/format'
 
-const { t } = useI18n()
 const queryClient = useQueryClient()
 const { data: book, error: loadError, isPending } = useQuery({ queryKey: ['contacts'], queryFn: fetchContacts })
 const { copy, copied } = useClipboard()
@@ -44,13 +42,22 @@ function label(person: { name: string, email: string }): string {
   return person.name ? `${person.name} (${person.email})` : person.email
 }
 
+const OUTCOMES: Record<Awaited<ReturnType<typeof inviteByEmail>>['outcome'], (email: string) => string> = {
+  sent: email => `A contact request was mailed to ${email}.`,
+  already_pending: email => `A request to ${email} is already pending.`,
+  already_contact: email => `${email} is already one of your contacts.`,
+  connected: email => `${email} had already asked to add you: you are contacts now.`,
+}
+
+const GROUP_EXAMPLE = 'The team'
+
 // Adding someone: by email (a request mail) or with a single-use link to hand over.
 const email = ref('')
 const sendInvite = useMutation({
   mutationFn: inviteByEmail,
   onSuccess: (result) => {
     track('invite', { by: 'email' })
-    notice.value = t(`contacts.outcome.${result.outcome}`, { email: result.email })
+    notice.value = OUTCOMES[result.outcome](result.email)
     email.value = ''
     void refresh()
   },
@@ -86,7 +93,28 @@ function ask(confirmation: Confirmation): void {
   dialogOpen.value = true
 }
 
-const confirmationKeys = { 'remove': 'remove', 'block': 'block', 'block-request': 'blockRequest', 'delete-group': 'deleteGroup' } as const
+const CONFIRMATIONS: Record<Confirmation['kind'], { title: (who: string) => string, text: string, action: string }> = {
+  'remove': {
+    title: who => `Remove ${who}?`,
+    text: 'You will no longer be able to send each other messages. Messages already exchanged stay. Either of you can send a new request later.',
+    action: 'Remove',
+  },
+  'block': {
+    title: who => `Block ${who}?`,
+    text: 'They will no longer be able to send you messages or requests, and will not be told why. Messages already received stay. You can unblock them later.',
+    action: 'Block',
+  },
+  'delete-group': {
+    title: who => `Delete ${who}?`,
+    text: 'The group goes, its members stay your contacts.',
+    action: 'Delete',
+  },
+  'block-request': {
+    title: who => `Block ${who}?`,
+    text: 'Their request is declined and the messages waiting with it are deleted. They will no longer be able to send you messages or requests, and will not be told why. You can unblock them later.',
+    action: 'Block',
+  },
+}
 
 // Editing keeps its dialog open until saved, so an error (a name already used) shows next to the fields.
 const editing = ref<{ id: string, name: string, current: string, alias: string, note: string } | null>(null)
@@ -185,14 +213,14 @@ function confirmAction(): void {
 
     <Card>
       <CardHeader>
-        <CardTitle>{{ t('contacts.addTitle') }}</CardTitle>
-        <CardDescription>{{ t('contacts.addDescription') }}</CardDescription>
+        <CardTitle>Add a contact</CardTitle>
+        <CardDescription>Only contacts can send messages to each other. Both sides have to agree.</CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
         <form class="flex gap-2" @submit.prevent="sendInvite.mutate(email)">
-          <Input v-model="email" type="email" :placeholder="`${EXAMPLE_NAME.toLowerCase()}@example.com`" :aria-label="t('contacts.emailLabel')" required class="flex-1" />
+          <Input v-model="email" type="email" :placeholder="`${EXAMPLE_NAME.toLowerCase()}@example.com`" aria-label="Email address" required class="flex-1" />
           <Button type="submit" :disabled="sendInvite.isPending.value">
-            {{ t('contacts.sendRequest') }}
+            Send a request
           </Button>
         </form>
         <p v-if="sendInvite.error.value" class="text-sm text-destructive">
@@ -203,20 +231,20 @@ function confirmAction(): void {
         </p>
         <div class="space-y-2">
           <Button variant="outline" size="sm" :disabled="makeLink.isPending.value" @click="makeLink.mutate()">
-            {{ t('contacts.createLink') }}
+            Create an invitation link
           </Button>
           <template v-if="link">
             <InputGroup>
-              <InputGroupInput :model-value="link.url" readonly :aria-label="t('contacts.linkLabel')" class="font-mono text-xs" />
+              <InputGroupInput :model-value="link.url" readonly aria-label="Invitation link" class="font-mono text-xs" />
               <InputGroupAddon align="inline-end">
-                <InputGroupButton size="icon-xs" :aria-label="copied ? t('common.copied') : t('contacts.copyLink')" @click="copy(link.url)">
+                <InputGroupButton size="icon-xs" :aria-label="copied ? 'Copied' : 'Copy the link'" @click="copy(link.url)">
                   <CheckIcon v-if="copied" />
                   <CopyIcon v-else />
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
             <p class="text-xs text-muted-foreground">
-              {{ t('contacts.linkHelp', { day: formatLongDay(link.expiresAt) }) }}
+              Single use, valid until {{ formatLongDay(link.expiresAt) }}. Copy it now: it is not shown again. Whoever opens it first and accepts becomes your contact.
             </p>
           </template>
           <p v-if="makeLink.error.value" class="text-sm text-destructive">
@@ -227,7 +255,7 @@ function confirmAction(): void {
     </Card>
 
     <p v-if="isPending" class="text-sm text-muted-foreground">
-      {{ t('common.loading') }}
+      Loading...
     </p>
     <p v-else-if="loadError" class="text-sm text-destructive">
       {{ loadError.message }}
@@ -240,8 +268,8 @@ function confirmAction(): void {
 
       <Card v-if="book.received.length">
         <CardHeader>
-          <CardTitle>{{ t('contacts.receivedTitle') }}</CardTitle>
-          <CardDescription>{{ t('contacts.receivedDescription') }}</CardDescription>
+          <CardTitle>Requests for you</CardTitle>
+          <CardDescription>People who want to add you. Their messages wait until you accept.</CardDescription>
         </CardHeader>
         <CardContent>
           <ul class="divide-y">
@@ -251,17 +279,17 @@ function confirmAction(): void {
                 <span class="text-muted-foreground"> · {{ formatDay(request.createdAt) }}</span>
               </p>
               <p v-if="request.subjects.length" class="text-sm text-muted-foreground break-words">
-                {{ t('contacts.waiting', { subjects: request.subjects.map(subject => `"${subject}"`).join(', ') }) }}
+                Waiting: {{ request.subjects.map(subject => `"${subject}"`).join(', ') }}
               </p>
               <div class="flex gap-2">
                 <Button size="sm" :disabled="act.isPending.value" @click="acceptRequest(request.id)">
-                  {{ t('contacts.accept') }}
+                  Accept
                 </Button>
                 <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => answerRequest(request.id, 'decline'))">
-                  {{ t('contacts.decline') }}
+                  Decline
                 </Button>
                 <Button size="sm" variant="ghost" class="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20" :disabled="act.isPending.value" @click="ask({ kind: 'block-request', id: request.id, who: request.from.name || request.from.email })">
-                  {{ t('contacts.block') }}
+                  Block
                 </Button>
               </div>
             </li>
@@ -271,12 +299,12 @@ function confirmAction(): void {
 
       <Card>
         <CardHeader>
-          <CardTitle>{{ t('contacts.contactsTitle') }}</CardTitle>
-          <CardDescription>{{ t('contacts.contactsDescription', { first: firstName(book.contacts[0] && displayName(book.contacts[0])) }) }}</CardDescription>
+          <CardTitle>Contacts</CardTitle>
+          <CardDescription>Your agent sends to them by name ("send this to {{ firstName(book.contacts[0] && displayName(book.contacts[0])) }}") or by email.</CardDescription>
         </CardHeader>
         <CardContent>
           <p v-if="!book.contacts.length" class="text-sm text-muted-foreground">
-            {{ t('contacts.empty') }}
+            No contacts yet. Send a request or an invitation link above.
           </p>
           <ul v-else class="divide-y">
             <li v-for="person in book.contacts" :key="person.id" class="py-3 first:pt-0 last:pb-0">
@@ -286,10 +314,10 @@ function confirmAction(): void {
                     {{ displayName(person) }}
                   </p>
                   <p class="truncate text-muted-foreground">
-                    {{ t(person.fromTeam ? 'contacts.sinceTeam' : 'contacts.since', { email: person.alias && person.name ? `${person.name} · ${person.email}` : person.email, day: formatDay(person.since) }) }}
+                    {{ person.alias && person.name ? `${person.name} · ${person.email}` : person.email }} · {{ person.fromTeam ? 'through your team since' : 'since' }} {{ formatDay(person.since) }}
                   </p>
                   <p v-if="!person.alias && person.renamedFrom" class="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                    {{ t('common.formerly', { name: person.renamedFrom.name, day: formatDay(person.renamedFrom.at) }) }}
+                    Formerly {{ person.renamedFrom.name }}: renamed themselves on {{ formatDay(person.renamedFrom.at) }}.
                   </p>
                   <p v-if="person.note" class="mt-1 line-clamp-2 text-xs text-muted-foreground italic break-words" :title="person.note">
                     {{ person.note }}
@@ -297,19 +325,19 @@ function confirmAction(): void {
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger as-child>
-                    <Button variant="ghost" size="icon" :aria-label="t('contacts.actionsFor', { name: displayName(person) })">
+                    <Button variant="ghost" size="icon" :aria-label="`Actions for ${displayName(person)}`">
                       <EllipsisIcon />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem @select="startEdit(person)">
-                      {{ t('contacts.edit') }}
+                      Edit
                     </DropdownMenuItem>
                     <DropdownMenuItem @select="ask({ kind: 'remove', id: person.id, who: displayName(person) })">
-                      {{ t('contacts.remove') }}
+                      Remove contact
                     </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" @select="ask({ kind: 'block', id: person.id, who: displayName(person) })">
-                      {{ t('contacts.block') }}
+                      Block
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -321,8 +349,8 @@ function confirmAction(): void {
 
       <Card v-if="book.contacts.length || book.groups.length">
         <CardHeader>
-          <CardTitle>{{ t('contacts.groupsTitle') }}</CardTitle>
-          <CardDescription>{{ t('contacts.groupsDescription', { group: book.groups[0]?.name ?? t('contacts.groupExample') }) }}</CardDescription>
+          <CardTitle>Groups</CardTitle>
+          <CardDescription>Your agent sends to all the members of a group by its name ("send this to {{ book.groups[0]?.name ?? GROUP_EXAMPLE }}"). Only you see groups.</CardDescription>
         </CardHeader>
         <CardContent class="space-y-3">
           <ul v-if="book.groups.length" class="divide-y">
@@ -332,36 +360,36 @@ function confirmAction(): void {
                   {{ group.name }}
                 </p>
                 <p class="text-muted-foreground break-words">
-                  {{ group.members.length ? group.members.map(displayName).join(', ') : t('contacts.groupEmpty') }}
+                  {{ group.members.length ? group.members.map(displayName).join(', ') : 'No members yet.' }}
                 </p>
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger as-child>
-                  <Button variant="ghost" size="icon" :aria-label="t('contacts.actionsFor', { name: group.name })">
+                  <Button variant="ghost" size="icon" :aria-label="`Actions for ${group.name}`">
                     <EllipsisIcon />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem @select="startGroup(group)">
-                    {{ t('contacts.edit') }}
+                    Edit
                   </DropdownMenuItem>
                   <DropdownMenuItem variant="destructive" @select="ask({ kind: 'delete-group', id: group.id, who: group.name })">
-                    {{ t('contacts.deleteGroup') }}
+                    Delete group
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </li>
           </ul>
           <Button variant="outline" size="sm" :disabled="!book.contacts.length" @click="startGroup()">
-            {{ t('contacts.newGroup') }}
+            New group
           </Button>
         </CardContent>
       </Card>
 
       <Card v-if="book.sent.length || book.links.length">
         <CardHeader>
-          <CardTitle>{{ t('contacts.sentTitle') }}</CardTitle>
-          <CardDescription>{{ t('contacts.sentDescription') }}</CardDescription>
+          <CardTitle>Waiting for an answer</CardTitle>
+          <CardDescription>Requests and invitation links you sent that no one has accepted yet.</CardDescription>
         </CardHeader>
         <CardContent>
           <ul class="divide-y">
@@ -371,26 +399,26 @@ function confirmAction(): void {
                   {{ request.email }}
                 </p>
                 <p class="text-muted-foreground">
-                  {{ t('contacts.sentLine', { sent: formatDay(request.createdAt), expires: formatDay(request.expiresAt) }) }}<template v-if="request.waiting">
-                    · {{ t('contacts.waitingCount', request.waiting) }}
+                  Sent {{ formatDay(request.createdAt) }}, expires {{ formatDay(request.expiresAt) }}<template v-if="request.waiting">
+                    · {{ request.waiting === 1 ? '1 message waits' : `${request.waiting} messages wait` }}
                   </template>
                 </p>
               </div>
               <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => withdraw(request.id))">
-                {{ t('contacts.withdraw') }}
+                Withdraw
               </Button>
             </li>
             <li v-for="item in book.links" :key="item.id" class="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
               <div class="text-sm">
                 <p class="font-medium">
-                  {{ t('contacts.linkItem') }}
+                  Invitation link
                 </p>
                 <p class="text-muted-foreground">
-                  {{ t('contacts.linkLine', { created: formatDay(item.createdAt), expires: formatDay(item.expiresAt) }) }}
+                  Created {{ formatDay(item.createdAt) }}, expires {{ formatDay(item.expiresAt) }}
                 </p>
               </div>
               <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => withdraw(item.id))">
-                {{ t('contacts.revoke') }}
+                Revoke
               </Button>
             </li>
           </ul>
@@ -399,8 +427,8 @@ function confirmAction(): void {
 
       <Card v-if="book.blocked.length">
         <CardHeader>
-          <CardTitle>{{ t('contacts.blockedTitle') }}</CardTitle>
-          <CardDescription>{{ t('contacts.blockedDescription') }}</CardDescription>
+          <CardTitle>Blocked</CardTitle>
+          <CardDescription>They cannot send you messages or requests.</CardDescription>
         </CardHeader>
         <CardContent>
           <ul class="divide-y">
@@ -409,7 +437,7 @@ function confirmAction(): void {
                 {{ label(person) }}
               </p>
               <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => unblock(person.email))">
-                {{ t('contacts.unblock') }}
+                Unblock
               </Button>
             </li>
           </ul>
@@ -421,21 +449,21 @@ function confirmAction(): void {
       <AlertDialogContent v-if="editing">
         <form class="space-y-4" @submit.prevent="save.mutate()">
           <AlertDialogHeader>
-            <AlertDialogTitle>{{ t('contacts.editTitle', { name: editing.current }) }}</AlertDialogTitle>
+            <AlertDialogTitle>Edit {{ editing.current }}</AlertDialogTitle>
           </AlertDialogHeader>
           <div class="space-y-2">
-            <Label for="contact-alias">{{ t('contacts.aliasLabel') }}</Label>
+            <Label for="contact-alias">Name for this contact</Label>
             <Input id="contact-alias" v-model="alias" :placeholder="editing.name" maxlength="80" autofocus />
             <p class="text-xs text-muted-foreground">
-              {{ t('contacts.renameDescription', { first: firstName(alias || editing.name) }) }}
-              {{ t('contacts.ownName', { name: editing.name }) }}
+              Only you see this name. Your agent understands it ("send this to {{ firstName(alias || editing.name) }}"). Leave it empty to use their own name.
+              Their own name: {{ editing.name }}.
             </p>
           </div>
           <div class="space-y-2">
-            <Label for="contact-note">{{ t('contacts.noteLabel') }}</Label>
-            <Textarea id="contact-note" v-model="note" :placeholder="t('contacts.notePlaceholder')" maxlength="500" rows="3" />
+            <Label for="contact-note">Note</Label>
+            <Textarea id="contact-note" v-model="note" placeholder="Accountant, only send invoices" maxlength="500" rows="3" />
             <p class="text-xs text-muted-foreground">
-              {{ t('contacts.noteHelp') }}
+              Only you and your agent see it. Your agent takes it into account when it sends to or reads from this contact.
             </p>
           </div>
           <p v-if="save.error.value" class="text-sm text-destructive">
@@ -443,10 +471,10 @@ function confirmAction(): void {
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel type="button">
-              {{ t('common.cancel') }}
+              Cancel
             </AlertDialogCancel>
             <Button type="submit" :disabled="save.isPending.value">
-              {{ t('common.save') }}
+              Save
             </Button>
           </AlertDialogFooter>
         </form>
@@ -457,16 +485,16 @@ function confirmAction(): void {
       <AlertDialogContent v-if="groupDraft && book">
         <form class="space-y-4" @submit.prevent="saveGroup.mutate()">
           <AlertDialogHeader>
-            <AlertDialogTitle>{{ groupDraft.id ? t('contacts.editGroupTitle', { name: groupDraft.original }) : t('contacts.newGroup') }}</AlertDialogTitle>
-            <AlertDialogDescription>{{ t('contacts.groupPrivate') }}</AlertDialogDescription>
+            <AlertDialogTitle>{{ groupDraft.id ? `Edit ${groupDraft.original}` : 'New group' }}</AlertDialogTitle>
+            <AlertDialogDescription>Only you see this group. The people in it see each other in the messages you send, never its name.</AlertDialogDescription>
           </AlertDialogHeader>
           <div class="space-y-2">
-            <Label for="group-name">{{ t('contacts.groupNameLabel') }}</Label>
-            <Input id="group-name" v-model="groupDraft.name" :placeholder="t('contacts.groupExample')" maxlength="80" required autofocus />
+            <Label for="group-name">Group name</Label>
+            <Input id="group-name" v-model="groupDraft.name" :placeholder="GROUP_EXAMPLE" maxlength="80" required autofocus />
           </div>
           <fieldset class="space-y-2">
             <legend class="flex w-full items-center justify-between text-sm font-medium">
-              <span>{{ t('contacts.groupMembers') }}</span>
+              <span>Members</span>
               <span class="text-xs font-normal text-muted-foreground tabular-nums">{{ groupDraft.members.length }}/{{ GROUP_MAX }}</span>
             </legend>
             <ul class="max-h-64 space-y-1 overflow-y-auto rounded-md border p-2">
@@ -488,10 +516,10 @@ function confirmAction(): void {
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel type="button">
-              {{ t('common.cancel') }}
+              Cancel
             </AlertDialogCancel>
             <Button type="submit" :disabled="saveGroup.isPending.value">
-              {{ t('common.save') }}
+              Save
             </Button>
           </AlertDialogFooter>
         </form>
@@ -501,13 +529,13 @@ function confirmAction(): void {
     <AlertDialog v-model:open="dialogOpen">
       <AlertDialogContent v-if="confirming">
         <AlertDialogHeader>
-          <AlertDialogTitle>{{ t(`contacts.confirm.${confirmationKeys[confirming.kind]}.title`, { who: confirming.who }) }}</AlertDialogTitle>
-          <AlertDialogDescription>{{ t(`contacts.confirm.${confirmationKeys[confirming.kind]}.text`) }}</AlertDialogDescription>
+          <AlertDialogTitle>{{ CONFIRMATIONS[confirming.kind].title(confirming.who) }}</AlertDialogTitle>
+          <AlertDialogDescription>{{ CONFIRMATIONS[confirming.kind].text }}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{{ t('common.cancel') }}</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction :class="buttonVariants({ variant: 'destructive' })" @click="confirmAction">
-            {{ t(`contacts.confirm.${confirmationKeys[confirming.kind]}.action`) }}
+            {{ CONFIRMATIONS[confirming.kind].action }}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

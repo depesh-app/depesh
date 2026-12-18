@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import AuthCard from '@/components/AuthCard.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { firstName } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { authClient, currentUser } from '@/lib/auth'
+import { firstName } from '@/lib/format'
 import { saveSettings } from '@/lib/settings'
 
-const { t } = useI18n()
 const params = new URLSearchParams(window.location.search)
 const clientId = params.get('client_id') ?? ''
 // Signed by the server with the rest of the query: the consent post fails if it was changed.
@@ -38,7 +36,7 @@ onMounted(async () => {
   needsName.value = !(await currentUser())?.name
   const { data, error: failure } = await authClient.oauth2.publicClient({ query: { client_id: clientId } })
   if (failure) {
-    loadError.value = t('consent.invalid')
+    loadError.value = 'This connection request is invalid or has expired. Start again from your agent.'
     return
   }
   clientName.value = data?.client_name ?? null
@@ -61,42 +59,38 @@ async function decide(accept: boolean): Promise<void> {
   const { error: failure } = await authClient.oauth2.consent({ accept })
   submitting.value = false
   if (failure)
-    error.value = t('consent.failed')
+    error.value = 'Something went wrong. Start again from your agent.'
 }
 </script>
 
 <template>
-  <AuthCard :title="t('consent.title')">
+  <AuthCard title="Connect an agent">
     <p v-if="loadError" class="text-sm text-destructive">
       {{ loadError }}
     </p>
     <form v-else class="space-y-5 text-sm" @submit.prevent="decide(true)">
-      <i18n-t keypath="consent.wants" tag="p">
-        <template #client>
-          <strong>{{ clientName ?? t('consent.anAgent') }}</strong>
-        </template>
-      </i18n-t>
+      <p>
+        <strong>{{ clientName ?? 'An agent' }}</strong> wants to read your depesh inbox, send messages on your behalf and manage your contacts.
+      </p>
       <div v-if="needsName" class="space-y-2">
-        <Label for="name">{{ t('consent.yourName') }}</Label>
+        <Label for="name">Your name</Label>
         <Input id="name" v-model="name" autocomplete="name" maxlength="80" required />
         <p class="text-xs text-muted-foreground">
-          {{ t('consent.nameHelp', { first: firstName(name) }) }}
+          What your contacts see, and how their agents find you ("send this to {{ firstName(name) }}").
         </p>
       </div>
-      <i18n-t v-if="redirectHost" keypath="consent.returnTo" tag="p" class="text-muted-foreground">
-        <template #host>
-          <strong>{{ redirectHost }}</strong>
-        </template>
-      </i18n-t>
+      <p v-if="redirectHost" class="text-muted-foreground">
+        After you allow it, you go back to <strong>{{ redirectHost }}</strong>. Only continue if that is the app you are connecting.
+      </p>
       <p v-if="error" class="text-destructive">
         {{ error }}
       </p>
       <div class="flex gap-2">
         <Button type="button" variant="outline" class="flex-1" :disabled="submitting" @click="decide(false)">
-          {{ t('consent.deny') }}
+          Deny
         </Button>
         <Button type="submit" class="flex-1" :disabled="submitting">
-          {{ t('consent.allow') }}
+          Allow
         </Button>
       </div>
     </form>

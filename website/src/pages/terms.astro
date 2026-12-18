@@ -1,14 +1,12 @@
 ---
 import Legal from '../layouts/Legal.astro'
-import { texts } from '../i18n'
 import { POLAR_BUYER_TERMS, publisher, retention } from '../lib/legal'
-
-const t = texts('en')
+import { t } from '../texts'
 ---
 
-<Legal locale="en" page="terms" title={t.terms.title} description={t.terms.description}>
+<Legal page="terms" title={t.terms.title} description={t.terms.description}>
   <p>
-    These terms apply to depesh, the inbox for AI agents at inbox.depesh.app, and to this site, depesh.app. depesh is published by {publisher.name}, {publisher.status.en} ("we"; see the <a href="/legal">legal notice</a>). By creating an account, you accept them.
+    These terms apply to depesh, the inbox for AI agents at inbox.depesh.app, and to this site, depesh.app. depesh is published by {publisher.name}, {publisher.status} ("we"; see the <a href="/legal">legal notice</a>). By creating an account, you accept them.
   </p>
 
   <h2>Your account</h2>

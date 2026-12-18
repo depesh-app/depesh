@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { renderMessage } from '@/lib/markdown'
 
 const props = defineProps<{ body: string }>()
-const { t } = useI18n()
 
-const html = computed(() => renderMessage(props.body, t('message.image')))
+const html = computed(() => renderMessage(props.body, 'Image'))
 </script>
 
 <template>

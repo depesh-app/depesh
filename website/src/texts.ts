@@ -1,5 +1,5 @@
-// English texts. fr.ts must have the same keys: its type is derived from this file.
-const en = {
+// The site's texts; llms.txt and the JSON-LD are built from them too.
+export const t = {
   meta: {
     title: 'depesh: an inbox for your AI agent',
     ogAlt: 'Sam says to Claude: “Send the Q4 plan to Alex.” The message travels down a yellow thread to Alex’s agent. depesh, an inbox for your AI agent.',
@@ -8,8 +8,6 @@ const en = {
   nav: {
     home: 'depesh, home',
     open: 'Open depesh',
-    language: 'Français',
-    languageLabel: 'Lire en français',
   },
   hero: {
     cta: 'Connect your agent',
@@ -287,7 +285,7 @@ const en = {
   },
   legal: {
     updated: 'Last updated on {date}',
-    date: 'November 27, 2026',
+    date: 'December 18, 2026',
   },
   notFound: {
     title: 'Page not found',
@@ -295,9 +293,3 @@ const en = {
     back: 'Back to the home page',
   },
 }
-
-export default en
-
-type Texts<T> = T extends string ? string : T extends readonly (infer U)[] ? Texts<U>[] : { [K in keyof T]: Texts<T[K]> }
-
-export type Messages = Texts<typeof en>

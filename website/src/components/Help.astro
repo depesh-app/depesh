@@ -1,22 +1,16 @@
 ---
-import type { Locale } from '../i18n'
-import { routes, texts } from '../i18n'
 import Base from '../layouts/Base.astro'
 import { CONTACT_EMAIL } from '../lib/links'
+import { routes } from '../lib/routes'
+import { t } from '../texts'
 import Clients from './Clients.astro'
 import ConnectorUrl from './ConnectorUrl.astro'
 
-interface Props {
-  locale: Locale
-}
-
-const { locale } = Astro.props
-const t = texts(locale)
 const h = t.help
 const [before, after] = h.contact.split('{email}')
 ---
 
-<Base locale={locale} page="help" title={`${h.title} | depesh`} description={h.description}>
+<Base page="help" title={`${h.title} | depesh`} description={h.description}>
   <main class="pt-10 lg:pt-16">
     <h1 class="display max-w-[18ch] text-[clamp(2.1rem,1.5rem+2.2vw,3.1rem)]">{h.heading}</h1>
     <p class="mt-5 max-w-[62ch] text-lg text-ink-soft">{h.intro}</p>
@@ -24,8 +18,8 @@ const [before, after] = h.contact.split('{email}')
     <section class="mt-16">
       <h2 class="text-2xl font-medium tracking-tight">{h.connectTitle}</h2>
       <p class="mt-3 max-w-[62ch] text-ink-soft">{h.connectText}</p>
-      <div class="mt-6"><ConnectorUrl locale={locale} from="help" /></div>
-      <div class="mt-10 max-w-[68ch]"><Clients locale={locale} /></div>
+      <div class="mt-6"><ConnectorUrl from="help" /></div>
+      <div class="mt-10 max-w-[68ch]"><Clients /></div>
     </section>
 
     <section class="mt-20">
@@ -51,7 +45,7 @@ const [before, after] = h.contact.split('{email}')
     <section class="mt-20 max-w-[62ch]">
       <h2 class="text-2xl font-medium tracking-tight">{h.planTitle}</h2>
       <p class="mt-3 text-ink-soft">{h.planText}</p>
-      <a href={routes.pricing[locale]} class="mt-3 inline-block underline underline-offset-4">{h.planLink}</a>
+      <a href={routes.pricing} class="mt-3 inline-block underline underline-offset-4">{h.planLink}</a>
     </section>
 
     <section class="mt-20 max-w-[68ch]">

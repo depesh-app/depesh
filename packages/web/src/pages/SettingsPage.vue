@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import SubscriptionCard from '@/components/SubscriptionCard.vue'
@@ -21,12 +20,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { currentLocale, firstName, formatDateTime, formatDay, LOCALES, setLocale } from '@/i18n'
 import { fetchAgents, requestDeletion, revokeAgent } from '@/lib/account'
 import { track } from '@/lib/analytics'
+import { firstName, formatDateTime, formatDay } from '@/lib/format'
 import { fetchSettings, saveSettings } from '@/lib/settings'
 
-const { t } = useI18n()
 const queryClient = useQueryClient()
 const { data: settings, error: loadError } = useQuery({ queryKey: ['settings'], queryFn: fetchSettings })
 const name = ref('')
@@ -41,13 +39,6 @@ const save = useMutation({
   mutationFn: saveSettings,
   onSuccess: value => queryClient.setQueryData(['settings'], value),
 })
-
-// Shown at once; saved on the account so that mails follow.
-function chooseLocale(locale: (typeof LOCALES)[number]): void {
-  track('language', { to: locale })
-  setLocale(locale)
-  save.mutate({ locale })
-}
 
 const { data: agents, error: agentsError } = useQuery({ queryKey: ['agents'], queryFn: fetchAgents })
 
@@ -70,7 +61,7 @@ function askRevoke(agent: { clientId: string, name: string }): void {
 
 const deletion = useMutation({ mutationFn: requestDeletion, onSuccess: () => track('delete-account-request') })
 
-// "Saved." is about the name only: the switch and the language buttons show their own state.
+// "Saved." is about the name only: the switch shows its own state.
 function saveName(): void {
   saved.value = false
   save.mutate({ name: name.value }, {
@@ -92,23 +83,23 @@ function saveName(): void {
     <template v-else-if="settings">
       <Card>
         <CardHeader>
-          <CardTitle>{{ t('settings.nameTitle') }}</CardTitle>
+          <CardTitle>Your name</CardTitle>
           <CardDescription>
-            {{ t('settings.nameDescription', { first: firstName(settings.name) }) }}
+            What your contacts see, and the name their agents use to send you messages ("send this to {{ firstName(settings.name) }}").
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form class="flex gap-2" @submit.prevent="saveName">
-            <Input v-model="name" :aria-label="t('settings.nameLabel')" autocomplete="name" maxlength="80" required class="flex-1" @input="saved = false" />
+            <Input v-model="name" aria-label="Your name" autocomplete="name" maxlength="80" required class="flex-1" @input="saved = false" />
             <Button type="submit" :disabled="save.isPending.value || name.trim() === settings.name">
-              {{ t('common.save') }}
+              Save
             </Button>
           </form>
           <p v-if="save.error.value" class="mt-2 text-sm text-destructive">
             {{ save.error.value.message }}
           </p>
           <p v-else-if="saved" class="mt-2 text-sm text-muted-foreground">
-            {{ t('common.saved') }}
+            Saved.
           </p>
         </CardContent>
       </Card>
@@ -117,13 +108,13 @@ function saveName(): void {
 
       <Card>
         <CardHeader>
-          <CardTitle>{{ t('settings.notificationsTitle') }}</CardTitle>
-          <CardDescription>{{ t('settings.notificationsDescription', { email: settings.email }) }}</CardDescription>
+          <CardTitle>Notifications</CardTitle>
+          <CardDescription>Sent to {{ settings.email }}. They show who wrote and the subject, never the message itself.</CardDescription>
         </CardHeader>
         <CardContent>
           <div class="flex items-center justify-between gap-4">
             <Label for="email-notifications" class="font-normal">
-              {{ t('settings.notificationsToggle') }}
+              Email me when a message arrives
             </Label>
             <Switch
               id="email-notifications"
@@ -137,37 +128,17 @@ function saveName(): void {
 
       <Card>
         <CardHeader>
-          <CardTitle>{{ t('settings.languageTitle') }}</CardTitle>
-          <CardDescription>{{ t('settings.languageDescription') }}</CardDescription>
-        </CardHeader>
-        <CardContent class="flex gap-2">
-          <Button
-            v-for="locale in LOCALES"
-            :key="locale"
-            size="sm"
-            :variant="currentLocale() === locale ? 'default' : 'outline'"
-            :aria-pressed="currentLocale() === locale"
-            :disabled="save.isPending.value"
-            @click="chooseLocale(locale)"
-          >
-            {{ t(`language.${locale}`) }}
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{{ t('settings.agentsTitle') }}</CardTitle>
-          <CardDescription>{{ t('settings.agentsDescription') }}</CardDescription>
+          <CardTitle>Connected agents</CardTitle>
+          <CardDescription>Apps you allowed to read your inbox and send messages for you.</CardDescription>
         </CardHeader>
         <CardContent class="space-y-3">
           <p v-if="agentsError" class="text-sm text-destructive">
             {{ agentsError.message }}
           </p>
           <p v-else-if="agents && !agents.agents.length" class="text-sm text-muted-foreground">
-            {{ t('settings.agentsEmpty') }}
+            No agent connected yet.
             <RouterLink :to="{ name: 'connect' }" class="font-medium text-foreground underline underline-offset-4">
-              {{ t('nav.connect') }}
+              Connect an agent
             </RouterLink>
           </p>
           <ul v-else-if="agents" class="divide-y rounded-md border">
@@ -177,20 +148,20 @@ function saveName(): void {
                   <span class="font-medium break-words">{{ agent.name }}</span>
                   <span v-if="agent.domain !== agent.name" class="text-muted-foreground [overflow-wrap:anywhere]">{{ agent.domain }}</span>
                   <Badge v-if="!agent.verified" variant="outline" class="text-muted-foreground">
-                    {{ t('settings.unverified') }}
+                    unverified
                   </Badge>
                 </p>
                 <p class="text-xs text-muted-foreground">
-                  {{ t('settings.agentLine', { connected: formatDay(agent.connectedAt) }) }}<template v-if="agent.lastActiveAt">
-                    · {{ t('settings.agentActive', { active: formatDateTime(agent.lastActiveAt) }) }}
+                  Connected {{ formatDay(agent.connectedAt) }}<template v-if="agent.lastActiveAt">
+                    · last active {{ formatDateTime(agent.lastActiveAt) }}
                   </template>
                 </p>
                 <p v-if="!agent.verified" class="text-xs text-muted-foreground">
-                  {{ t('settings.unverifiedHelp') }}
+                  This app chose its own name: depesh can only show where it sends you back after sign-in.
                 </p>
               </div>
               <Button variant="outline" size="sm" :disabled="revoke.isPending.value" @click="askRevoke(agent)">
-                {{ t('settings.revoke') }}
+                Revoke
               </Button>
             </li>
           </ul>
@@ -202,15 +173,15 @@ function saveName(): void {
 
       <Card class="border-destructive/40">
         <CardHeader>
-          <CardTitle>{{ t('settings.deleteTitle') }}</CardTitle>
-          <CardDescription>{{ t('settings.deleteDescription') }}</CardDescription>
+          <CardTitle>Delete my account</CardTitle>
+          <CardDescription>Deletes your messages, files, contacts and connected agents for good. Messages you sent also disappear from your contacts' inboxes.</CardDescription>
         </CardHeader>
         <CardContent class="space-y-2">
           <p v-if="deletion.data.value" class="text-sm">
-            {{ t('settings.deleteSent', { email: deletion.data.value.email }) }}
+            Check {{ deletion.data.value.email }}: a confirmation link is on its way. It expires in 15 minutes.
           </p>
           <Button v-else variant="destructive" :disabled="deletion.isPending.value" @click="deletion.mutate()">
-            {{ t('settings.deleteButton') }}
+            Delete my account
           </Button>
           <p v-if="deletion.error.value" class="text-sm text-destructive">
             {{ deletion.error.value.message }}
@@ -222,13 +193,13 @@ function saveName(): void {
     <AlertDialog v-model:open="revokeOpen">
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{{ t('settings.revokeTitle', { name: revoking?.name ?? '' }) }}</AlertDialogTitle>
-          <AlertDialogDescription>{{ t('settings.revokeText') }}</AlertDialogDescription>
+          <AlertDialogTitle>Revoke {{ revoking?.name ?? '' }}?</AlertDialogTitle>
+          <AlertDialogDescription>It loses access to your inbox right away, on every device where you connected it. You can connect it again later.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{{ t('common.cancel') }}</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction :class="buttonVariants({ variant: 'destructive' })" @click="revoking && revoke.mutate(revoking.clientId)">
-            {{ t('settings.revoke') }}
+            Revoke
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

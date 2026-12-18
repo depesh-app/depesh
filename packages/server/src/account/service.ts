@@ -2,11 +2,10 @@ import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { revokeSubscriptionsOf } from '../billing/service.ts'
 import { getUser } from '../contacts/service.ts'
 import { db } from '../db/index.ts'
-import { attachment, contactBlock, oauthAccessToken, oauthConsent, oauthRefreshToken, session, user, userSettings, verification } from '../db/schemas/index.ts'
+import { attachment, contactBlock, oauthAccessToken, oauthConsent, oauthRefreshToken, session, user, verification } from '../db/schemas/index.ts'
 import { storage } from '../files/storage.ts'
 import { env } from '../lib/env.ts'
 import { UserError } from '../lib/errors.ts'
-import { asLocale, DEFAULT_LOCALE } from '../lib/locale.ts'
 import { logger } from '../lib/logger.ts'
 import { accountDeletedMail, deletionRequestMail } from '../lib/mail-texts.ts'
 import { deliverMail } from '../lib/mailer.ts'
@@ -16,17 +15,12 @@ import { deleteOwnedTeams } from '../teams/service.ts'
 const LINK_TTL_SECONDS = 15 * 60
 const DELETE_CONCURRENCY = 8
 
-async function localeOf(userId: string) {
-  const [row] = await db.select({ locale: userSettings.locale }).from(userSettings).where(eq(userSettings.userId, userId))
-  return asLocale(row?.locale) ?? DEFAULT_LOCALE
-}
-
 /** Mails a confirmation link: reading the mailbox is what signing in takes, so a session left open is not enough. */
 export async function requestDeletion(userId: string): Promise<{ email: string }> {
   const account = await getUser(userId)
   const expires = Math.floor(Date.now() / 1000) + LINK_TTL_SECONDS
   const url = `${env.BASE_URL}/account/delete?token=${signValue('delete-account', `${userId}:${expires}`)}`
-  const sent = await deliverMail({ kind: 'deletion-request', to: account.email, ...deletionRequestMail(await localeOf(userId), url) })
+  const sent = await deliverMail({ kind: 'deletion-request', to: account.email, ...deletionRequestMail(url) })
   if (!sent)
     throw new UserError('The confirmation mail could not be sent. Try again.', 'mail_failed')
   return { email: account.email }
@@ -51,7 +45,6 @@ export async function checkDeletionToken(token: string): Promise<{ userId: strin
  */
 export async function deleteAccount(userId: string): Promise<void> {
   const { email } = await getUser(userId)
-  const locale = await localeOf(userId)
 
   await db.transaction(async (tx) => {
     await tx.delete(session).where(eq(session.userId, userId))
@@ -80,5 +73,5 @@ export async function deleteAccount(userId: string): Promise<void> {
   })
   logger.info({ files: keys.length, subscriptions: revoked }, 'account deleted')
 
-  await deliverMail({ kind: 'account-deleted', to: email, ...accountDeletedMail(locale) })
+  await deliverMail({ kind: 'account-deleted', to: email, ...accountDeletedMail() })
 }

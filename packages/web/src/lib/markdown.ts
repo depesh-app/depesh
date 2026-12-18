@@ -99,7 +99,7 @@ function secureLinks(state: StateCore): void {
 md.core.ruler.push('secure_links', secureLinks)
 md.renderer.rules.link_destination = (tokens, idx) => ` <span class="link-destination">(${md.utils.escapeHtml(tokens[idx]!.content)})</span>`
 
-/** Renders an untrusted message body to HTML that is safe for v-html. `imageLabel` names an image in the reader's language. */
+/** Renders an untrusted message body to HTML that is safe for v-html. `imageLabel` names an image. */
 export function renderMessage(body: string, imageLabel: string): string {
   return md.render(body, { imageLabel } satisfies RenderEnv)
 }

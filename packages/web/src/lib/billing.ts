@@ -1,4 +1,3 @@
-import { currentLocale } from '@/i18n'
 import { api, json } from '@/lib/api'
 
 const billing = api.api.billing
@@ -9,7 +8,7 @@ export type Interval = 'month' | 'year'
 export const SEAT_PRICES: Record<Interval, number> = { month: 9, year: 90 }
 
 export function formatPrice(amount: number): string {
-  return new Intl.NumberFormat(currentLocale(), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(amount)
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(amount)
 }
 
 export async function fetchBilling() {

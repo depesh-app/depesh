@@ -9,11 +9,7 @@ export default defineConfig({
   devToolbar: { enabled: false },
   // Canonical URLs have no trailing slash; keeps the sitemap and <link rel=canonical> identical.
   trailingSlash: 'never',
-  integrations: [
-    sitemap({
-      i18n: { defaultLocale: 'en', locales: { en: 'en', fr: 'fr' } },
-    }),
-  ],
+  integrations: [sitemap()],
   build: { inlineStylesheets: 'always', format: 'file' },
   vite: {
     plugins: [

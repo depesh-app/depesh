@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { db } from '../src/db/index.ts'
-import { attachment, message, oauthClient, oauthConsent, oauthRefreshToken, user, userSettings } from '../src/db/schemas/index.ts'
+import { attachment, message, oauthClient, oauthConsent, oauthRefreshToken, user } from '../src/db/schemas/index.ts'
 import { storage } from '../src/files/storage.ts'
 import { signValue } from '../src/lib/signed.ts'
 import { BASE, connectAgent, makeContacts, mcpCall, request } from './helpers.ts'
@@ -104,20 +104,19 @@ describe('account deletion', () => {
   })
 
   function linkFor(email: string): string {
-    const mail = sentMails.findLast(m => m.to === email && /deletion|suppression/.test(m.subject))
+    const mail = sentMails.findLast(m => m.to === email && /deletion/.test(m.subject))
     expect(mail).toBeDefined()
     return mail!.text.match(/https?:\/\/\S+/)![0]
   }
 
-  it('mails a confirmation link in the user\'s language, and the link names the account', async () => {
-    await db.insert(userSettings).values({ userId: vic.userId, locale: 'fr' })
+  it('mails a confirmation link that names the account', async () => {
     expect((await post('/api/account/delete-request', {}, vic.cookie, 'https://evil.example')).status).toBe(403)
     expect((await post('/api/account/delete-request', {})).status).toBe(401)
     const res = await post('/api/account/delete-request', {}, vic.cookie)
     expect(await res.json()).toEqual({ ok: true, email: vic.email })
     const link = new URL(linkFor(vic.email))
     expect(link.pathname).toBe('/account/delete')
-    expect(sentMails.findLast(m => m.to === vic.email)!.subject).toBe('Confirmez la suppression de votre compte depesh')
+    expect(sentMails.findLast(m => m.to === vic.email)!.subject).toBe('Confirm the deletion of your depesh account')
 
     const check = await request(`/api/account/delete?token=${link.searchParams.get('token')}`)
     expect(await check.json()).toEqual({ email: vic.email })
@@ -156,7 +155,7 @@ describe('account deletion', () => {
     expect((await wes.call('list_contacts')).text).not.toContain(vic.email)
     expect((await mcpCall(vic.token, 'tools/list')).status).toBe(401)
     expect((await request('/api/settings', { headers: { cookie: vic.cookie } })).status).toBe(401)
-    expect(sentMails.findLast(m => m.to === vic.email)!.subject).toBe('Votre compte depesh est supprimé')
+    expect(sentMails.findLast(m => m.to === vic.email)!.subject).toBe('Your depesh account is deleted')
 
     expect((await post('/api/account/delete', { token })).status).toBe(409)
   })

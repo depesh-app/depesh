@@ -3,7 +3,6 @@ import type { TeamView } from '@/lib/team'
 import { EllipsisIcon } from '@lucide/vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import {
@@ -22,12 +21,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { EXAMPLE_NAME, formatDay, formatLongDay } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { fetchBilling } from '@/lib/billing'
+import { EXAMPLE_NAME, formatDay, formatLongDay } from '@/lib/format'
 import { cancelInvitation, createTeam, deleteTeam, fetchTeam, inviteToTeam, leaveTeam, removeMember, renameTeam } from '@/lib/team'
 
-const { t } = useI18n()
 const queryClient = useQueryClient()
 const { data: team, error: loadError, isPending } = useQuery({ queryKey: ['team'], queryFn: fetchTeam })
 
@@ -62,7 +60,7 @@ const invite = useMutation({
   mutationFn: () => inviteToTeam(email.value.trim()),
   onSuccess: (result) => {
     track('team-invite')
-    notice.value = t('team.invited', { email: result.email, day: formatLongDay(result.expiresAt) })
+    notice.value = `Invitation sent to ${result.email}. It expires on ${formatLongDay(result.expiresAt)}.`
     email.value = ''
     refresh()
   },
@@ -94,6 +92,24 @@ type Confirmation
   = | { kind: 'remove', id: string, who: string }
     | { kind: 'leave', who: string }
     | { kind: 'delete', who: string }
+const CONFIRMATIONS: Record<Confirmation['kind'], { title: (who: string) => string, text: string, action: string }> = {
+  remove: {
+    title: who => `Remove ${who} from the team?`,
+    text: 'They stop being a contact of the team members they only knew through it. Messages already exchanged stay.',
+    action: 'Remove',
+  },
+  leave: {
+    title: who => `Leave ${who}?`,
+    text: 'You stop being a contact of the team members you only knew through it. Messages already exchanged stay. Joining again takes a new invitation.',
+    action: 'Leave',
+  },
+  delete: {
+    title: who => `Delete ${who}?`,
+    text: 'Everyone leaves the team, and the contacts it made end. Messages already exchanged stay. This cannot be undone.',
+    action: 'Delete',
+  },
+}
+
 // Kept apart from the dialog's open state: the dialog closes before its action's click handler runs.
 const confirming = ref<Confirmation | null>(null)
 const dialogOpen = ref(false)
@@ -122,7 +138,7 @@ function confirmAction(): void {
     <AppHeader />
 
     <p v-if="isPending" class="text-sm text-muted-foreground">
-      {{ t('common.loading') }}
+      Loading...
     </p>
     <p v-else-if="loadError" class="text-sm text-destructive">
       {{ loadError.message }}
@@ -130,21 +146,21 @@ function confirmAction(): void {
 
     <Card v-else-if="!team">
       <CardHeader>
-        <CardTitle>{{ t('team.createTitle') }}</CardTitle>
-        <CardDescription>{{ t('team.createDescription') }}</CardDescription>
+        <CardTitle>Create a team</CardTitle>
+        <CardDescription>Everyone in a team becomes a contact of everyone else, and your agents can write to the whole team by its name. You can be in one team at a time.</CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
         <form class="flex gap-2" @submit.prevent="create.mutate()">
-          <Input v-model="newName" :placeholder="t('team.nameExample')" :aria-label="t('team.nameLabel')" maxlength="80" required class="flex-1" />
+          <Input v-model="newName" placeholder="Acme studio" aria-label="Team name" maxlength="80" required class="flex-1" />
           <Button type="submit" :disabled="create.isPending.value">
-            {{ t('team.create') }}
+            Create team
           </Button>
         </form>
         <p v-if="create.error.value" class="text-sm text-destructive">
           {{ create.error.value.message }}
         </p>
         <p class="text-sm text-muted-foreground">
-          {{ t('team.invitedHint') }}
+          Invited to a team? Open the link in the invitation mail.
         </p>
       </CardContent>
     </Card>
@@ -160,7 +176,8 @@ function confirmAction(): void {
             {{ team.name }}
           </CardTitle>
           <CardDescription>
-            {{ isOwner ? t('team.ownerDescription', { name: team.name }) : t('team.memberDescription', { owner: owner ? label(owner) : '', name: team.name }) }}
+            {{ isOwner ? 'You own this team.' : `${owner ? label(owner) : ''} owns this team.` }}
+            Everyone in it is a contact of everyone else, and agents write to all of them by its name, "{{ team.name }}".
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -170,22 +187,22 @@ function confirmAction(): void {
                 <p class="flex items-center gap-2">
                   <span class="truncate font-medium">{{ label(person) }}</span>
                   <Badge v-if="person.role === 'owner'" variant="secondary">
-                    {{ t('team.owner') }}
+                    Owner
                   </Badge>
                 </p>
                 <p class="truncate text-muted-foreground">
-                  {{ person.name ? t('team.memberSince', { email: person.email, day: formatDay(person.since) }) : t('team.since', { day: formatDay(person.since) }) }}
+                  {{ person.name ? `${person.email} · since ${formatDay(person.since)}` : `Since ${formatDay(person.since)}` }}
                 </p>
               </div>
               <DropdownMenu v-if="isOwner && person.role !== 'owner'">
                 <DropdownMenuTrigger as-child>
-                  <Button variant="ghost" size="icon" :aria-label="t('contacts.actionsFor', { name: label(person) })">
+                  <Button variant="ghost" size="icon" :aria-label="`Actions for ${label(person)}`">
                     <EllipsisIcon />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem variant="destructive" @select="ask({ kind: 'remove', id: person.id, who: label(person) })">
-                    {{ t('team.remove') }}
+                    Remove from team
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -196,26 +213,26 @@ function confirmAction(): void {
 
       <Card v-if="isOwner">
         <CardHeader>
-          <CardTitle>{{ t('team.inviteTitle') }}</CardTitle>
-          <CardDescription>{{ t('team.inviteDescription') }}</CardDescription>
+          <CardTitle>Invite to the team</CardTitle>
+          <CardDescription>We email them a link to join. Once they accept, they become a contact of everyone in the team.</CardDescription>
         </CardHeader>
         <CardContent class="space-y-4">
           <form class="flex gap-2" @submit.prevent="invite.mutate()">
-            <Input v-model="email" type="email" :placeholder="`${EXAMPLE_NAME.toLowerCase()}@example.com`" :aria-label="t('contacts.emailLabel')" required class="flex-1" />
+            <Input v-model="email" type="email" :placeholder="`${EXAMPLE_NAME.toLowerCase()}@example.com`" aria-label="Email address" required class="flex-1" />
             <Button type="submit" :disabled="invite.isPending.value">
-              {{ t('team.invite') }}
+              Invite
             </Button>
           </form>
           <p v-if="billing && liveSubscription" class="text-sm text-muted-foreground">
-            {{ t('billing.seatsUsed', { used: billing.members + billing.pendingInvitations, seats: billing.subscription!.seats }) }}
+            Seats used: {{ billing.members + billing.pendingInvitations }} of {{ billing.subscription!.seats }}, counting pending invitations.
             <RouterLink :to="{ name: 'settings', hash: '#subscription' }" class="underline underline-offset-4">
-              {{ t('billing.addSeats') }}
+              Add seats
             </RouterLink>
           </p>
           <p v-else-if="billing && !billing.exempt" class="text-sm text-muted-foreground">
-            {{ t('billing.inviteNeedsSubscription') }}
+            Inviting people takes a subscription, with a seat for each.
             <RouterLink :to="{ name: 'settings', hash: '#subscription' }" class="underline underline-offset-4">
-              {{ t('billing.inboxLink') }}
+              See the subscription
             </RouterLink>
           </p>
           <p v-if="invite.error.value" class="text-sm text-destructive">
@@ -231,11 +248,11 @@ function confirmAction(): void {
                   {{ item.email }}
                 </p>
                 <p class="text-muted-foreground">
-                  {{ t('team.invitationLine', { sent: formatDay(item.createdAt), expires: formatDay(item.expiresAt) }) }}
+                  Invited {{ formatDay(item.createdAt) }} · expires {{ formatDay(item.expiresAt) }}
                 </p>
               </div>
               <Button size="sm" variant="outline" :disabled="act.isPending.value" @click="act.mutate(() => cancelInvitation(item.id))">
-                {{ t('team.cancelInvitation') }}
+                Cancel
               </Button>
             </li>
           </ul>
@@ -245,14 +262,14 @@ function confirmAction(): void {
       <div class="flex flex-wrap gap-2">
         <template v-if="isOwner">
           <Button variant="outline" size="sm" @click="startRename(team)">
-            {{ t('team.rename') }}
+            Rename team
           </Button>
           <Button variant="ghost" size="sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20" @click="ask({ kind: 'delete', who: team.name })">
-            {{ t('team.delete') }}
+            Delete team
           </Button>
         </template>
         <Button v-else variant="outline" size="sm" @click="ask({ kind: 'leave', who: team.name })">
-          {{ t('team.leave') }}
+          Leave team
         </Button>
       </div>
     </template>
@@ -261,11 +278,11 @@ function confirmAction(): void {
       <AlertDialogContent>
         <form class="space-y-4" @submit.prevent="rename.mutate()">
           <AlertDialogHeader>
-            <AlertDialogTitle>{{ t('team.renameTitle') }}</AlertDialogTitle>
-            <AlertDialogDescription>{{ t('team.renameDescription') }}</AlertDialogDescription>
+            <AlertDialogTitle>Rename the team</AlertDialogTitle>
+            <AlertDialogDescription>Everyone in the team sees the new name, and agents write to the team by it.</AlertDialogDescription>
           </AlertDialogHeader>
           <div class="space-y-2">
-            <Label for="team-name">{{ t('team.nameLabel') }}</Label>
+            <Label for="team-name">Team name</Label>
             <Input id="team-name" v-model="draftName" maxlength="80" required autofocus />
           </div>
           <p v-if="rename.error.value" class="text-sm text-destructive">
@@ -273,10 +290,10 @@ function confirmAction(): void {
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel type="button">
-              {{ t('common.cancel') }}
+              Cancel
             </AlertDialogCancel>
             <Button type="submit" :disabled="rename.isPending.value">
-              {{ t('common.save') }}
+              Save
             </Button>
           </AlertDialogFooter>
         </form>
@@ -286,13 +303,13 @@ function confirmAction(): void {
     <AlertDialog v-model:open="dialogOpen">
       <AlertDialogContent v-if="confirming">
         <AlertDialogHeader>
-          <AlertDialogTitle>{{ t(`team.confirm.${confirming.kind}.title`, { who: confirming.who }) }}</AlertDialogTitle>
-          <AlertDialogDescription>{{ t(`team.confirm.${confirming.kind}.text`) }}</AlertDialogDescription>
+          <AlertDialogTitle>{{ CONFIRMATIONS[confirming.kind].title(confirming.who) }}</AlertDialogTitle>
+          <AlertDialogDescription>{{ CONFIRMATIONS[confirming.kind].text }}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{{ t('common.cancel') }}</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction :class="buttonVariants({ variant: 'destructive' })" @click="confirmAction">
-            {{ t(`team.confirm.${confirming.kind}.action`) }}
+            {{ CONFIRMATIONS[confirming.kind].action }}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

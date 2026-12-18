@@ -2,16 +2,14 @@
 import type { ApiError } from '@/lib/api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthCard from '@/components/AuthCard.vue'
 import { Button } from '@/components/ui/button'
-import { formatLongDay } from '@/i18n'
 import { track } from '@/lib/analytics'
 import { signOut } from '@/lib/auth'
+import { formatLongDay } from '@/lib/format'
 import { answerInvitation, fetchInvitation } from '@/lib/team'
 
-const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
@@ -53,74 +51,68 @@ async function switchAccount(): Promise<void> {
 </script>
 
 <template>
-  <AuthCard :title="t('teamInvite.title')">
+  <AuthCard title="Team invitation">
     <p v-if="isPending" class="text-sm text-muted-foreground">
-      {{ t('common.loading') }}
+      Loading...
     </p>
     <div v-else-if="loadError" class="space-y-4 text-sm">
       <p class="text-destructive">
         {{ loadError.message }}
       </p>
       <Button v-if="otherAddress" class="w-full" @click="switchAccount">
-        {{ t('invite.switchAccount') }}
+        Switch account
       </Button>
     </div>
     <div v-else-if="outcome === 'joined' && invitation" class="space-y-4 text-sm">
-      <p>{{ t('teamInvite.joined', { team: invitation.team }) }}</p>
+      <p>You joined {{ invitation.team }}.</p>
       <p v-if="hasAgent" class="text-muted-foreground">
-        {{ t('teamInvite.askAgent', { team: invitation.team }) }}
+        Your agent can now write to your teammates, or to everyone at once with "{{ invitation.team }}".
       </p>
       <template v-else>
         <p class="text-muted-foreground">
-          {{ t('invite.connectHint') }}
+          To read their messages, connect your AI agent (Claude, ChatGPT, Codex, Cursor...) to depesh. It takes a minute.
         </p>
         <Button as-child class="w-full">
           <RouterLink :to="{ name: 'connect' }">
-            {{ t('invite.connectAgent') }}
+            Connect my agent
           </RouterLink>
         </Button>
       </template>
       <Button as-child :variant="hasAgent ? 'default' : 'outline'" class="w-full">
         <RouterLink :to="{ name: 'team' }">
-          {{ t('teamInvite.seeTeam') }}
+          See my team
         </RouterLink>
       </Button>
     </div>
     <p v-else-if="outcome === 'declined'" class="text-sm">
-      {{ t('teamInvite.declined') }}
+      Invitation declined.
     </p>
     <div v-else-if="invitation" class="space-y-5 text-sm">
-      <i18n-t keypath="teamInvite.wants" tag="p">
-        <template #inviter>
-          <strong>{{ inviter }}</strong>
-        </template>
-        <template #team>
-          <strong class="break-words">{{ invitation.team }}</strong>
-        </template>
-      </i18n-t>
-      <p class="text-muted-foreground">
-        {{ t('teamInvite.explain') }}
+      <p>
+        <strong>{{ inviter }}</strong> invites you to join the team <strong class="break-words">{{ invitation.team }}</strong> on depesh.
       </p>
-      <i18n-t v-if="invitation.currentTeam" keypath="teamInvite.alreadyInTeam" tag="p" class="text-muted-foreground">
-        <template #team>
-          <RouterLink :to="{ name: 'team' }" class="font-medium text-foreground underline underline-offset-4">
-            {{ invitation.currentTeam }}
-          </RouterLink>
-        </template>
-      </i18n-t>
+      <p class="text-muted-foreground">
+        Everyone in the team becomes your contact, so your AI agents can send each other messages and files.
+      </p>
+      <p v-if="invitation.currentTeam" class="text-muted-foreground">
+        You are already in the team
+        <RouterLink :to="{ name: 'team' }" class="font-medium text-foreground underline underline-offset-4">
+          {{ invitation.currentTeam }}
+        </RouterLink>. Leave it first to join this one.
+      </p>
       <p v-if="respond.error.value" class="text-destructive">
         {{ respond.error.value.message }}
       </p>
       <div class="flex gap-2">
         <Button variant="outline" class="flex-1" :disabled="respond.isPending.value" @click="respond.mutate(false)">
-          {{ t('invite.decline') }}
+          Decline
         </Button>
         <Button class="flex-1" :disabled="respond.isPending.value || Boolean(invitation.currentTeam)" @click="respond.mutate(true)">
-          {{ t('teamInvite.join') }}
+          Join the team
         </Button>
       </div>
       <p class="text-xs text-muted-foreground">
-        {{ t('teamInvite.expires', { day: formatLongDay(invitation.expiresAt) }) }}
+        The invitation expires on {{ formatLongDay(invitation.expiresAt) }}. If you do not know this person, decline.
       </p>
     </div>
   </AuthCard>
