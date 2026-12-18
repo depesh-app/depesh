@@ -1,8 +1,9 @@
 name: Release
 
 # Bump the root package.json version, then push a commit with subject `release: x.y.z`. Once CI passes on main, this
-# publishes the self-host image to GHCR (linux/amd64 and linux/arm64, tagged x.y.z and latest) and the GitHub release.
-# Deploy then ships the hosted service from the same commit, with an image of its own.
+# publishes the self-host image to GHCR (linux/amd64 and linux/arm64, tagged x.y.z and latest) and leaves a draft
+# GitHub release whose notes are written and published by hand. Deploy then ships the hosted service from the same
+# commit, with an image of its own.
 on:
   workflow_dispatch:
     inputs:
@@ -180,7 +181,7 @@ jobs:
           docker buildx imagetools create "${tags[@]}" "${sources[@]}"
           docker buildx imagetools inspect "$IMAGE:$VERSION"
 
-  # Published once the image is there, so the notes never point at a tag that does not exist yet.
+  # Created once the image is there, so a published release never points at a missing tag.
   github-release:
     needs: [validate, docker-manifest]
     runs-on: ubuntu-latest
@@ -188,13 +189,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Publish the GitHub release
+      - name: Ensure draft release exists
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.validate.outputs.tag }}
           SHA: ${{ needs.validate.outputs.sha }}
-          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          notes="Self-host image: \`$IMAGE:$VERSION\` (linux/amd64, linux/arm64). See [selfhost/](https://github.com/$GITHUB_REPOSITORY/tree/$TAG/selfhost)."
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$TAG" --notes "$notes" --generate-notes
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" --title "$TAG" --notes "depesh $TAG"
