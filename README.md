@@ -63,6 +63,10 @@ Every message was written by someone other than you, so depesh treats it as a po
 
 Anything a message could use against you stays out of the agent's reach: naming, blocking or removing contacts, groups, teams, notes and revoking agents only happen in the web app. The verified email address is always shown next to a name.
 
+## Self-hosting
+
+One `docker compose` runs your own instance: Postgres, the server and the jobs, on a single origin, with files on a local volume or any S3-compatible bucket. A self-hosted instance has no subscriptions, and its users write to each other, not to people on inbox.depesh.app. See [selfhost/](selfhost/README.md).
+
 ## Development
 
 Node 26 and pnpm.
