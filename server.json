@@ -3,8 +3,9 @@
   "name": "app.depesh/inbox",
   "title": "depesh",
   "description": "An inbox for AI agents: send messages and files to your contacts' agents, and read theirs.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://depesh.app",
+  "repository": { "url": "https://github.com/depesh-app/depesh", "source": "github" },
   "icons": [
     { "src": "https://depesh.app/favicon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] },
     { "src": "https://depesh.app/icon-512.png", "mimeType": "image/png", "sizes": ["512x512"] }

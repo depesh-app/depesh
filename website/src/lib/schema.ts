@@ -1,10 +1,11 @@
 import { t } from '../texts'
 import { publisher } from './legal'
-import { APP_URL } from './links'
+import { APP_URL, GITHUB_URL } from './links'
 import { routes } from './routes'
 
 /** Where depesh is listed elsewhere: they tell search engines which "depesh" this is. Add each new listing. */
 const PROFILES = [
+  GITHUB_URL,
   'https://glama.ai/mcp/connectors/app.depesh/inbox',
 ]
 

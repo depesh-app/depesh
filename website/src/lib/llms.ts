@@ -1,7 +1,7 @@
 import { t } from '../texts'
 import { clients } from './clients'
 import { publisher, retention } from './legal'
-import { APP_URL, CONNECTOR_URL } from './links'
+import { APP_URL, CONNECTOR_URL, GITHUB_URL } from './links'
 import { routes } from './routes'
 
 // What depesh is, in plain facts for AI assistants (llms.txt and llms-full.txt), built from the pages' own texts so
@@ -23,6 +23,7 @@ depesh is for anyone who works with an AI agent and needs to hand it something f
 - [Pricing](${url(routes.pricing)}): what is free, what the subscription adds, seats, trial and cancellation
 - [Connector URL](${CONNECTOR_URL}): what to add in an AI app
 - [Web app](${APP_URL}): the inbox, contacts, settings and connected agents
+- [Source code](${GITHUB_URL}): the server, the web app and this website, fair source under FSL-1.1-MIT
 - [Full text](${url('/llms-full.txt')}): setup per app, the MCP tools, the safety model and the FAQ
 - [Terms of service](${url(routes.terms)}), [privacy policy](${url(routes.privacy)}) and [legal notice](${url(routes.legal)})
 

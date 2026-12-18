@@ -279,6 +279,7 @@ export const t = {
     description: 'The rules for using depesh, the subscription sold through Polar, cancellation and refunds.',
   },
   footer: {
+    github: 'GitHub',
     privacy: 'Privacy',
     legal: 'Legal notice',
     terms: 'Terms',

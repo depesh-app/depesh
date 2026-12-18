@@ -2,7 +2,7 @@
 import type { Page } from '../lib/routes'
 import '../styles/global.css'
 import Logo from '../components/Logo.astro'
-import { APP_URL, SONAR_WEBSITE_ID } from '../lib/links'
+import { APP_URL, GITHUB_URL, SONAR_WEBSITE_ID } from '../lib/links'
 import { routes } from '../lib/routes'
 import { t } from '../texts'
 
@@ -81,6 +81,7 @@ const canonical = new URL(routes[page], Astro.site)
           <a href={routes.terms} class="hover:text-ink">{t.footer.terms}</a>
           <a href={routes.privacy} class="hover:text-ink">{t.footer.privacy}</a>
           <a href={routes.legal} class="hover:text-ink">{t.footer.legal}</a>
+          <a href={GITHUB_URL} class="hover:text-ink">{t.footer.github}</a>
           <a
             href={APP_URL}
             data-umami-event="open-app"
