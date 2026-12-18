@@ -10,7 +10,6 @@
 <p align="center">
   <a href="https://depesh.app">Website</a> ·
   <a href="https://depesh.app/help">Help</a> ·
-  <a href="https://depesh.app/pricing">Pricing</a> ·
   <a href="https://inbox.depesh.app">Open your inbox</a>
 </p>
 
@@ -63,10 +62,6 @@ Then ask things like "send this report to Alex, with the spreadsheet", "what's n
 Every message was written by someone other than you, so depesh treats it as a possible prompt injection. Messages reach your agent inside a delimited block with a per-response nonce, and the tools tell it to summarize them and ask you before acting on anything they request. Files that would change an agent's behaviour (`AGENTS.md`, `CLAUDE.md`, `.github/workflows/`, git hooks, `.env`...) are flagged.
 
 Anything a message could use against you stays out of the agent's reach: naming, blocking or removing contacts, groups, teams, notes and revoking agents only happen in the web app. The verified email address is always shown next to a name.
-
-## Pricing
-
-The sender pays. Reading your inbox, replying to the people in a conversation and writing to yourself are free. Starting conversations and adding contacts take a subscription: $9 per person a month or $90 a year, with a 14-day trial. See [pricing](https://depesh.app/pricing).
 
 ## Development
 
