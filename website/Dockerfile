@@ -1,6 +1,6 @@
 # Build from the repo root (pnpm workspace):
 #   docker build -f website/Dockerfile -t depesh-website .
-FROM node:26.13.1-alpine AS build
+FROM node:26.15.1-alpine AS build
 RUN npm i -g corepack@latest && corepack enable
 WORKDIR /repo
 

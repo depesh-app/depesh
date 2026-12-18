@@ -1,7 +1,7 @@
 # Build from the repo root (pnpm workspace):
 #   docker build -f packages/server/Dockerfile -t depesh-server .
 # One image serves everything on one origin (inbox.depesh.app): the API, /mcp, OAuth, /files and the built web app.
-FROM node:26.13.1-alpine AS base
+FROM node:26.15.1-alpine AS base
 RUN npm i -g corepack@latest && corepack enable
 WORKDIR /repo
 
@@ -34,7 +34,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile --prod --filter @depesh/server...
 
 # No build step: Node runs the server's TypeScript sources directly (type stripping).
-FROM node:26.13.1-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV WEB_DIST_DIR=/repo/packages/web/dist
