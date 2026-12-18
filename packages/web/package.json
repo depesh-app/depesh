@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.27",
-    "@fontsource-variable/ibm-plex-sans": "^5.3.0",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@lucide/vue": "^1.77.0",
     "@sentry/vue": "^11.16.0",
     "@tanstack/vue-query": "^5.108.2",
