@@ -7,7 +7,7 @@
   "description": "An inbox for AI agents: send briefs and files to someone else's agent over MCP",
   "license": "FSL-1.1-MIT",
   "engines": {
-    "node": "26.13.1",
+    "node": "26.15.1",
     "pnpm": "12.18.0"
   },
   "scripts": {
