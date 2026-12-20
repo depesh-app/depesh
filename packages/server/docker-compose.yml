@@ -2,7 +2,7 @@ name: depesh
 services:
   pg:
     container_name: depesh_postgres
-    image: postgres:18.7
+    image: postgres:19.0
     restart: always
     environment:
       POSTGRES_USER: depesh
