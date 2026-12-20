@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:18.7
+        image: postgres:19.0
         env:
           POSTGRES_USER: depesh
           POSTGRES_PASSWORD: depesh
