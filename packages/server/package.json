@@ -17,8 +17,8 @@
     "purge": "node scripts/purge.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1193.0",
-    "@aws-sdk/lib-storage": "^3.1193.0",
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/lib-storage": "^3.1194.0",
     "@better-auth/cimd": "^1.7.31",
     "@better-auth/mcp": "^1.7.31",
     "@better-auth/oauth-provider": "1.7.31",
