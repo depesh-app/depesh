@@ -241,8 +241,8 @@ importers:
         specifier: ^3.3.0
         version: 3.3.0(pg@8.23.1)
       nodemailer:
-        specifier: ^10.6.8
-        version: 10.6.8
+        specifier: ^10.6.10
+        version: 10.6.10
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -3785,8 +3785,8 @@ packages:
     resolution: {integrity: sha512-PfvofsGQ+MiOQIPkX9fU8ELUWmy5zL74CdQaph/ismKszfFkfwXaw0cGiwbwym2hT9k5+mdyl8O5WQ1MD8EHmA==}
     engines: {node: '>=18'}
 
-  nodemailer@10.6.8:
-    resolution: {integrity: sha512-Z4WeCSM29G73P3h4ootS2M78AmFIqj5Th4mPT4oiJCZQr+UARQjS41qrqVGvdnt6roD341TXliqT0tuqD1Gg1A==}
+  nodemailer@10.6.10:
+    resolution: {integrity: sha512-/KBL4vgOhNpd+PHMs/OgZlRE/wcuMi1yQGqL4vewNNqmDxmnHF4QIx7fTdNEOsTpF/HWQPFVvuekno2YQNfA2Q==}
     engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
@@ -8310,7 +8310,7 @@ snapshots:
 
   node-releases@2.0.65: {}
 
-  nodemailer@10.6.8: {}
+  nodemailer@10.6.10: {}
 
   normalize-path@3.0.0: {}
 
