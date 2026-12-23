@@ -14,7 +14,7 @@
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.31",
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
-    "@lucide/vue": "^1.94.0",
+    "@lucide/vue": "^1.95.0",
     "@sentry/vue": "^11.29.0",
     "@tanstack/vue-query": "^5.108.9",
     "@vueuse/core": "^15.1.0",
