@@ -22,7 +22,7 @@
     "@better-auth/cimd": "^1.7.32",
     "@better-auth/mcp": "^1.7.32",
     "@better-auth/oauth-provider": "1.7.32",
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@polar-sh/better-auth": "^2.2.0",
     "@polar-sh/sdk": "^1.9.0",
