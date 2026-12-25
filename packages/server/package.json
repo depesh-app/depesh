@@ -24,7 +24,7 @@
     "@better-auth/oauth-provider": "1.7.32",
     "@hono/node-server": "^2.2.0",
     "@modelcontextprotocol/server": "^2.6.0",
-    "@polar-sh/better-auth": "^2.2.0",
+    "@polar-sh/better-auth": "^3.0.3",
     "@polar-sh/sdk": "^1.9.0",
     "@sentry/node": "^11.29.0",
     "better-auth": "^1.7.32",
