@@ -26,6 +26,6 @@
   "devDependencies": {
     "@antfu/eslint-config": "^9.5.1",
     "eslint": "^10.17.0",
-    "typescript": "~6.0.3"
+    "typescript": "~7.1.2"
   }
 }
