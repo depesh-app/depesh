@@ -77,7 +77,12 @@ describe('logs never hold tokens or user content', () => {
       .get('/api/ping', c => c.json({ ok: true }))
     const info = vi.spyOn(logger, 'info')
     const warn = vi.spyOn(logger, 'warn')
-    for (const path of ['/sign-in', '/assets/index.js', '/api/ping', '/assets/old-chunk.js'])
+    for (const path of [
+      '/sign-in',
+      '/assets/index.js',
+      '/api/ping',
+      '/assets/old-chunk.js',
+    ])
       await web.request(path)
     const paths = (spy: typeof info) => spy.mock.calls.map(([fields]) => (fields as { path?: string }).path)
     expect(paths(info)).toEqual(['/api/ping'])
@@ -87,7 +92,11 @@ describe('logs never hold tokens or user content', () => {
   it('logs each tool call by name and outcome, never its arguments', async () => {
     const agent = await connectAgent('logs@observability.test', 'Logs')
     const info = vi.spyOn(logger, 'info')
-    await agent.call('send_message', { to: [agent.email], subject: 'Logged?', body: 'SECRET TOOL BODY' })
+    await agent.call('send_message', {
+      to: [agent.email],
+      subject: 'Logged?',
+      body: 'SECRET TOOL BODY',
+    })
     expect(info).toHaveBeenCalledWith(expect.objectContaining({ tool: 'send_message', outcome: 'ok' }), 'tool send_message ok')
     expect(JSON.stringify(info.mock.calls)).not.toContain('SECRET TOOL BODY')
   })
@@ -97,6 +106,11 @@ describe('health', () => {
   it('checks the database', async () => {
     const res = await request('/health')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ status: 'ok', services: { db: { status: 'ok' } } })
+    expect(await res.json()).toEqual({
+      status: 'ok',
+      services: {
+        db: { status: 'ok' },
+      },
+    })
   })
 })

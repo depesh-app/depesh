@@ -23,7 +23,9 @@ export const filesRoute = new Hono()
   })
   .get('/d/:token', async (c) => {
     const id = verifyFileToken(c.req.param('token'), 'download')
-    const download = id ? await openDownload(id) : null
+    const download = id
+      ? await openDownload(id)
+      : null
     if (!download)
       return c.text('This download URL is invalid or has expired: read the message again for a fresh one.\n', 404)
     const name = basename(download.file.path)

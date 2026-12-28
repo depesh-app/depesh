@@ -36,7 +36,9 @@ export function isPublicAddress(address: string): boolean {
   const family = isIP(address)
   if (!family)
     return false
-  return !blocked.check(address, family === 4 ? 'ipv4' : 'ipv6')
+  return !blocked.check(address, family === 4
+    ? 'ipv4'
+    : 'ipv6')
 }
 
 // Checked at connection time, on the address actually dialed, so a DNS answer cannot change between check and use.
@@ -90,11 +92,16 @@ function get(url: URL, maxBytes: number, redirects: number): Promise<RemoteFile>
         }
         chunks.push(chunk)
       })
-      res.on('end', () => resolvePromise({ bytes: Buffer.concat(chunks), contentType: res.headers['content-type'] }))
+      res.on('end', () => resolvePromise({
+        bytes: Buffer.concat(chunks),
+        contentType: res.headers['content-type'],
+      }))
       res.on('error', reject)
     })
     req.on('timeout', () => req.destroy(new RemoteFileError('the download timed out')))
-    req.on('error', err => reject(err instanceof RemoteFileError ? err : new RemoteFileError(err.message)))
+    req.on('error', err => reject(err instanceof RemoteFileError
+      ? err
+      : new RemoteFileError(err.message)))
     req.end()
   })
 }

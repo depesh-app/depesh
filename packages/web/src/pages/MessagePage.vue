@@ -31,8 +31,12 @@ const done = computed(() => Boolean(target.value?.received?.doneAt))
 
 function refreshLists() {
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['inbox', 'list'] }),
-    queryClient.invalidateQueries({ queryKey: ['inbox', 'overview'] }),
+    queryClient.invalidateQueries({
+      queryKey: ['inbox', 'list'],
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['inbox', 'overview'],
+    }),
   ])
 }
 
@@ -59,12 +63,19 @@ watch(() => thread.data.value, async (data) => {
 const toggleDone = useMutation({
   mutationFn: async () => {
     const wasDone = done.value
-    await (wasDone ? reopen(id.value) : markDone(id.value))
+    await (wasDone
+      ? reopen(id.value)
+      : markDone(id.value))
     return wasDone
   },
   onSuccess: (wasDone) => {
     track(wasDone ? 'reopen' : 'mark-done')
-    return Promise.all([refreshLists(), queryClient.invalidateQueries({ queryKey: ['inbox', 'thread', id.value] })])
+    return Promise.all([
+      refreshLists(),
+      queryClient.invalidateQueries({
+        queryKey: ['inbox', 'thread', id.value],
+      }),
+    ])
   },
 })
 
@@ -77,7 +88,9 @@ function recipientLabel(recipient: ThreadMessage['recipients'][number]): string 
   if (recipient.isMe)
     return 'you'
   const name = displayName(recipient)
-  return recipient.state === 'pending_contact' ? `${name} (until they accept)` : name
+  return recipient.state === 'pending_contact'
+    ? `${name} (until they accept)`
+    : name
 }
 </script>
 

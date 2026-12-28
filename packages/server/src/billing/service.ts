@@ -53,20 +53,43 @@ export async function coverageOf(userId: string): Promise<Coverage> {
   // Admins and comp accounts send without a subscription.
   const exempt = await needsNoSubscription(userId)
   const team = await teamOf(userId)
-  if (!team)
-    return { enabled: env.DEPESH_CLOUD, covered: exempt || !env.DEPESH_CLOUD, exempt, team: null, subscription: null, members: 0, pendingInvitations: 0 }
+  if (!team) {
+    return {
+      enabled: env.DEPESH_CLOUD,
+      covered: exempt || !env.DEPESH_CLOUD,
+      exempt,
+      team: null,
+      subscription: null,
+      members: 0,
+      pendingInvitations: 0,
+    }
+  }
 
-  const roster = await db.select({ userId: member.userId, role: member.role, name: user.name, email: user.email })
+  const roster = await db.select({
+    userId: member.userId,
+    role: member.role,
+    name: user.name,
+    email: user.email,
+  })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
     .where(eq(member.organizationId, team.id))
     .orderBy(asc(sql`${member.role} <> 'owner'`), asc(member.createdAt), asc(member.id))
   const [sub] = await db.select().from(subscription).where(eq(subscription.organizationId, team.id))
-  const [pending] = await db.select({ n: count() })
+  const [pending] = await db.select({
+    n: count(),
+  })
     .from(invitation)
     .where(and(eq(invitation.organizationId, team.id), eq(invitation.status, 'pending'), gt(invitation.expiresAt, sql`now()`)))
   const view = sub
-    ? { status: sub.status, interval: intervalOf(sub.productId), seats: sub.seats, currentPeriodEnd: sub.currentPeriodEnd, trialEnd: sub.trialEnd, cancelAtPeriodEnd: sub.cancelAtPeriodEnd }
+    ? {
+        status: sub.status,
+        interval: intervalOf(sub.productId),
+        seats: sub.seats,
+        currentPeriodEnd: sub.currentPeriodEnd,
+        trialEnd: sub.trialEnd,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      }
     : null
   const rank = roster.findIndex(m => m.userId === userId)
   const covered = !env.DEPESH_CLOUD || exempt || (isLive(view, new Date()) && rank >= 0 && rank < view!.seats)
@@ -75,7 +98,10 @@ export async function coverageOf(userId: string): Promise<Coverage> {
     enabled: env.DEPESH_CLOUD,
     covered,
     exempt,
-    team: { ...team, owner: { name: owner.name, email: owner.email } },
+    team: {
+      ...team,
+      owner: { name: owner.name, email: owner.email },
+    },
     subscription: view,
     members: roster.length,
     pendingInvitations: pending?.n ?? 0,

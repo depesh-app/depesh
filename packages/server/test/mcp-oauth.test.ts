@@ -26,7 +26,11 @@ describe('oauth discovery', () => {
   })
 
   it('challenges unauthenticated MCP requests with a 401', async () => {
-    const res = await request('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    const res = await request('/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
     expect(res.status).toBe(401)
     expect(res.headers.get('www-authenticate')).toContain(`resource_metadata="${BASE}/.well-known/oauth-protected-resource/mcp"`)
   })
@@ -40,14 +44,20 @@ describe('mcp authorization flow', () => {
     expect(cookie).toContain('session_token')
 
     const { verifier, challenge } = pkce()
-    const toConsent = await request(`/api/auth/oauth2/authorize?${authorizeQuery(clientId, challenge)}`, { headers: { cookie, accept: 'text/html' }, redirect: 'manual' })
+    const toConsent = await request(`/api/auth/oauth2/authorize?${authorizeQuery(clientId, challenge)}`, {
+      headers: { cookie, accept: 'text/html' },
+      redirect: 'manual',
+    })
     const consentUrl = new URL(toConsent.headers.get('location')!, BASE)
     expect(consentUrl.pathname).toBe('/consent')
 
     const consent = await request('/api/auth/oauth2/consent', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'origin': BASE, cookie },
-      body: JSON.stringify({ accept: true, oauth_query: consentUrl.search.slice(1) }),
+      body: JSON.stringify({
+        accept: true,
+        oauth_query: consentUrl.search.slice(1),
+      }),
     })
     const { url } = await consent.json() as { url: string }
     const callback = new URL(url)

@@ -4,8 +4,12 @@ import { checkDeletionToken, deleteAccount, requestDeletion } from '../account/s
 import { listAgents, revokeAgent } from '../agents/service.ts'
 import { requireUser, sameOrigin } from './session.ts'
 
-const tokenBody = z.object({ token: z.string().min(1) })
-const revokeBody = z.object({ clientId: z.string().min(1) })
+const tokenBody = z.object({
+  token: z.string().min(1),
+})
+const revokeBody = z.object({
+  clientId: z.string().min(1),
+})
 
 const iso = (date: Date) => date.toISOString()
 
@@ -15,7 +19,11 @@ export const agentsRoute = new Hono()
   .get('/', async (c) => {
     const agents = await listAgents(c.get('userId'))
     return c.json({
-      agents: agents.map(agent => ({ ...agent, connectedAt: iso(agent.connectedAt), lastActiveAt: agent.lastActiveAt && iso(agent.lastActiveAt) })),
+      agents: agents.map(agent => ({
+        ...agent,
+        connectedAt: iso(agent.connectedAt),
+        lastActiveAt: agent.lastActiveAt && iso(agent.lastActiveAt),
+      })),
     }, 200, { 'Cache-Control': 'no-store' })
   })
   // The client id is a URL for CIMD clients: in the body, not the path.
@@ -31,7 +39,10 @@ export const agentsRoute = new Hono()
 // from any browser. Reading a link never deletes: scanners open links.
 export const accountRoute = new Hono()
   .post('/delete-request', sameOrigin, requireUser, async (c) => {
-    return c.json({ ok: true as const, ...(await requestDeletion(c.get('userId'))) }, 200)
+    return c.json({
+      ok: true as const,
+      ...(await requestDeletion(c.get('userId'))),
+    }, 200)
   })
   .get('/delete', async (c) => {
     const { email } = await checkDeletionToken(c.req.query('token') ?? '')

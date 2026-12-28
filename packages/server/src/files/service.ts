@@ -82,7 +82,9 @@ export interface PreparedUpload {
 
 /** Bytes the user keeps in storage: uploads not sent yet and files sent, until they expire. */
 async function storedBytes(userId: string): Promise<number> {
-  const [row] = await db.select({ bytes: sql<number>`coalesce(sum(${attachment.size}), 0)`.mapWith(Number) })
+  const [row] = await db.select({
+    bytes: sql<number>`coalesce(sum(${attachment.size}), 0)`.mapWith(Number),
+  })
     .from(attachment)
     .where(and(eq(attachment.uploaderId, userId), ne(attachment.state, 'expired'), gt(attachment.expiresAt, sql`now()`)))
   return row?.bytes ?? 0
@@ -201,7 +203,13 @@ export interface UploadToAttach {
 export async function findUploads(uploaderId: string, ids: string[], problems: string[]): Promise<UploadToAttach[]> {
   if (!ids.length)
     return []
-  const rows = await db.select({ id: attachment.id, path: attachment.path, size: attachment.size, state: attachment.state, messageId: attachment.messageId })
+  const rows = await db.select({
+    id: attachment.id,
+    path: attachment.path,
+    size: attachment.size,
+    state: attachment.state,
+    messageId: attachment.messageId,
+  })
     .from(attachment)
     .where(and(inArray(attachment.id, ids), eq(attachment.uploaderId, uploaderId), gt(attachment.expiresAt, sql`now()`)))
   for (const id of new Set(ids)) {
@@ -312,8 +320,18 @@ function completeUtf8Length(bytes: Buffer): number {
   if (lead < 0)
     return bytes.length
   const byte = bytes[lead]!
-  const expected = byte < 0x80 ? 1 : byte >= 0xF0 ? 4 : byte >= 0xE0 ? 3 : byte >= 0xC0 ? 2 : 1
-  return lead + expected > bytes.length ? lead : bytes.length
+  const expected = byte < 0x80
+    ? 1
+    : byte >= 0xF0
+      ? 4
+      : byte >= 0xE0
+        ? 3
+        : byte >= 0xC0
+          ? 2
+          : 1
+  return lead + expected > bytes.length
+    ? lead
+    : bytes.length
 }
 
 export type FileChunk
@@ -341,13 +359,24 @@ export async function readFile(messageId: string, rawPath: string, offset: numbe
   if (isViewableImage(file.mime)) {
     if (file.size > FILE_LIMITS.imageBytes)
       return { kind: 'binary', file, reason: `the image is ${formatBytes(file.size)}, too large to show here (${formatBytes(FILE_LIMITS.imageBytes)} at most)` }
-    return { kind: 'image', file, data: (await readAll(await storage.get(key))).toString('base64') }
+    return {
+      kind: 'image',
+      file,
+      data: (await readAll(await storage.get(key))).toString('base64'),
+    }
   }
 
   if (offset > file.size)
     throw new UserError(`offset ${offset} is past the end of ${path} (${file.size} bytes).`)
-  if (file.size === 0 || offset === file.size)
-    return { kind: 'text', file, text: '', start: offset, end: offset }
+  if (file.size === 0 || offset === file.size) {
+    return {
+      kind: 'text',
+      file,
+      text: '',
+      start: offset,
+      end: offset,
+    }
+  }
 
   const last = Math.min(offset + maxBytes, file.size) - 1
   let bytes = await readAll(await storage.get(key, { start: offset, end: last }))
@@ -360,7 +389,9 @@ export async function readFile(messageId: string, rawPath: string, offset: numbe
   if (bytes.includes(0))
     return { kind: 'binary', file, reason: 'it is not a text file' }
   const reachedEnd = last === file.size - 1
-  const usable = reachedEnd ? bytes : bytes.subarray(0, completeUtf8Length(bytes))
+  const usable = reachedEnd
+    ? bytes
+    : bytes.subarray(0, completeUtf8Length(bytes))
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(usable)
@@ -368,16 +399,30 @@ export async function readFile(messageId: string, rawPath: string, offset: numbe
   catch {
     return { kind: 'binary', file, reason: 'it is not UTF-8 text' }
   }
-  return { kind: 'text', file, text, start, end: start + usable.length }
+  return {
+    kind: 'text',
+    file,
+    text,
+    start,
+    end: start + usable.length,
+  }
 }
 
 export async function openDownload(id: string): Promise<{ stream: Readable, file: { path: string, size: number, mime: string } } | null> {
-  const [row] = await db.select({ path: attachment.path, size: attachment.size, mime: attachment.mime, storageKey: attachment.storageKey })
+  const [row] = await db.select({
+    path: attachment.path,
+    size: attachment.size,
+    mime: attachment.mime,
+    storageKey: attachment.storageKey,
+  })
     .from(attachment)
     .where(and(eq(attachment.id, id), eq(attachment.state, 'ready'), isNotNull(attachment.messageId), gt(attachment.expiresAt, sql`now()`)))
   if (!row?.storageKey)
     return null
-  return { stream: await storage.get(row.storageKey), file: { path: row.path, size: row.size, mime: row.mime } }
+  return {
+    stream: await storage.get(row.storageKey),
+    file: { path: row.path, size: row.size, mime: row.mime },
+  }
 }
 
 const PURGE_BATCH = 500

@@ -41,13 +41,26 @@ export function sanitizeError(err: unknown): unknown {
   if (!isDatabaseError(err))
     return err
   const original = err as Error
-  const pg = isQueryError(original) ? original.cause : original
+  const pg = isQueryError(original)
+    ? original.cause
+    : original
   const details = isPgError(pg)
-    ? [`postgres ${pg.code}`, pg.constraint && `constraint ${pg.constraint}`, pg.table && `table ${pg.table}`, pg.column && `column ${pg.column}`].filter(Boolean).join(', ')
+    ? [
+        `postgres ${pg.code}`,
+        pg.constraint && `constraint ${pg.constraint}`,
+        pg.table && `table ${pg.table}`,
+        pg.column && `column ${pg.column}`,
+      ].filter(Boolean).join(', ')
     : ''
-  const head = isQueryError(original) ? `Failed query: ${original.query}` : 'Database error'
-  const safe = new Error(details ? `${head} (${details})` : head)
-  safe.name = isQueryError(original) ? 'DrizzleQueryError' : 'DatabaseError'
+  const head = isQueryError(original)
+    ? `Failed query: ${original.query}`
+    : 'Database error'
+  const safe = new Error(details
+    ? `${head} (${details})`
+    : head)
+  safe.name = isQueryError(original)
+    ? 'DrizzleQueryError'
+    : 'DatabaseError'
   safe.stack = `${safe.name}: ${safe.message}\n${frames(original.stack)}`
   return safe
 }

@@ -17,7 +17,9 @@ export class ApiError extends Error {
 export async function apiError(res: Response): Promise<ApiError> {
   try {
     const body = await res.json() as { error?: unknown, code?: unknown }
-    const code = typeof body.code === 'string' ? body.code : undefined
+    const code = typeof body.code === 'string'
+      ? body.code
+      : undefined
     if (typeof body.error === 'string')
       return new ApiError(body.error, code)
   }

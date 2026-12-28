@@ -16,7 +16,11 @@ function notificationsTo(agent: Agent) {
 }
 
 async function send(from: Agent, to: Agent, subject: string, body = 'BODY NEVER MAILED'): Promise<string> {
-  const result = await from.call('send_message', { to: [to.email], subject, body })
+  const result = await from.call('send_message', {
+    to: [to.email],
+    subject,
+    body,
+  })
   expect(result.isError, result.text).toBe(false)
   return result.text.match(/msg_[0-9a-z]{16}/)![0]
 }
@@ -84,7 +88,11 @@ describe('notification mails', () => {
     await db.update(messageRecipient).set({ deliveredAt: sql`now() - interval '2 days'` }).where(eq(messageRecipient.messageId, old))
 
     const quinn = await connectAgent('quinn@notify.test', 'Quinn')
-    await quinn.call('send_message', { to: [owen.email], subject: 'Waiting on a request', body: 'x' })
+    await quinn.call('send_message', {
+      to: [owen.email],
+      subject: 'Waiting on a request',
+      body: 'x',
+    })
     const requestId = (await owen.call('list_contacts')).text.match(/req_[0-9a-z]{16}/)![0]
     await owen.call('respond_to_request', { request_id: requestId, accept: true })
 
@@ -108,7 +116,9 @@ describe('notification mails', () => {
     await send(nia, owen, 'After unsubscribing')
     expect(await notify(owen)).toHaveLength(0)
 
-    const settings = await request('/api/settings', { headers: { cookie: owen.cookie } })
+    const settings = await request('/api/settings', {
+      headers: { cookie: owen.cookie },
+    })
     expect(await settings.json()).toMatchObject({ emailNotifications: false })
   })
 })
@@ -117,13 +127,21 @@ describe('settings api', () => {
   function patch(agent: Agent | null, body: unknown, origin = BASE) {
     return request('/api/settings', {
       method: 'PATCH',
-      headers: { 'content-type': 'application/json', origin, ...(agent ? { cookie: agent.cookie } : {}) },
+      headers: {
+        'content-type': 'application/json',
+        origin,
+        ...(agent
+          ? { cookie: agent.cookie }
+          : {}),
+      },
       body: JSON.stringify(body),
     })
   }
 
   it('reads and updates the name and notifications', async () => {
-    const res = await request('/api/settings', { headers: { cookie: pia.cookie } })
+    const res = await request('/api/settings', {
+      headers: { cookie: pia.cookie },
+    })
     expect(await res.json()).toEqual({ name: 'Pia', email: 'pia@notify.test', emailNotifications: true })
 
     const updated = await patch(pia, { name: '  Pia   Lund ', emailNotifications: false })

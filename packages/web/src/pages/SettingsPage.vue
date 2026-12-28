@@ -26,7 +26,10 @@ import { firstName, formatDateTime, formatDay } from '@/lib/format'
 import { fetchSettings, saveSettings } from '@/lib/settings'
 
 const queryClient = useQueryClient()
-const { data: settings, error: loadError } = useQuery({ queryKey: ['settings'], queryFn: fetchSettings })
+const { data: settings, error: loadError } = useQuery({
+  queryKey: ['settings'],
+  queryFn: fetchSettings,
+})
 const name = ref('')
 const saved = ref(false)
 
@@ -40,7 +43,10 @@ const save = useMutation({
   onSuccess: value => queryClient.setQueryData(['settings'], value),
 })
 
-const { data: agents, error: agentsError } = useQuery({ queryKey: ['agents'], queryFn: fetchAgents })
+const { data: agents, error: agentsError } = useQuery({
+  queryKey: ['agents'],
+  queryFn: fetchAgents,
+})
 
 // Kept apart from the dialog's open state: the dialog closes before its action's click handler runs.
 const revoking = ref<{ clientId: string, name: string } | null>(null)
@@ -49,8 +55,12 @@ const revoke = useMutation({
   mutationFn: (clientId: string) => revokeAgent(clientId),
   onSuccess: () => track('revoke-agent'),
   onSettled: () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['agents'] }),
-    queryClient.invalidateQueries({ queryKey: ['inbox', 'overview'] }),
+    queryClient.invalidateQueries({
+      queryKey: ['agents'],
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['inbox', 'overview'],
+    }),
   ]),
 })
 
@@ -59,7 +69,10 @@ function askRevoke(agent: { clientId: string, name: string }): void {
   revokeOpen.value = true
 }
 
-const deletion = useMutation({ mutationFn: requestDeletion, onSuccess: () => track('delete-account-request') })
+const deletion = useMutation({
+  mutationFn: requestDeletion,
+  onSuccess: () => track('delete-account-request'),
+})
 
 // "Saved." is about the name only: the switch shows its own state.
 function saveName(): void {

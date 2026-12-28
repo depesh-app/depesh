@@ -23,5 +23,10 @@ export const adminRoute = new Hono()
   })
   .get('/accounts', async (c) => {
     const accounts = await listAccounts()
-    return c.json({ accounts: accounts.map(a => ({ ...a, createdAt: iso(a.createdAt) })) }, 200, { 'Cache-Control': 'no-store' })
+    return c.json({
+      accounts: accounts.map(a => ({
+        ...a,
+        createdAt: iso(a.createdAt),
+      })),
+    }, 200, { 'Cache-Control': 'no-store' })
   })

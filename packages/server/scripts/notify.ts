@@ -36,7 +36,9 @@ run()
   .then(() => db.$client.end())
   .catch(async (err) => {
     logger.error({ err }, 'notify failed')
-    Sentry.captureException(sanitizeError(err), { tags: { job: 'notify' } })
+    Sentry.captureException(sanitizeError(err), {
+      tags: { job: 'notify' },
+    })
     // Sentry sends in the background; exiting right away would drop the report.
     await Sentry.flush(2000)
     await db.$client.end().catch(() => {})

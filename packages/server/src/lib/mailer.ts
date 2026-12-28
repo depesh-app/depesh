@@ -19,12 +19,17 @@ const transport = env.SMTP_HOST && env.SMTP_PORT && env.SMTP_FROM
       port: env.SMTP_PORT,
       // 465 is implicit TLS; 587/25 upgrade via STARTTLS.
       secure: env.SMTP_PORT === 465,
-      auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+      auth: env.SMTP_USER && env.SMTP_PASS
+        ? { user: env.SMTP_USER, pass: env.SMTP_PASS }
+        : undefined,
     })
   : null
 
 function described(mail: Mail) {
-  return { kind: mail.kind, toDomain: mail.to.split('@').pop() }
+  return {
+    kind: mail.kind,
+    toDomain: mail.to.split('@').pop(),
+  }
 }
 
 /**
@@ -43,7 +48,10 @@ export async function deliverMail(mail: Mail): Promise<boolean> {
     return true
   }
   catch (err) {
-    logger.error({ err, ...described(mail) }, 'mail send failed')
+    logger.error({
+      err,
+      ...described(mail),
+    }, 'mail send failed')
     return false
   }
 }

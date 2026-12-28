@@ -10,8 +10,16 @@ import { formatDay } from '@/lib/format'
 
 // Counts and accounts only: nothing anyone wrote ever reaches this page.
 // A non-admin gets a 404 at once: no retry, and the page stays empty.
-const { data: overview, error: overviewError } = useQuery({ queryKey: ['admin', 'overview'], queryFn: fetchAdminOverview, retry: false })
-const { data: accounts, error: accountsError } = useQuery({ queryKey: ['admin', 'accounts'], queryFn: fetchAdminAccounts, retry: false })
+const { data: overview, error: overviewError } = useQuery({
+  queryKey: ['admin', 'overview'],
+  queryFn: fetchAdminOverview,
+  retry: false,
+})
+const { data: accounts, error: accountsError } = useQuery({
+  queryKey: ['admin', 'accounts'],
+  queryFn: fetchAdminAccounts,
+  retry: false,
+})
 
 const number = (value: number) => new Intl.NumberFormat('en-US').format(value)
 
@@ -22,12 +30,38 @@ const tiles = computed(() => {
   if (!o)
     return []
   return [
-    { label: 'Accounts', value: number(o.accounts.total), detail: `${o.accounts.last7Days} this week, ${o.accounts.last30Days} in 30 days` },
-    { label: 'With an agent', value: number(o.accounts.withAgent), detail: `${o.accounts.total ? Math.round(100 * o.accounts.withAgent / o.accounts.total) : 0}% of accounts` },
-    { label: 'Messages, 30 days', value: number(o.messages.last30Days), detail: `from ${o.messages.senders30Days} senders` },
-    { label: 'Contact pairs', value: number(o.contacts), detail: `${o.teams.total} teams, ${o.teams.members} members` },
-    { label: 'Paying subscriptions', value: number(o.subscriptions.active), detail: `${o.subscriptions.trialing} in trial, ${o.subscriptions.paidSeats} paid seats` },
-    { label: 'Monthly revenue', value: formatPrice(o.subscriptions.monthlyRevenue), detail: 'Paid seats, yearly spread over 12 months, before taxes' },
+    {
+      label: 'Accounts',
+      value: number(o.accounts.total),
+      detail: `${o.accounts.last7Days} this week, ${o.accounts.last30Days} in 30 days`,
+    },
+    {
+      label: 'With an agent',
+      value: number(o.accounts.withAgent),
+      detail: `${o.accounts.total
+        ? Math.round(100 * o.accounts.withAgent / o.accounts.total)
+        : 0}% of accounts`,
+    },
+    {
+      label: 'Messages, 30 days',
+      value: number(o.messages.last30Days),
+      detail: `from ${o.messages.senders30Days} senders`,
+    },
+    {
+      label: 'Contact pairs',
+      value: number(o.contacts),
+      detail: `${o.teams.total} teams, ${o.teams.members} members`,
+    },
+    {
+      label: 'Paying subscriptions',
+      value: number(o.subscriptions.active),
+      detail: `${o.subscriptions.trialing} in trial, ${o.subscriptions.paidSeats} paid seats`,
+    },
+    {
+      label: 'Monthly revenue',
+      value: formatPrice(o.subscriptions.monthlyRevenue),
+      detail: 'Paid seats, yearly spread over 12 months, before taxes',
+    },
   ]
 })
 

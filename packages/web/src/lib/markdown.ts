@@ -2,7 +2,12 @@ import type { StateCore, Token } from 'markdown-it'
 import MarkdownIt from 'markdown-it'
 
 // Message bodies come from other people: raw HTML is escaped (html: false), and every link goes through `secureLinks`.
-const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false })
+const md = new MarkdownIt({
+  html: false,
+  linkify: true,
+  breaks: true,
+  typographer: false,
+})
 
 const LINK_PROTOCOLS = ['http:', 'https:', 'mailto:']
 
@@ -13,7 +18,9 @@ interface RenderEnv {
 function parse(href: string): URL | null {
   try {
     const url = new URL(href)
-    return LINK_PROTOCOLS.includes(url.protocol) ? url : null
+    return LINK_PROTOCOLS.includes(url.protocol)
+      ? url
+      : null
   }
   catch {
     return null
@@ -22,7 +29,9 @@ function parse(href: string): URL | null {
 
 /** What the reader must see next to a link: the host it opens (punycode, so look-alikes show), or the mail address. */
 function destination(url: URL): string {
-  return url.protocol === 'mailto:' ? decodeURIComponent(url.pathname) : url.hostname
+  return url.protocol === 'mailto:'
+    ? decodeURIComponent(url.pathname)
+    : url.hostname
 }
 
 /** A link whose text is already its plain ASCII address does not need the destination repeated. */
@@ -33,12 +42,16 @@ function textShowsDestination(text: string, url: URL): boolean {
     return false
   if (url.protocol === 'mailto:')
     return trimmed.replace(/^mailto:/i, '').toLowerCase() === destination(url).toLowerCase()
-  const asUrl = parse(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`)
+  const asUrl = parse(/^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`)
   return asUrl?.hostname === url.hostname
 }
 
 function plainText(tokens: Token[]): string {
-  return tokens.map(token => token.type === 'text' || token.type === 'code_inline' ? token.content : '').join('')
+  return tokens.map(token => token.type === 'text' || token.type === 'code_inline'
+    ? token.content
+    : '').join('')
 }
 
 /**
@@ -71,23 +84,34 @@ function secureLinks(state: StateCore): void {
         const link = open.pop()
         if (link?.url) {
           out.push(token)
-          if (!textShowsDestination(plainText(out.slice(link.start, -1)), link.url))
-            out.push(Object.assign(new state.Token('link_destination', '', 0), { content: destination(link.url) }))
+          if (!textShowsDestination(plainText(out.slice(link.start, -1)), link.url)) {
+            out.push(Object.assign(new state.Token('link_destination', '', 0), {
+              content: destination(link.url),
+            }))
+          }
         }
         continue
       }
       if (token.type === 'image') {
         const alt = plainText(token.children ?? []) || token.content
-        const label = alt ? `${env.imageLabel}: ${alt}` : env.imageLabel
+        const label = alt
+          ? `${env.imageLabel}: ${alt}`
+          : env.imageLabel
         const url = parse(String(token.attrGet('src') ?? ''))
         if (!url || open.length) {
           out.push(text(alt || label))
           continue
         }
         const linkOpen = new state.Token('link_open', 'a', 1)
-        linkOpen.attrs = [['href', url.href], ['target', '_blank'], ['rel', 'noopener noreferrer nofollow ugc']]
+        linkOpen.attrs = [
+          ['href', url.href],
+          ['target', '_blank'],
+          ['rel', 'noopener noreferrer nofollow ugc'],
+        ]
         out.push(linkOpen, text(label), new state.Token('link_close', 'a', -1))
-        out.push(Object.assign(new state.Token('link_destination', '', 0), { content: destination(url) }))
+        out.push(Object.assign(new state.Token('link_destination', '', 0), {
+          content: destination(url),
+        }))
         continue
       }
       out.push(token)

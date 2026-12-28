@@ -18,7 +18,9 @@ const connecting = hasSignedOAuthQuery()
 async function submit(): Promise<void> {
   sending.value = true
   error.value = null
-  const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : '/'
+  const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+    ? route.query.redirect
+    : '/'
   const { error: failure } = await authClient.signIn.magicLink({
     email: email.value.trim(),
     callbackURL: magicLinkCallback(redirect),
@@ -29,7 +31,9 @@ async function submit(): Promise<void> {
     return
   }
   sentTo.value = email.value.trim()
-  track('sign-in-link', { from: connecting ? 'agent' : 'app' })
+  track('sign-in-link', {
+    from: connecting ? 'agent' : 'app',
+  })
 }
 </script>
 

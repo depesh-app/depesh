@@ -30,7 +30,9 @@ const inviter = computed(() => {
   const from = invitation.value?.inviter
   if (!from)
     return ''
-  return from.name ? `${from.name} (${from.email})` : from.email
+  return from.name
+    ? `${from.name} (${from.email})`
+    : from.email
 })
 
 const respond = useMutation({
@@ -39,14 +41,21 @@ const respond = useMutation({
     outcome.value = accept ? 'joined' : 'declined'
     track(accept ? 'team-join' : 'team-decline')
     hasAgent.value = 'hasAgent' in result && result.hasAgent === true
-    void queryClient.invalidateQueries({ queryKey: ['team'] })
-    void queryClient.invalidateQueries({ queryKey: ['contacts'] })
+    void queryClient.invalidateQueries({
+      queryKey: ['team'],
+    })
+    void queryClient.invalidateQueries({
+      queryKey: ['contacts'],
+    })
   },
 })
 
 async function switchAccount(): Promise<void> {
   await signOut()
-  await router.push({ name: 'sign-in', query: { redirect: route.fullPath } })
+  await router.push({
+    name: 'sign-in',
+    query: { redirect: route.fullPath },
+  })
 }
 </script>
 

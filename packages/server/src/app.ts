@@ -32,10 +32,14 @@ const authServerMetadata = oauthProviderAuthServerMetadata(auth, { headers: disc
 const openIdConfigMetadata = oauthProviderOpenIdConfigMetadata(auth, { headers: discoveryHeaders })
 
 // The web app reports its errors to Sonar, the same instance as the server's DSN.
-const sonarOrigin = env.SENTRY_DSN ? [new URL(env.SENTRY_DSN).origin] : []
+const sonarOrigin = env.SENTRY_DSN
+  ? [new URL(env.SENTRY_DSN).origin]
+  : []
 // Audience measurement on depesh's own service (packages/web/src/lib/analytics.ts): Sonar serves the tracker and
 // takes its events. A self-hosted instance loads nothing from it.
-const analyticsOrigin = env.DEPESH_CLOUD ? ['https://sonar.jorisgallot.dev'] : []
+const analyticsOrigin = env.DEPESH_CLOUD
+  ? ['https://sonar.jorisgallot.dev']
+  : []
 
 export const app = new Hono()
   .use(contextStorage())
@@ -56,11 +60,22 @@ export const app = new Hono()
       styleSrc: ['\'self\'', '\'unsafe-inline\''],
       imgSrc: ['\'self\'', 'data:'],
       fontSrc: ['\'self\''],
-      connectSrc: [...new Set(['\'self\'', ...sonarOrigin, ...analyticsOrigin])],
+      connectSrc: [
+        ...new Set([
+          '\'self\'',
+          ...sonarOrigin,
+          ...analyticsOrigin,
+        ]),
+      ],
       frameAncestors: ['\'none\''],
       baseUri: ['\'self\''],
       // The consent form posts, then the browser follows the redirect to the MCP client's callback.
-      formAction: ['\'self\'', 'https:', 'http://localhost:*', 'http://127.0.0.1:*'],
+      formAction: [
+        '\'self\'',
+        'https:',
+        'http://localhost:*',
+        'http://127.0.0.1:*',
+      ],
     },
   }))
   // Public: only statuses go out, the error stays in the logs. Same shape as the other apps, which Sonar shows per service.
@@ -73,7 +88,14 @@ export const app = new Hono()
       logger.error({ err }, 'health: database unreachable')
       dbOk = false
     }
-    return c.json({ status: dbOk ? 'ok' : 'degraded', services: { db: { status: dbOk ? 'ok' : 'down' } } }, dbOk ? 200 : 503)
+    return c.json({
+      status: dbOk ? 'ok' : 'degraded',
+      services: {
+        db: {
+          status: dbOk ? 'ok' : 'down',
+        },
+      },
+    }, dbOk ? 200 : 503)
   })
   .get(`/.well-known/oauth-authorization-server${ISSUER_PATH}`, c => authServerMetadata(c.req.raw))
   .get(`/.well-known/openid-configuration${ISSUER_PATH}`, c => openIdConfigMetadata(c.req.raw))
@@ -101,9 +123,17 @@ export const app = new Hono()
 app.onError((err, c) => {
   if (err instanceof HTTPException)
     return err.getResponse()
-  if (err instanceof UserError)
-    return c.json({ error: err.message, ...(err.code && { code: err.code }) }, 409)
-  logger.error({ err, method: c.req.method, path: redactPath(c.req.path) }, 'request failed')
+  if (err instanceof UserError) {
+    return c.json({
+      error: err.message,
+      ...(err.code && { code: err.code }),
+    }, 409)
+  }
+  logger.error({
+    err,
+    method: c.req.method,
+    path: redactPath(c.req.path),
+  }, 'request failed')
   Sentry.captureException(sanitizeError(err))
   return c.json({ error: 'Something went wrong. Try again.' }, 500)
 })
@@ -117,7 +147,9 @@ if (env.WEB_DIST_DIR) {
     root,
     // Built assets have content hashes in their names; everything else must be revalidated so a deploy shows up.
     onFound: (path, c) => {
-      c.header('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
+      c.header('Cache-Control', path.includes('/assets/')
+        ? 'public, max-age=31536000, immutable'
+        : 'no-cache')
     },
   }))
   // A missing chunk (an old build's) is a 404, never the SPA shell.

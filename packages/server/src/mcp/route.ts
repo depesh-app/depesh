@@ -11,7 +11,7 @@ import { registerTools, SERVER_INSTRUCTIONS } from './tools.ts'
 const handler = createMcpHandler(({ authInfo }) => {
   const userId = authInfo?.extra?.userId
   if (typeof userId !== 'string')
-    throw new Error('MCP request reached the server without a verified user')
+    throw new TypeError('MCP request reached the server without a verified user')
   const server = new McpServer({ name: 'depesh', version: '0.0.0' }, { instructions: SERVER_INSTRUCTIONS })
   registerTools(server, userId)
   return server
@@ -22,7 +22,11 @@ const resourceMetadataUrl = `${new URL(MCP_RESOURCE).origin}/.well-known/oauth-p
 /** Same challenge as an invalid token, so the client signs in again instead of failing. */
 function disconnected(): Response {
   const description = 'this agent was disconnected from the depesh account'
-  return Response.json({ jsonrpc: '2.0', error: { code: -32000, message: description }, id: null }, {
+  return Response.json({
+    jsonrpc: '2.0',
+    error: { code: -32000, message: description },
+    id: null,
+  }, {
     status: 401,
     headers: { 'WWW-Authenticate': `Bearer error="invalid_token", error_description="${description}", resource_metadata="${resourceMetadataUrl}", scope="${INBOX_SCOPE}"` },
   })
@@ -39,13 +43,18 @@ const protectedHandler = requireMcpAuth(auth, async (request, claims) => {
     authInfo: {
       token: request.headers.get('authorization')?.replace(/^\S+\s+/, '') ?? '',
       clientId: claims.azp,
-      scopes: typeof claims.scope === 'string' ? claims.scope.split(' ') : [],
+      scopes: typeof claims.scope === 'string'
+        ? claims.scope.split(' ')
+        : [],
       expiresAt: claims.exp,
       resource: new URL(MCP_RESOURCE),
       extra: { userId: claims.sub },
     },
   })
-}, { resource: MCP_RESOURCE, requiredScopes: [INBOX_SCOPE] })
+}, {
+  resource: MCP_RESOURCE,
+  requiredScopes: [INBOX_SCOPE],
+})
 
 export const mcpRoute = new Hono()
   .post('/', c => protectedHandler(c.req.raw))

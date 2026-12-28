@@ -34,7 +34,9 @@ function safeHost(url: string | null): string | null {
 
 onMounted(async () => {
   needsName.value = !(await currentUser())?.name
-  const { data, error: failure } = await authClient.oauth2.publicClient({ query: { client_id: clientId } })
+  const { data, error: failure } = await authClient.oauth2.publicClient({
+    query: { client_id: clientId },
+  })
   if (failure) {
     loadError.value = 'This connection request is invalid or has expired. Start again from your agent.'
     return
@@ -55,7 +57,9 @@ async function decide(accept: boolean): Promise<void> {
     return
   }
   // Sent before the call: on success the browser leaves for the agent's app (the tracker's request survives it).
-  track('consent', { choice: accept ? 'allow' : 'deny' })
+  track('consent', {
+    choice: accept ? 'allow' : 'deny',
+  })
   const { error: failure } = await authClient.oauth2.consent({ accept })
   submitting.value = false
   if (failure)

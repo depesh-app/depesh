@@ -8,7 +8,9 @@ import { ApiError } from '@/lib/api'
 import { signOut } from '@/lib/auth'
 
 const route = useRoute()
-const token = typeof route.query.token === 'string' ? route.query.token : ''
+const token = typeof route.query.token === 'string'
+  ? route.query.token
+  : ''
 
 const link = useQuery({
   queryKey: ['deletion-link', token],

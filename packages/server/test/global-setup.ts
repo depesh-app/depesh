@@ -23,6 +23,9 @@ export default async function setup(): Promise<void> {
   execSync('pnpm migrate latest', {
     cwd: resolve(import.meta.dirname, '..'),
     stdio: 'ignore',
-    env: { ...process.env, ...TEST_ENV },
+    env: {
+      ...process.env,
+      ...TEST_ENV,
+    },
   })
 }

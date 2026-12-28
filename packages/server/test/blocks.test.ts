@@ -13,8 +13,16 @@ const UNAVAILABLE = 'cannot be sent right now'
 function contactsApi(agent: Agent, method: string, path: string, body?: unknown) {
   return request(`/api/contacts${path}`, {
     method,
-    headers: { origin: BASE, cookie: agent.cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      origin: BASE,
+      cookie: agent.cookie,
+      ...(body === undefined
+        ? {}
+        : { 'content-type': 'application/json' }),
+    },
+    body: body === undefined
+      ? undefined
+      : JSON.stringify(body),
   })
 }
 
@@ -30,7 +38,11 @@ function inviteToken(email: string): string {
 }
 
 async function send(from: Agent, to: string) {
-  return from.call('send_message', { to: [to], subject: 'Hello', body: 'x' })
+  return from.call('send_message', {
+    to: [to],
+    subject: 'Hello',
+    body: 'x',
+  })
 }
 
 describe('blocks by address', () => {
@@ -43,10 +55,14 @@ describe('blocks by address', () => {
 
     await deleteAccount(max.userId)
     // Still listed, without a name, and still lifts from there.
-    expect(await blockedOf(ivy)).toEqual([{ name: '', email: max.email }])
+    expect(await blockedOf(ivy)).toEqual([
+      { name: '', email: max.email },
+    ])
 
     max = await connectAgent('max@blocks.test', 'Max again')
-    expect(await blockedOf(ivy)).toEqual([{ name: 'Max again', email: max.email }])
+    expect(await blockedOf(ivy)).toEqual([
+      { name: 'Max again', email: max.email },
+    ])
     const again = await send(max, ivy.email)
     expect(again.isError).toBe(true)
     expect(again.text).toContain(UNAVAILABLE)
@@ -77,7 +93,10 @@ describe('blocks by address', () => {
   it('keep a decline made from the mail by someone without an account', async () => {
     let ora = await connectAgent('ora@blocks.test', 'Ora')
     await send(ora, 'nobody@blocks.test')
-    const declined = await request(`/api/invites/${inviteToken('nobody@blocks.test')}/decline`, { method: 'POST', headers: { origin: BASE } })
+    const declined = await request(`/api/invites/${inviteToken('nobody@blocks.test')}/decline`, {
+      method: 'POST',
+      headers: { origin: BASE },
+    })
     expect(declined.status).toBe(200)
 
     await deleteAccount(ora.userId)
@@ -94,7 +113,10 @@ describe('blocks by address', () => {
 
     // Pia's link: Rob may accept it despite her old decline.
     const link = (await (await contactsApi(pia, 'POST', '/links')).json()) as { url: string }
-    const accepted = await request(`/api/invites/${link.url.split('/invite/')[1]}/accept`, { method: 'POST', headers: { origin: BASE, cookie: rob.cookie } })
+    const accepted = await request(`/api/invites/${link.url.split('/invite/')[1]}/accept`, {
+      method: 'POST',
+      headers: { origin: BASE, cookie: rob.cookie },
+    })
     expect(accepted.status).toBe(200)
     expect(await db.select().from(contactBlock).where(eq(contactBlock.blockedEmail, rob.email))).toEqual([])
 

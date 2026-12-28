@@ -48,14 +48,19 @@ export async function internalUserIds(): Promise<string[]> {
 
 /** SQL condition: the column holds no internal account, or undefined when there is none. */
 function external(column: AnyColumn, internal: string[]): SQL | undefined {
-  return internal.length ? notInArray(column, internal) : undefined
+  return internal.length
+    ? notInArray(column, internal)
+    : undefined
 }
 
 // What a seat costs per month, in dollars: the Polar prices, yearly spread over twelve months.
 const MONTHLY_SEAT_VALUE = { month: 9, year: 90 / 12 } as const
 
 async function buckets(query: Promise<{ start: string, count: number }[]>): Promise<Bucket[]> {
-  return (await query).map(row => ({ start: String(row.start).slice(0, 10), count: Number(row.count) }))
+  return (await query).map(row => ({
+    start: String(row.start).slice(0, 10),
+    count: Number(row.count),
+  }))
 }
 
 export async function adminOverview(): Promise<AdminOverview> {
@@ -65,10 +70,15 @@ export async function adminOverview(): Promise<AdminOverview> {
     last7Days: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '7 days')`.mapWith(Number),
     last30Days: sql<number>`count(*) filter (where ${user.createdAt} > now() - interval '30 days')`.mapWith(Number),
   }).from(user).where(external(user.id, internal))
-  const [withAgent] = await db.select({ n: countDistinct(oauthConsent.userId) }).from(oauthConsent).where(external(oauthConsent.userId, internal))
+  const [withAgent] = await db.select({
+    n: countDistinct(oauthConsent.userId),
+  }).from(oauthConsent).where(external(oauthConsent.userId, internal))
 
   const week = sql`date_trunc('week', ${user.createdAt})`
-  const signupsPerWeek = await buckets(db.select({ start: sql<string>`${week}::date::text`, count: sql<number>`count(*)`.mapWith(Number) })
+  const signupsPerWeek = await buckets(db.select({
+    start: sql<string>`${week}::date::text`,
+    count: sql<number>`count(*)`.mapWith(Number),
+  })
     .from(user)
     .where(and(gt(user.createdAt, sql`now() - interval '12 weeks'`), external(user.id, internal)))
     .groupBy(week)
@@ -76,19 +86,31 @@ export async function adminOverview(): Promise<AdminOverview> {
 
   const day = sql`date_trunc('day', ${message.createdAt})`
   const recent = and(gt(message.createdAt, sql`now() - interval '30 days'`), external(message.senderId, internal))
-  const [sent] = await db.select({ total: count(), senders: countDistinct(message.senderId) }).from(message).where(recent)
-  const perDay = await buckets(db.select({ start: sql<string>`${day}::date::text`, count: sql<number>`count(*)`.mapWith(Number) })
+  const [sent] = await db.select({
+    total: count(),
+    senders: countDistinct(message.senderId),
+  }).from(message).where(recent)
+  const perDay = await buckets(db.select({
+    start: sql<string>`${day}::date::text`,
+    count: sql<number>`count(*)`.mapWith(Number),
+  })
     .from(message)
     .where(recent)
     .groupBy(day)
     .orderBy(day))
 
-  const [pairs] = await db.select({ n: count() }).from(contact).where(and(external(contact.ownerId, internal), external(contact.contactId, internal)))
+  const [pairs] = await db.select({
+    n: count(),
+  }).from(contact).where(and(external(contact.ownerId, internal), external(contact.contactId, internal)))
   // Teams and subscriptions count by their owner: the operator's own test team and subscription stay out.
   const owner = db.select({ organizationId: member.organizationId }).from(member).where(and(eq(member.role, 'owner'), external(member.userId, internal)))
   const ownedOutside = sql`${organization.id} in ${owner}`
-  const [teams] = await db.select({ n: count() }).from(organization).where(ownedOutside)
-  const [members] = await db.select({ n: count() })
+  const [teams] = await db.select({
+    n: count(),
+  }).from(organization).where(ownedOutside)
+  const [members] = await db.select({
+    n: count(),
+  })
     .from(member)
     .where(and(sql`${member.organizationId} in ${owner}`, external(member.userId, internal)))
 
@@ -98,7 +120,12 @@ export async function adminOverview(): Promise<AdminOverview> {
   const paying = subs.filter(s => s.status === 'active')
   const monthlyRevenue = paying.reduce((sum, s) => sum + s.seats * MONTHLY_SEAT_VALUE[intervalOf(s.productId) ?? 'month'], 0)
 
-  const consents = await db.select({ userId: oauthConsent.userId, clientId: oauthClient.clientId, clientDiscoveryId: oauthClient.clientDiscoveryId, redirectUris: oauthClient.redirectUris })
+  const consents = await db.select({
+    userId: oauthConsent.userId,
+    clientId: oauthClient.clientId,
+    clientDiscoveryId: oauthClient.clientDiscoveryId,
+    redirectUris: oauthClient.redirectUris,
+  })
     .from(oauthConsent)
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
     .where(external(oauthConsent.userId, internal))
@@ -108,13 +135,22 @@ export async function adminOverview(): Promise<AdminOverview> {
       continue
     const { domain, verified } = describeClient(row)
     const key = `${domain}|${verified}`
-    const entry = byDomain.get(key) ?? { domain, verified, users: new Set<string>() }
+    const entry = byDomain.get(key) ?? {
+      domain,
+      verified,
+      users: new Set<string>(),
+    }
     entry.users.add(row.userId)
     byDomain.set(key, entry)
   }
 
   return {
-    accounts: { total: accounts!.total, last7Days: accounts!.last7Days, last30Days: accounts!.last30Days, withAgent: withAgent?.n ?? 0 },
+    accounts: {
+      total: accounts!.total,
+      last7Days: accounts!.last7Days,
+      last30Days: accounts!.last30Days,
+      withAgent: withAgent?.n ?? 0,
+    },
     signupsPerWeek,
     messages: { last30Days: sent?.total ?? 0, senders30Days: sent?.senders ?? 0, perDay },
     // One row per direction.
@@ -126,7 +162,9 @@ export async function adminOverview(): Promise<AdminOverview> {
       paidSeats: paying.reduce((sum, s) => sum + s.seats, 0),
       monthlyRevenue: Math.round(monthlyRevenue * 100) / 100,
     },
-    agents: [...byDomain.values()]
+    agents: [
+      ...byDomain.values(),
+    ]
       .map(({ users, ...rest }) => ({ ...rest, accounts: users.size }))
       .sort((a, b) => b.accounts - a.accounts),
   }
@@ -182,7 +220,11 @@ export async function listAccounts(limit = 200): Promise<AdminAccount[]> {
     createdAt: row.createdAt,
     agents: row.agents,
     sent30Days: row.sent30Days,
-    team: row.teamName ? { name: row.teamName, role: row.teamRole ?? 'member' } : null,
-    subscription: row.seats === null ? null : { status: row.status, seats: row.seats },
+    team: row.teamName
+      ? { name: row.teamName, role: row.teamRole ?? 'member' }
+      : null,
+    subscription: row.seats === null
+      ? null
+      : { status: row.status, seats: row.seats },
   }))
 }

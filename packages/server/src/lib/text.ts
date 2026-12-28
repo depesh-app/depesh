@@ -64,7 +64,9 @@ const FILE_EXTENSIONS = new Set([
  */
 export function defang(value: string): string {
   return value
-    .replace(/(?<=[\w-])\.(?=([a-z]{2,})\b)/gi, (dot, next: string) => FILE_EXTENSIONS.has(next.toLowerCase()) ? dot : '[.]')
+    .replace(/(?<=[\w-])\.(?=([a-z]{2,})\b)/gi, (dot, next: string) => FILE_EXTENSIONS.has(next.toLowerCase())
+      ? dot
+      : '[.]')
     .replaceAll('://', '[:]//')
 }
 
@@ -74,8 +76,12 @@ export function defang(value: string): string {
  */
 export function person(value: { name: string, email: string, alias?: string | null }): string {
   const name = cleanName(value.name)
-  const own = name ? `${name} <${value.email}>` : value.email
-  return value.alias ? `${value.alias} (${own})` : own
+  const own = name
+    ? `${name} <${value.email}>`
+    : value.email
+  return value.alias
+    ? `${value.alias} (${own})`
+    : own
 }
 
 export function formatDate(value: Date): string {

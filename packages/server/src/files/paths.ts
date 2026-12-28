@@ -30,8 +30,22 @@ export function basename(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
 
-const SENSITIVE_DIRS = ['.claude', '.cursor', '.codex', '.github/workflows', '.husky', '.git', '.vscode']
-const SENSITIVE_FILES = ['agents.md', 'claude.md', 'package.json', '.mcp.json', '.cursorrules']
+const SENSITIVE_DIRS = [
+  '.claude',
+  '.cursor',
+  '.codex',
+  '.github/workflows',
+  '.husky',
+  '.git',
+  '.vscode',
+]
+const SENSITIVE_FILES = [
+  'agents.md',
+  'claude.md',
+  'package.json',
+  '.mcp.json',
+  '.cursorrules',
+]
 
 /** Files that change how a coding agent, an editor, CI or the package manager behaves once written into a project. */
 export function isSensitive(path: string): boolean {
@@ -75,11 +89,18 @@ export function mimeFor(path: string, declared?: string): string {
   if (clean && /^[\w.+-]+\/[\w.+-]+$/.test(clean))
     return clean
   const name = basename(path)
-  const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : ''
+  const extension = name.includes('.')
+    ? name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+    : ''
   return MIME_BY_EXTENSION[extension] ?? 'application/octet-stream'
 }
 
 /** Images a model can look at directly. */
 export function isViewableImage(mime: string): boolean {
-  return ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(mime)
+  return [
+    'image/png',
+    'image/jpeg',
+    'image/gif',
+    'image/webp',
+  ].includes(mime)
 }

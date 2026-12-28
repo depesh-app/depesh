@@ -22,5 +22,8 @@ export async function renamesOf(userIds: string[]): Promise<Map<string, Rename>>
       isNotNull(userSettings.previousName),
       gt(userSettings.nameChangedAt, sql`now() - make_interval(days => ${RENAME_DAYS})`),
     ))
-  return new Map(rows.map(row => [row.userId, { name: row.name!, at: row.at! }]))
+  return new Map(rows.map(row => [
+    row.userId,
+    { name: row.name!, at: row.at! },
+  ]))
 }

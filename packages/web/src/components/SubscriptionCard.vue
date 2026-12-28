@@ -28,7 +28,9 @@ const polls = ref(0)
 const { data: billing, error } = useQuery({
   queryKey: ['billing'],
   queryFn: fetchBilling,
-  refetchInterval: query => justPaid.value && !query.state.data?.covered && polls.value++ < 20 ? 3000 : false,
+  refetchInterval: query => justPaid.value && !query.state.data?.covered && polls.value++ < 20
+    ? 3000
+    : false,
 })
 
 const live = computed(() => {
@@ -63,13 +65,19 @@ const statusLine = computed(() => {
   const sub = billing.value?.subscription
   if (!sub || !live.value)
     return ''
-  const count = sub.seats === 1 ? '1 seat' : `${sub.seats} seats`
-  const plan = sub.interval ? `${INTERVAL_LABELS[sub.interval]}, ${count}` : count
+  const count = sub.seats === 1
+    ? '1 seat'
+    : `${sub.seats} seats`
+  const plan = sub.interval
+    ? `${INTERVAL_LABELS[sub.interval]}, ${count}`
+    : count
   if (sub.status === 'trialing' && sub.trialEnd)
     return `${plan} · trial until ${formatLongDay(sub.trialEnd)}`
   if (sub.cancelAtPeriodEnd && sub.currentPeriodEnd)
     return `${plan} · ends on ${formatLongDay(sub.currentPeriodEnd)}`
-  return sub.currentPeriodEnd ? `${plan} · renews on ${formatLongDay(sub.currentPeriodEnd)}` : plan
+  return sub.currentPeriodEnd
+    ? `${plan} · renews on ${formatLongDay(sub.currentPeriodEnd)}`
+    : plan
 })
 
 // Links from agents and the inbox point at #subscription: the card only exists once the page has loaded.
@@ -81,8 +89,11 @@ onMounted(async () => {
 })
 
 watch(() => billing.value?.covered, (covered) => {
-  if (covered && justPaid.value)
-    void queryClient.invalidateQueries({ queryKey: ['team'] })
+  if (covered && justPaid.value) {
+    void queryClient.invalidateQueries({
+      queryKey: ['team'],
+    })
+  }
 })
 </script>
 

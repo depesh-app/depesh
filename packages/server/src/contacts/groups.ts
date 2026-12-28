@@ -23,7 +23,13 @@ export async function listGroups(userId: string): Promise<Group[]> {
     .orderBy(asc(sql`lower(${contactGroup.name})`))
   if (!groups.length)
     return []
-  const members = await db.select({ groupId: contactGroupMember.groupId, id: user.id, name: user.name, email: user.email, alias: contact.alias })
+  const members = await db.select({
+    groupId: contactGroupMember.groupId,
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    alias: contact.alias,
+  })
     .from(contactGroupMember)
     .innerJoin(contact, and(eq(contact.ownerId, contactGroupMember.ownerId), eq(contact.contactId, contactGroupMember.contactId)))
     .innerJoin(user, eq(user.id, contactGroupMember.contactId))
@@ -40,7 +46,9 @@ export async function groupNamed(userId: string, name: string, exceptGroupId?: s
   const wanted = normalizeName(name)
   const groups = await db.select({ name: contactGroup.name })
     .from(contactGroup)
-    .where(and(eq(contactGroup.ownerId, userId), exceptGroupId ? ne(contactGroup.id, exceptGroupId) : undefined))
+    .where(and(eq(contactGroup.ownerId, userId), exceptGroupId
+      ? ne(contactGroup.id, exceptGroupId)
+      : undefined))
   return groups.find(g => normalizeName(g.name) === wanted)?.name ?? null
 }
 
@@ -94,7 +102,9 @@ async function ownGroup(userId: string, groupId: string): Promise<void> {
 }
 
 export async function createGroup(userId: string, rawName: string): Promise<{ id: string, name: string }> {
-  const [existing] = await db.select({ n: count() }).from(contactGroup).where(eq(contactGroup.ownerId, userId))
+  const [existing] = await db.select({
+    n: count(),
+  }).from(contactGroup).where(eq(contactGroup.ownerId, userId))
   if ((existing?.n ?? 0) >= GROUP_RULES.groups)
     throw new UserError(`You have ${GROUP_RULES.groups} groups, the limit.`, 'group_quota')
   const name = await checkName(userId, rawName)
@@ -118,7 +128,9 @@ export async function deleteGroup(userId: string, groupId: string): Promise<void
 /** Replaces the group's members; each must be one of the user's contacts. */
 export async function setMembers(userId: string, groupId: string, contactIds: string[]): Promise<void> {
   await ownGroup(userId, groupId)
-  const ids = [...new Set(contactIds)]
+  const ids = [
+    ...new Set(contactIds),
+  ]
   if (ids.length > GROUP_RULES.members)
     throw new UserError(`A group holds ${GROUP_RULES.members} contacts at most.`, 'group_too_big')
   const contacts = ids.length

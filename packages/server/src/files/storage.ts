@@ -64,7 +64,10 @@ function s3Storage(config: { endpoint: string, region: string, bucket: string, a
   return {
     async put(key, body) {
       // Multipart upload of a stream of unknown length: the file is never held whole in memory.
-      const upload = new Upload({ client, params: { Bucket: config.bucket, Key: key, Body: body } })
+      const upload = new Upload({
+        client,
+        params: { Bucket: config.bucket, Key: key, Body: body },
+      })
       try {
         await upload.done()
       }
@@ -77,7 +80,9 @@ function s3Storage(config: { endpoint: string, region: string, bucket: string, a
       const result = await client.send(new GetObjectCommand({
         Bucket: config.bucket,
         Key: key,
-        Range: range ? `bytes=${range.start}-${range.end}` : undefined,
+        Range: range
+          ? `bytes=${range.start}-${range.end}`
+          : undefined,
       }))
       return result.Body as Readable
     },

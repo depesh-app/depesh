@@ -40,7 +40,10 @@ export function homeSchema(site: URL): object[] {
 /** The subscription, per person, as the pricing page states it. */
 function offers(site: URL): object[] {
   const url = new URL(routes.pricing, site).href
-  return ([['9', 'P1M'], ['90', 'P1Y']] as const).map(([price, duration]) => ({
+  return ([
+    ['9', 'P1M'],
+    ['90', 'P1Y'],
+  ] as const).map(([price, duration]) => ({
     '@type': 'Offer',
     url,
     price,
@@ -82,14 +85,16 @@ export function pricingSchema(site: URL): object[] {
 
 /** schema.org FAQ, from the same questions and answers the page shows. */
 export function faqSchema(): object[] {
-  return [{
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    'inLanguage': 'en',
-    'mainEntity': t.faq.sections.flatMap(section => section.items).map(item => ({
-      '@type': 'Question',
-      'name': item.q,
-      'acceptedAnswer': { '@type': 'Answer', 'text': item.a },
-    })),
-  }]
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      'inLanguage': 'en',
+      'mainEntity': t.faq.sections.flatMap(section => section.items).map(item => ({
+        '@type': 'Question',
+        'name': item.q,
+        'acceptedAnswer': { '@type': 'Answer', 'text': item.a },
+      })),
+    },
+  ]
 }

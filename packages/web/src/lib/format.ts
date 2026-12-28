@@ -13,12 +13,24 @@ export function formatWhen(iso: string): string {
   const date = new Date(iso)
   if (date.toDateString() === new Date().toDateString())
     return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-  return date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
+  return date.toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() === new Date().getFullYear()
+      ? {}
+      : { year: 'numeric' }),
+  })
 }
 
 /** Day and time: "Nov 23, 2026, 7:04 PM". */
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  return new Date(iso).toLocaleString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
 }
 
 export function formatSize(bytes: number): string {
@@ -29,7 +41,11 @@ export function formatSize(bytes: number): string {
     value /= 1024
     unit++
   }
-  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: unit && value < 10 ? 1 : 0 }).format(value)} ${units[unit]}`
+  return `${new Intl.NumberFormat('en-US', {
+    maximumFractionDigits: unit && value < 10
+      ? 1
+      : 0,
+  }).format(value)} ${units[unit]}`
 }
 
 /** The name in examples ("send this to Alex") until a real one is known: unisex. */

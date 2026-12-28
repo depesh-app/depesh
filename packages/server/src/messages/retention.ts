@@ -42,5 +42,13 @@ export async function purgeExpired(): Promise<{ files: number, uploads: number, 
       used(oauthRefreshToken),
     ))
     .returning({ id: oauthClient.id })
-  return { files, uploads, messages: messages.length, threads: threads.length, requests: requests.length, declines: declines.length, clients: clients.length }
+  return {
+    files,
+    uploads,
+    messages: messages.length,
+    threads: threads.length,
+    requests: requests.length,
+    declines: declines.length,
+    clients: clients.length,
+  }
 }

@@ -37,7 +37,13 @@ describe('renderMessage', () => {
   })
 
   it('drops links that are not http(s) or mailto, keeping their text', () => {
-    for (const href of ['javascript:alert(1)', '/api/contacts', 'ftp://example.com/x', 'data:text/html,x', 'vbscript:x'])
+    for (const href of [
+      'javascript:alert(1)',
+      '/api/contacts',
+      'ftp://example.com/x',
+      'data:text/html,x',
+      'vbscript:x',
+    ])
       expect(render(`[click](${href})`), href).not.toContain('<a')
     expect(render('[click](/api/contacts)')).toBe('<p>click</p>\n')
   })

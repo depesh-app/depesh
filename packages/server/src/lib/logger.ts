@@ -9,12 +9,24 @@ export const logger = pino({
   // Tags every line logged during a request, Better Auth's included, so the log viewer groups a request by its id.
   mixin: () => {
     const c = tryGetContext()
-    return c ? { requestId: c.get('requestId'), userId: c.get('userId') } : {}
+    return c
+      ? {
+          requestId: c.get('requestId'),
+          userId: c.get('userId'),
+        }
+      : {}
   },
   serializers: { err: serializeError, error: serializeError, reason: serializeError },
-  redact: ['req.headers.authorization', 'req.headers.cookie', '*.password', '*.token'],
+  redact: [
+    'req.headers.authorization',
+    'req.headers.cookie',
+    '*.password',
+    '*.token',
+  ],
   // JSON on stdout in production so the log collector can parse it; pretty output only for local dev.
-  transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty' } : undefined,
+  transport: env.NODE_ENV === 'development'
+    ? { target: 'pino-pretty' }
+    : undefined,
 })
 
 declare module 'hono' {

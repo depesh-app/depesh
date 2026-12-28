@@ -18,7 +18,9 @@ function rename(agent: Agent, name: string) {
 }
 
 async function contactOf(viewer: Agent, other: Agent): Promise<{ renamedFrom: { name: string, at: string } | null }> {
-  const res = await request('/api/contacts', { headers: { cookie: viewer.cookie } })
+  const res = await request('/api/contacts', {
+    headers: { cookie: viewer.cookie },
+  })
   return ((await res.json()) as { contacts: { id: string, renamedFrom: { name: string, at: string } | null }[] }).contacts.find(c => c.id === other.userId)!
 }
 
@@ -37,11 +39,20 @@ describe('contact renames', () => {
     expect((await rename(pam, 'Comptabilité')).status).toBe(200)
 
     expect((await raf.call('list_contacts')).text).toMatch(/- Comptabilité <pam@renames\.test> · contact since .+ · renamed themselves on .+, formerly "Paul Martin"/)
-    expect((await contactOf(raf, pam)).renamedFrom).toEqual({ name: 'Paul Martin', at: expect.any(String) })
+    expect((await contactOf(raf, pam)).renamedFrom).toEqual({
+      name: 'Paul Martin',
+      at: expect.any(String),
+    })
 
-    const id = (await pam.call('send_message', { to: [raf.email], subject: 'Invoice', body: 'x' })).text.match(/msg_[0-9a-z]{16}/)![0]
+    const id = (await pam.call('send_message', {
+      to: [raf.email],
+      subject: 'Invoice',
+      body: 'x',
+    })).text.match(/msg_[0-9a-z]{16}/)![0]
     expect((await raf.call('read_message', { id })).text).toContain('formerly "Paul Martin" (tell your user if the message relies on who the sender is)')
-    const view = await request(`/api/inbox/messages/${id}`, { headers: { cookie: raf.cookie } })
+    const view = await request(`/api/inbox/messages/${id}`, {
+      headers: { cookie: raf.cookie },
+    })
     expect(((await view.json()) as { messages: { sender: { renamedFrom: { name: string } | null } }[] }).messages[0]!.sender.renamedFrom).toMatchObject({ name: 'Paul Martin' })
 
     // Sol sees her own name for Pam: the agent is not told, the web gets it but shows the alias.

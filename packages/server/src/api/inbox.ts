@@ -16,7 +16,11 @@ const listQuery = z.object({
 })
 
 const iso = (date: Date) => date.toISOString()
-const isoOrNull = (date: Date | null) => date ? date.toISOString() : null
+function isoOrNull(date: Date | null) {
+  return date
+    ? date.toISOString()
+    : null
+}
 const noStore = { 'Cache-Control': 'no-store' }
 
 function serializeMessage(view: MessageView) {
@@ -30,10 +34,16 @@ function serializeMessage(view: MessageView) {
       name: view.sender.name,
       email: view.sender.email,
       alias: view.sender.alias,
-      renamedFrom: view.sender.renamedFrom && { name: view.sender.renamedFrom.name, at: iso(view.sender.renamedFrom.at) },
+      renamedFrom: view.sender.renamedFrom && {
+        name: view.sender.renamedFrom.name,
+        at: iso(view.sender.renamedFrom.at),
+      },
     },
     recipients: view.recipients.map(({ renamedFrom: _, ...recipient }) => recipient),
-    received: view.received && { readAt: isoOrNull(view.received.readAt), doneAt: isoOrNull(view.received.doneAt) },
+    received: view.received && {
+      readAt: isoOrNull(view.received.readAt),
+      doneAt: isoOrNull(view.received.doneAt),
+    },
     files: view.files.map(file => ({
       id: file.id,
       path: file.path,
@@ -81,7 +91,10 @@ export const inboxRoute = new Hono()
   // Pure read: the page marks the thread read with the POST below once it shows it.
   .get('/messages/:id', async (c) => {
     const view = await getMessage(c.get('userId'), c.req.param('id'), true)
-    return c.json({ id: view.target.id, messages: view.messages.map(serializeMessage) }, 200, noStore)
+    return c.json({
+      id: view.target.id,
+      messages: view.messages.map(serializeMessage),
+    }, 200, noStore)
   })
   .post('/messages/:id/read', sameOrigin, async (c) => {
     await markThreadRead(c.get('userId'), c.req.param('id'))

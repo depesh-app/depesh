@@ -18,7 +18,9 @@ export async function fetchBilling() {
 export type Billing = Awaited<ReturnType<typeof fetchBilling>>
 
 export async function startCheckout(interval: Interval, seats: number) {
-  return json(await billing.checkout.$post({ json: { interval, seats } }))
+  return json(await billing.checkout.$post({
+    json: { interval, seats },
+  }))
 }
 
 export async function openPortal() {

@@ -27,16 +27,26 @@ import { EXAMPLE_NAME, formatDay, formatLongDay } from '@/lib/format'
 import { cancelInvitation, createTeam, deleteTeam, fetchTeam, inviteToTeam, leaveTeam, removeMember, renameTeam } from '@/lib/team'
 
 const queryClient = useQueryClient()
-const { data: team, error: loadError, isPending } = useQuery({ queryKey: ['team'], queryFn: fetchTeam })
+const { data: team, error: loadError, isPending } = useQuery({
+  queryKey: ['team'],
+  queryFn: fetchTeam,
+})
 
 // The team changes who is a contact: the contacts page reloads too.
 function refresh(): void {
-  void queryClient.invalidateQueries({ queryKey: ['team'] })
-  void queryClient.invalidateQueries({ queryKey: ['contacts'] })
+  void queryClient.invalidateQueries({
+    queryKey: ['team'],
+  })
+  void queryClient.invalidateQueries({
+    queryKey: ['contacts'],
+  })
 }
 
 const isOwner = computed(() => team.value?.role === 'owner')
-const { data: billing } = useQuery({ queryKey: ['billing'], queryFn: fetchBilling })
+const { data: billing } = useQuery({
+  queryKey: ['billing'],
+  queryFn: fetchBilling,
+})
 const liveSubscription = computed(() => ['active', 'trialing'].includes(billing.value?.subscription?.status ?? ''))
 const owner = computed(() => team.value?.members.find(m => m.role === 'owner'))
 

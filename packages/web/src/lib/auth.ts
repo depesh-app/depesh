@@ -5,7 +5,10 @@ import { createAuthClient } from 'better-auth/vue'
 // oauthProviderClient forwards the signed OAuth query of the current page (sign-in, consent) to the server.
 export const authClient = createAuthClient({
   baseURL: window.location.origin,
-  plugins: [magicLinkClient(), oauthProviderClient()],
+  plugins: [
+    magicLinkClient(),
+    oauthProviderClient(),
+  ],
 })
 
 export interface SessionUser {

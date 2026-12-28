@@ -20,7 +20,12 @@ import { renamesOf } from '../settings/renames.ts'
 import { teamRecipients } from '../teams/service.ts'
 
 // messagesPerDay: a safety valve, far above any person's use; contacts and oneself are otherwise unlimited.
-export const LIMITS = { subject: 200, body: 20_000, recipients: 50, messagesPerDay: 500 } as const
+export const LIMITS = {
+  subject: 200,
+  body: 20_000,
+  recipients: 50,
+  messagesPerDay: 500,
+} as const
 
 const MESSAGE_TTL = sql`now() + interval '90 days'`
 
@@ -59,14 +64,23 @@ function failSend(problems: string[]): UserError {
  * contact request. Fails as a whole on any name that is not exactly one contact, one group or the team.
  */
 export async function resolveRecipients(sender: Person, entries: string[]): Promise<{ contacts: Person[], strangers: string[], groups: { name: string, members: number, team?: true }[] }> {
-  const contacts = await db.select({ id: user.id, name: user.name, email: user.email, alias: contact.alias })
+  const contacts = await db.select({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    alias: contact.alias,
+  })
     .from(contact)
     .innerJoin(user, eq(user.id, contact.contactId))
     .where(eq(contact.ownerId, sender.id))
 
   const byName = entries.some(entry => !entry.includes('@'))
-  const groups = byName ? await listGroups(sender.id) : []
-  const team = byName ? await teamRecipients(sender.id) : null
+  const groups = byName
+    ? await listGroups(sender.id)
+    : []
+  const team = byName
+    ? await teamRecipients(sender.id)
+    : null
   const usedGroups: { name: string, members: number, team?: true }[] = []
   const problems: string[] = []
   const resolved = new Map<string, Person>()
@@ -75,7 +89,9 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
     const entry = raw.trim()
     if (entry.includes('@')) {
       const email = entry.toLowerCase()
-      const person = email === sender.email.toLowerCase() ? sender : contacts.find(c => c.email.toLowerCase() === email)
+      const person = email === sender.email.toLowerCase()
+        ? sender
+        : contacts.find(c => c.email.toLowerCase() === email)
       if (person)
         resolved.set(person.id, person)
       else if (isEmail(email))
@@ -94,7 +110,10 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
     const isTeam = Boolean(team && normalizeName(team.name) === query)
     if (isTeam) {
       // The owner names the team for everyone, so it may match a member's own group or contact.
-      const clash = [...byAlias, ...byFullName]
+      const clash = [
+        ...byAlias,
+        ...byFullName,
+      ]
       if (group) {
         problems.push(`"${entry}" is both your user's team and their group "${group.name}". Ask the user which one they mean.`)
       }
@@ -112,7 +131,10 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
     }
     if (group) {
       // Group names are refused when they match a contact, but a contact can rename themselves since.
-      const clash = [...byAlias, ...byFullName]
+      const clash = [
+        ...byAlias,
+        ...byFullName,
+      ]
       if (clash.length) {
         problems.push(`"${entry}" is both your user's group "${group.name}" and the contact ${person(clash[0]!)}. Ask the user which one they mean; for the contact, pass their email address.`)
       }
@@ -127,7 +149,12 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
     }
     const byLeadingWords = contacts.filter(c => leading(c.alias) || leading(c.name))
     const byEmailName = contacts.filter(c => c.email.toLowerCase().split('@')[0] === query)
-    const candidates = [byAlias, byFullName, byLeadingWords, byEmailName].find(list => list.length > 0) ?? []
+    const candidates = [
+      byAlias,
+      byFullName,
+      byLeadingWords,
+      byEmailName,
+    ].find(list => list.length > 0) ?? []
     if (candidates.length === 1)
       resolved.set(candidates[0]!.id, candidates[0]!)
     else if (candidates.length > 1)
@@ -137,7 +164,13 @@ export async function resolveRecipients(sender: Person, entries: string[]): Prom
   }
   if (problems.length)
     throw failSend(problems)
-  return { contacts: [...resolved.values()], strangers: [...strangers], groups: usedGroups }
+  return {
+    contacts: [
+      ...resolved.values(),
+    ],
+    strangers: [...strangers],
+    groups: usedGroups,
+  }
 }
 
 interface VisibleMessage {
@@ -148,7 +181,12 @@ interface VisibleMessage {
 }
 
 async function findVisibleMessage(userId: string, id: string): Promise<VisibleMessage | undefined> {
-  const [found] = await db.select({ id: message.id, threadId: message.threadId, senderId: message.senderId, subject: message.subject })
+  const [found] = await db.select({
+    id: message.id,
+    threadId: message.threadId,
+    senderId: message.senderId,
+    subject: message.subject,
+  })
     .from(message)
     .where(and(eq(message.id, id), visibleTo(userId)))
   return found
@@ -161,7 +199,10 @@ export async function requireVisible(userId: string, id: string): Promise<{ from
     throw notFound(id)
   const sender = await getUser(found.senderId)
   const [own] = await db.select({ alias: contact.alias }).from(contact).where(and(eq(contact.ownerId, userId), eq(contact.contactId, found.senderId)))
-  return { fromMe: found.senderId === userId, sender: { ...sender, alias: own?.alias ?? null } }
+  return {
+    fromMe: found.senderId === userId,
+    sender: { ...sender, alias: own?.alias ?? null },
+  }
 }
 
 /** A file handed over by URL, as ChatGPT's file params do. */
@@ -194,7 +235,12 @@ function remotePaths(refs: RemoteFileRef[], taken: Set<string>): string[] {
       path = `attachment-${index + 1}`
     }
     const dot = path.lastIndexOf('.')
-    const [stem, extension] = dot > 0 ? [path.slice(0, dot), path.slice(dot)] : [path, '']
+    const [stem, extension] = dot > 0
+      ? [
+          path.slice(0, dot),
+          path.slice(dot),
+        ]
+      : [path, '']
     for (let n = 2; taken.has(path); n++)
       path = `${stem} (${n})${extension}`
     taken.add(path)
@@ -258,7 +304,9 @@ async function prepareFiles(senderId: string, input: SendInput): Promise<{ stage
     if (total > FILE_LIMITS.messageBytes)
       problems.push(`the files add up to ${formatBytes(total)}, the limit is ${formatBytes(FILE_LIMITS.messageBytes)} per message.`)
     // Uploads already count toward the account's storage since prepare_upload; only staged files are new.
-    const full = added ? await storageProblem(senderId, added) : null
+    const full = added
+      ? await storageProblem(senderId, added)
+      : null
     if (full)
       problems.push(full)
   }
@@ -268,7 +316,13 @@ async function prepareFiles(senderId: string, input: SendInput): Promise<{ stage
   }
   if (problems.length)
     await discardStaged(staged)
-  return { staged: problems.length ? [] : staged, uploads, problems }
+  return {
+    staged: problems.length
+      ? []
+      : staged,
+    uploads,
+    problems,
+  }
 }
 
 export type RecipientState = 'delivered' | 'request_sent'
@@ -321,7 +375,9 @@ async function requireSendAllowed(senderId: string, contacts: Person[], stranger
 
 export async function sendMessage(senderId: string, input: SendInput): Promise<SendResult> {
   const sender = await getUser(senderId)
-  const [sentToday] = await db.select({ count: sql<number>`count(*)`.mapWith(Number) })
+  const [sentToday] = await db.select({
+    count: sql<number>`count(*)`.mapWith(Number),
+  })
     .from(message)
     .where(and(eq(message.senderId, senderId), gt(message.createdAt, sql`now() - interval '1 day'`)))
   if ((sentToday?.count ?? 0) >= LIMITS.messagesPerDay)
@@ -341,8 +397,11 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
     if (!original)
       throw notFound(input.replyTo)
     threadId = original.threadId
-    if (!subject)
-      subject = /^re:/i.test(original.subject) ? original.subject : `Re: ${original.subject}`.slice(0, LIMITS.subject)
+    if (!subject) {
+      subject = /^re:/i.test(original.subject)
+        ? original.subject
+        : `Re: ${original.subject}`.slice(0, LIMITS.subject)
+    }
     if (!to.length) {
       // Replying to my own message goes back to its recipients; otherwise to its sender.
       const defaults = original.senderId === senderId
@@ -364,8 +423,11 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
   const { contacts, strangers, groups } = await resolveRecipients(sender, to)
   await requireSendAllowed(senderId, contacts, strangers, threadId)
   const total = contacts.length + strangers.length
-  if (total > LIMITS.recipients)
-    throw failSend([`${groups.length ? `with ${groups.map(g => `the ${g.team ? 'team' : 'group'} "${g.name}" (${g.members})`).join(' and ')}, ` : ''}that makes ${total} recipients, the limit is ${LIMITS.recipients}.`])
+  if (total > LIMITS.recipients) {
+    throw failSend([`${groups.length
+      ? `with ${groups.map(g => `the ${g.team ? 'team' : 'group'} "${g.name}" (${g.members})`).join(' and ')}, `
+      : ''}that makes ${total} recipients, the limit is ${LIMITS.recipients}.`])
+  }
   const { staged, uploads, problems: fileProblems } = await prepareFiles(senderId, input)
   if (fileProblems.length)
     throw failSend(fileProblems)
@@ -377,8 +439,20 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
     const rows: PgInsertValue<typeof messageRecipient>[] = []
     const result: SentRecipient[] = []
     const deliver = (person: Person) => {
-      rows.push({ messageId: id, recipientId: person.id, recipientEmail: person.email.toLowerCase(), state: 'delivered', deliveredAt: sql`now()` })
-      result.push({ name: person.name, email: person.email, alias: person.alias ?? null, state: 'delivered', existingRequest: false })
+      rows.push({
+        messageId: id,
+        recipientId: person.id,
+        recipientEmail: person.email.toLowerCase(),
+        state: 'delivered',
+        deliveredAt: sql`now()`,
+      })
+      result.push({
+        name: person.name,
+        email: person.email,
+        alias: person.alias ?? null,
+        state: 'delivered',
+        existingRequest: false,
+      })
     }
     contacts.forEach(deliver)
 
@@ -388,12 +462,21 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
       const waiting: { email: string, recipientId: string | null, requestId?: string }[] = []
       for (const email of strangers) {
         const plan = await planStranger(tx, sender, email)
-        if (plan.kind === 'blocked')
+        if (plan.kind === 'blocked') {
           problems.push(plan.problem)
-        else if (plan.kind === 'connected')
+        }
+        else if (plan.kind === 'connected') {
           deliver(plan.person)
-        else
-          waiting.push({ email, recipientId: plan.recipientId, requestId: plan.kind === 'existing' ? plan.requestId : undefined })
+        }
+        else {
+          waiting.push({
+            email,
+            recipientId: plan.recipientId,
+            requestId: plan.kind === 'existing'
+              ? plan.requestId
+              : undefined,
+          })
+        }
       }
       const quota = await checkRequestQuota(tx, sender.id, waiting.filter(w => !w.requestId).length)
       if (quota)
@@ -409,14 +492,33 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
           created.push(request)
           requestId = request.id
         }
-        rows.push({ messageId: id, recipientId: entry.recipientId, recipientEmail: entry.email, state: 'pending_contact', requestId })
-        result.push({ name: '', email: entry.email, alias: null, state: 'request_sent', existingRequest: Boolean(entry.requestId) })
+        rows.push({
+          messageId: id,
+          recipientId: entry.recipientId,
+          recipientEmail: entry.email,
+          state: 'pending_contact',
+          requestId,
+        })
+        result.push({
+          name: '',
+          email: entry.email,
+          alias: null,
+          state: 'request_sent',
+          existingRequest: Boolean(entry.requestId),
+        })
       }
     }
 
     if (!threadId)
       await tx.insert(thread).values({ id: finalThreadId })
-    await tx.insert(message).values({ id, threadId: finalThreadId, senderId, subject, body, expiresAt: MESSAGE_TTL })
+    await tx.insert(message).values({
+      id,
+      threadId: finalThreadId,
+      senderId,
+      subject,
+      body,
+      expiresAt: MESSAGE_TTL,
+    })
     await tx.insert(messageRecipient).values(rows)
     await attachFiles(tx, senderId, id, staged, uploads)
     return result
@@ -426,10 +528,24 @@ export async function sendMessage(senderId: string, input: SendInput): Promise<S
   })
 
   mailRequests(sender, created, subject)
-  const files = [...uploads, ...staged]
-    .map(file => ({ path: file.path, size: file.size, sensitive: isSensitive(file.path) }))
+  const files = [
+    ...uploads,
+    ...staged,
+  ]
+    .map(file => ({
+      path: file.path,
+      size: file.size,
+      sensitive: isSensitive(file.path),
+    }))
     .sort((a, b) => a.path.localeCompare(b.path))
-  return { id, threadId: finalThreadId, subject, recipients, groups, files }
+  return {
+    id,
+    threadId: finalThreadId,
+    subject,
+    recipients,
+    groups,
+    files,
+  }
 }
 
 export interface InboxEntry {
@@ -571,7 +687,9 @@ export async function getMessage(userId: string, id: string, includeThread: bool
   })
     .from(message)
     .innerJoin(user, eq(user.id, message.senderId))
-    .where(and(includeThread ? eq(message.threadId, target.threadId) : eq(message.id, id), visibleTo(userId)))
+    .where(and(includeThread
+      ? eq(message.threadId, target.threadId)
+      : eq(message.id, id), visibleTo(userId)))
     .orderBy(asc(message.createdAt), asc(message.id))
 
   const ids = rows.map(row => row.id)
@@ -589,18 +707,32 @@ export async function getMessage(userId: string, id: string, includeThread: bool
     .where(inArray(messageRecipient.messageId, ids))
 
   // The user's own contact rows for everyone in these messages: since when, the name the user gave them, their note.
-  const people = [...new Set([...rows.map(row => row.senderId), ...recipientRows.map(r => r.recipientId)])]
+  const people = [
+    ...new Set([
+      ...rows.map(row => row.senderId),
+      ...recipientRows.map(r => r.recipientId),
+    ]),
+  ]
     .filter((personId): personId is string => Boolean(personId) && personId !== userId)
   const contactRows = people.length
-    ? await db.select({ id: contact.contactId, since: contact.createdAt, alias: contact.alias, note: contact.note }).from(contact).where(and(eq(contact.ownerId, userId), inArray(contact.contactId, people)))
+    ? await db.select({
+        id: contact.contactId,
+        since: contact.createdAt,
+        alias: contact.alias,
+        note: contact.note,
+      }).from(contact).where(and(eq(contact.ownerId, userId), inArray(contact.contactId, people)))
     : []
   const contactOf = new Map(contactRows.map(row => [row.id, row]))
   const renames = await renamesOf(people)
   const files = await listAttachments(ids)
 
   const [threadCount] = includeThread
-    ? [{ count: rows.length }]
-    : await db.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(message).where(and(eq(message.threadId, target.threadId), visibleTo(userId)))
+    ? [
+        { count: rows.length },
+      ]
+    : await db.select({
+        count: sql<number>`count(*)`.mapWith(Number),
+      }).from(message).where(and(eq(message.threadId, target.threadId), visibleTo(userId)))
 
   const messages = rows.map((row): MessageView => {
     const own = recipientRows.filter(r => r.messageId === row.id)
@@ -612,24 +744,45 @@ export async function getMessage(userId: string, id: string, includeThread: bool
       body: row.body,
       createdAt: row.createdAt,
       fromMe: row.senderId === userId,
-      sender: { name: row.senderName, email: row.senderEmail, alias: contactOf.get(row.senderId)?.alias ?? null, note: contactOf.get(row.senderId)?.note ?? null, contactSince: contactOf.get(row.senderId)?.since ?? null, renamedFrom: renames.get(row.senderId) ?? null },
+      sender: {
+        name: row.senderName,
+        email: row.senderEmail,
+        alias: contactOf.get(row.senderId)?.alias ?? null,
+        note: contactOf.get(row.senderId)?.note ?? null,
+        contactSince: contactOf.get(row.senderId)?.since ?? null,
+        renamedFrom: renames.get(row.senderId) ?? null,
+      },
       // A recipient who has not accepted yet is not a contact: their account name stays theirs.
       recipients: own.map(r => ({
-        name: r.state === 'delivered' ? r.name ?? '' : '',
+        name: r.state === 'delivered'
+          ? r.name ?? ''
+          : '',
         email: r.email,
-        alias: r.recipientId ? contactOf.get(r.recipientId)?.alias ?? null : null,
-        note: r.recipientId ? contactOf.get(r.recipientId)?.note ?? null : null,
+        alias: r.recipientId
+          ? contactOf.get(r.recipientId)?.alias ?? null
+          : null,
+        note: r.recipientId
+          ? contactOf.get(r.recipientId)?.note ?? null
+          : null,
         // A recipient who has not accepted yet shows no name, so no former one either.
-        renamedFrom: r.recipientId && r.state === 'delivered' ? renames.get(r.recipientId) ?? null : null,
+        renamedFrom: r.recipientId && r.state === 'delivered'
+          ? renames.get(r.recipientId) ?? null
+          : null,
         isMe: r.recipientId === userId,
         state: r.state,
       })),
-      received: mine ? { readAt: mine.readAt, doneAt: mine.doneAt } : null,
+      received: mine
+        ? { readAt: mine.readAt, doneAt: mine.doneAt }
+        : null,
       files: files.filter(file => file.messageId === row.id),
     }
   })
 
-  return { target: messages.find(m => m.id === id)!, messages, threadSize: threadCount?.count ?? 1 }
+  return {
+    target: messages.find(m => m.id === id)!,
+    messages,
+    threadSize: threadCount?.count ?? 1,
+  }
 }
 
 export async function markRead(userId: string, ids: string[]): Promise<void> {
