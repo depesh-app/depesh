@@ -24,7 +24,9 @@ onMounted(async () => {
 const { data: invite, error: loadError, isPending } = useQuery({
   queryKey: ['invite', token],
   queryFn: async () => {
-    const res = await api.api.invites[':token'].$get({ param: { token } })
+    const res = await api.api.invites[':token'].$get({
+      param: { token },
+    })
     if (!res.ok)
       throw new Error(await errorOf(res))
     return res.json()
@@ -35,7 +37,9 @@ const sender = computed(() => {
   const from = invite.value?.from
   if (!from)
     return ''
-  return from.name ? `${from.name} (${from.email})` : from.email
+  return from.name
+    ? `${from.name} (${from.email})`
+    : from.email
 })
 
 // A request by email can only be accepted from the mailbox it was sent to.
@@ -45,22 +49,34 @@ const wrongAccount = computed(() => Boolean(
 
 const respond = useMutation({
   mutationFn: async (accept: boolean) => {
-    const param = { param: { token } }
-    const res = accept ? await api.api.invites[':token'].accept.$post(param) : await api.api.invites[':token'].decline.$post(param)
+    const param = {
+      param: { token },
+    }
+    const res = accept
+      ? await api.api.invites[':token'].accept.$post(param)
+      : await api.api.invites[':token'].decline.$post(param)
     if (!res.ok)
       throw new Error(await errorOf(res))
-    return { accept, ...(await res.json()) }
+    return {
+      accept,
+      ...(await res.json()),
+    }
   },
   onSuccess: (result) => {
     outcome.value = result.accept ? 'accepted' : 'declined'
     track(result.accept ? 'invite-accept' : 'invite-decline')
-    delivered.value = 'delivered' in result ? result.delivered : 0
+    delivered.value = 'delivered' in result
+      ? result.delivered
+      : 0
     hasAgent.value = 'hasAgent' in result && result.hasAgent === true
   },
 })
 
 async function signInToAccept(): Promise<void> {
-  await router.push({ name: 'sign-in', query: { redirect: route.fullPath } })
+  await router.push({
+    name: 'sign-in',
+    query: { redirect: route.fullPath },
+  })
 }
 
 async function switchAccount(): Promise<void> {

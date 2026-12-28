@@ -9,11 +9,15 @@ export async function fetchTeam() {
 export type TeamView = NonNullable<Awaited<ReturnType<typeof fetchTeam>>>
 
 export async function createTeam(name: string) {
-  return json(await team.$post({ json: { name } }))
+  return json(await team.$post({
+    json: { name },
+  }))
 }
 
 export async function renameTeam(name: string) {
-  return json(await team.$patch({ json: { name } }))
+  return json(await team.$patch({
+    json: { name },
+  }))
 }
 
 export async function deleteTeam() {
@@ -25,23 +29,35 @@ export async function leaveTeam() {
 }
 
 export async function removeMember(id: string) {
-  return json(await team.members[':id'].$delete({ param: { id } }))
+  return json(await team.members[':id'].$delete({
+    param: { id },
+  }))
 }
 
 export async function inviteToTeam(email: string) {
-  return json(await team.invitations.$post({ json: { email } }))
+  return json(await team.invitations.$post({
+    json: { email },
+  }))
 }
 
 export async function cancelInvitation(id: string) {
-  return json(await team.invitations[':id'].$delete({ param: { id } }))
+  return json(await team.invitations[':id'].$delete({
+    param: { id },
+  }))
 }
 
 export async function fetchInvitation(id: string) {
-  return json(await team.invitations[':id'].$get({ param: { id } }))
+  return json(await team.invitations[':id'].$get({
+    param: { id },
+  }))
 }
 
 export async function answerInvitation(id: string, accept: boolean) {
   const invitation = team.invitations[':id']
-  const param = { param: { id } }
-  return accept ? json(await invitation.accept.$post(param)) : json(await invitation.decline.$post(param))
+  const param = {
+    param: { id },
+  }
+  return accept
+    ? json(await invitation.accept.$post(param))
+    : json(await invitation.decline.$post(param))
 }

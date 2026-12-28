@@ -20,7 +20,9 @@ function rename(owner: Agent, contactId: string, alias: string | null) {
 }
 
 async function contactsOf(agent: Agent) {
-  const res = await request('/api/contacts', { headers: { cookie: agent.cookie } })
+  const res = await request('/api/contacts', {
+    headers: { cookie: agent.cookie },
+  })
   return (await res.json() as { contacts: { id: string, alias: string | null, name: string }[] }).contacts
 }
 
@@ -39,12 +41,20 @@ describe('names the user gives contacts', () => {
     // Only the owner sees it.
     expect((await contactsOf(paulMartin)).find(c => c.id === olga.userId)?.alias).toBeNull()
 
-    const sent = await olga.call('send_message', { to: ['paul compta'], subject: 'Invoice', body: 'x' })
+    const sent = await olga.call('send_message', {
+      to: ['paul compta'],
+      subject: 'Invoice',
+      body: 'x',
+    })
     expect(sent.text).toContain('Paul compta (Paul Martin <pmartin@alias.test>): delivered')
   })
 
   it('keeps a shared first name ambiguous, showing both names of each candidate', async () => {
-    const result = await olga.call('send_message', { to: ['Paul'], subject: 'x', body: 'x' })
+    const result = await olga.call('send_message', {
+      to: ['Paul'],
+      subject: 'x',
+      body: 'x',
+    })
     expect(result.isError).toBe(true)
     expect(result.text).toContain('Paul compta (Paul Martin <pmartin@alias.test>)')
     expect(result.text).toContain('Paul Durand <pdurand@alias.test>')
@@ -60,7 +70,11 @@ describe('names the user gives contacts', () => {
 
   it('shows the given name to the agent and in mails, and keeps it when the contact renames themselves', async () => {
     await db.update(user).set({ name: 'Support depesh' }).where(eq(user.id, paulMartin.userId))
-    const id = (await paulMartin.call('send_message', { to: [olga.email], subject: 'Hello', body: 'x' })).text.match(/msg_[0-9a-z]{16}/)![0]
+    const id = (await paulMartin.call('send_message', {
+      to: [olga.email],
+      subject: 'Hello',
+      body: 'x',
+    })).text.match(/msg_[0-9a-z]{16}/)![0]
 
     expect((await olga.call('list_inbox')).text).toContain('from Paul compta (Support depesh <pmartin@alias.test>)')
     expect((await olga.call('list_contacts')).text).toContain('- Paul compta (Support depesh <pmartin@alias.test>)')

@@ -11,7 +11,16 @@ let ben: Agent
 let cid: Agent
 
 function api(cookie: string | null, method: string, path: string, origin = BASE) {
-  return request(`/api/inbox${path}`, { method, headers: { origin, ...(cookie ? { cookie } : {}) }, redirect: 'manual' })
+  return request(`/api/inbox${path}`, {
+    method,
+    headers: {
+      origin,
+      ...(cookie
+        ? { cookie }
+        : {}),
+    },
+    redirect: 'manual',
+  })
 }
 
 async function ok(res: Response | Promise<Response>): Promise<any> {
@@ -39,7 +48,11 @@ describe('web inbox api', () => {
   it('needs a session, and refuses mutations from another site', async () => {
     expect((await api(null, 'GET', '')).status).toBe(401)
     expect((await api(null, 'GET', '/overview')).status).toBe(401)
-    const id = await send(ann, { to: [ben.email], subject: 'Cross-site', body: 'x' })
+    const id = await send(ann, {
+      to: [ben.email],
+      subject: 'Cross-site',
+      body: 'x',
+    })
     expect((await api(ben.cookie, 'POST', `/messages/${id}/done`, 'https://evil.example')).status).toBe(403)
     expect((await api(ben.cookie, 'POST', `/messages/${id}/read`, 'https://evil.example')).status).toBe(403)
     await ok(api(ben.cookie, 'POST', `/messages/${id}/done`))
@@ -47,19 +60,56 @@ describe('web inbox api', () => {
 
   it('tells the home page whether an agent is connected and messages arrived', async () => {
     const cookie = await signIn('newcomer@inbox.test')
-    expect(await ok(api(cookie, 'GET', '/overview'))).toEqual({ open: 0, unread: 0, total: 0, hasAgent: false, requests: 0 })
-    await send(ann, { to: ['newcomer@inbox.test'], subject: 'Waiting', body: 'x' })
+    expect(await ok(api(cookie, 'GET', '/overview'))).toEqual({
+      open: 0,
+      unread: 0,
+      total: 0,
+      hasAgent: false,
+      requests: 0,
+    })
+    await send(ann, {
+      to: ['newcomer@inbox.test'],
+      subject: 'Waiting',
+      body: 'x',
+    })
     expect(await ok(api(cookie, 'GET', '/overview'))).toMatchObject({ total: 0, hasAgent: false, requests: 1 })
     expect(await ok(api(cid.cookie, 'GET', '/overview'))).toMatchObject({ hasAgent: true })
   })
 
   it('lists received messages newest first, with the name the user gave the sender', async () => {
-    const first = await send(ann, { to: [ben.email], subject: 'First', body: 'x', files: [{ path: 'a.txt', content: 'a' }] })
-    const second = await send(ann, { to: [ben.email], subject: 'Second', body: 'x' })
+    const first = await send(ann, {
+      to: [ben.email],
+      subject: 'First',
+      body: 'x',
+      files: [
+        { path: 'a.txt', content: 'a' },
+      ],
+    })
+    const second = await send(ann, {
+      to: [ben.email],
+      subject: 'Second',
+      body: 'x',
+    })
     const list = await ok(api(ben.cookie, 'GET', ''))
     expect(list.entries.slice(0, 2)).toEqual([
-      { id: second, subject: 'Second', deliveredAt: expect.any(String), read: false, done: false, sender: { name: 'Ann Lee', email: ann.email, alias: 'Ann from work' }, files: 0 },
-      { id: first, subject: 'First', deliveredAt: expect.any(String), read: false, done: false, sender: { name: 'Ann Lee', email: ann.email, alias: 'Ann from work' }, files: 1 },
+      {
+        id: second,
+        subject: 'Second',
+        deliveredAt: expect.any(String),
+        read: false,
+        done: false,
+        sender: { name: 'Ann Lee', email: ann.email, alias: 'Ann from work' },
+        files: 0,
+      },
+      {
+        id: first,
+        subject: 'First',
+        deliveredAt: expect.any(String),
+        read: false,
+        done: false,
+        sender: { name: 'Ann Lee', email: ann.email, alias: 'Ann from work' },
+        files: 1,
+      },
     ])
     expect(list).toMatchObject({ hasMore: false, open: 2, unread: 2 })
     expect((await ok(api(ben.cookie, 'GET', '?status=done'))).entries.map((e: { subject: string }) => e.subject)).toEqual(['Cross-site'])
@@ -70,8 +120,13 @@ describe('web inbox api', () => {
 
   it('pages with the last id as cursor, even when delivery times are equal', async () => {
     const ids = []
-    for (const subject of ['P1', 'P2', 'P3', 'P4', 'P5'])
-      ids.push(await send(ann, { to: [cid.email], subject, body: 'x' }))
+    for (const subject of ['P1', 'P2', 'P3', 'P4', 'P5']) {
+      ids.push(await send(ann, {
+        to: [cid.email],
+        subject,
+        body: 'x',
+      }))
+    }
     await db.update(messageRecipient).set({ deliveredAt: sql`'2026-11-23 10:00:00.123456+00'` }).where(eq(messageRecipient.recipientId, cid.userId))
 
     const seen: string[] = []
@@ -88,13 +143,27 @@ describe('web inbox api', () => {
   })
 
   it('shows the thread without marking it read, then marks the whole thread read on request', async () => {
-    const question = await send(ann, { to: [ben.email], subject: 'Question', body: '**Hi** Ben' })
+    const question = await send(ann, {
+      to: [ben.email],
+      subject: 'Question',
+      body: '**Hi** Ben',
+    })
     const reply = await send(ben, { reply_to: question, body: 'Answer' })
-    const followUp = await send(ann, { reply_to: reply, body: 'Thanks', files: [{ path: 'AGENTS.md', content: 'x' }] })
+    const followUp = await send(ann, {
+      reply_to: reply,
+      body: 'Thanks',
+      files: [
+        { path: 'AGENTS.md', content: 'x' },
+      ],
+    })
 
     const view = await ok(api(ben.cookie, 'GET', `/messages/${followUp}`))
     expect(view.id).toBe(followUp)
-    expect(view.messages.map((m: { id: string, fromMe: boolean }) => [m.id, m.fromMe])).toEqual([[question, false], [reply, true], [followUp, false]])
+    expect(view.messages.map((m: { id: string, fromMe: boolean }) => [m.id, m.fromMe])).toEqual([
+      [question, false],
+      [reply, true],
+      [followUp, false],
+    ])
     expect(view.messages[0]).toMatchObject({
       subject: 'Question',
       body: '**Hi** Ben',
@@ -102,7 +171,16 @@ describe('web inbox api', () => {
       received: { readAt: null, doneAt: null },
     })
     expect(view.messages[1].received).toBeNull()
-    expect(view.messages[2].files).toEqual([{ id: expect.stringMatching(/^att_/), path: 'AGENTS.md', size: 1, sensitive: true, expired: false, viewable: false }])
+    expect(view.messages[2].files).toEqual([
+      {
+        id: expect.stringMatching(/^att_/),
+        path: 'AGENTS.md',
+        size: 1,
+        sensitive: true,
+        expired: false,
+        viewable: false,
+      },
+    ])
     expect((await ok(api(ben.cookie, 'GET', '?status=unread'))).entries.map((e: { id: string }) => e.id)).toContain(question)
 
     await ok(api(ben.cookie, 'POST', `/messages/${followUp}/read`))
@@ -113,7 +191,11 @@ describe('web inbox api', () => {
   })
 
   it('marks done and reopens, only for received messages', async () => {
-    const id = await send(ann, { to: [ben.email], subject: 'To handle', body: 'x' })
+    const id = await send(ann, {
+      to: [ben.email],
+      subject: 'To handle',
+      body: 'x',
+    })
     await ok(api(ben.cookie, 'POST', `/messages/${id}/done`))
     expect((await ok(api(ben.cookie, 'GET', '?status=done'))).entries.map((e: { id: string }) => e.id)).toContain(id)
     await ok(api(ben.cookie, 'POST', `/messages/${id}/reopen`))
@@ -126,16 +208,29 @@ describe('web inbox api', () => {
   })
 
   it('hides messages from anyone who did not send or receive them', async () => {
-    const id = await send(ann, { to: [ben.email], subject: 'Private', body: 'x' })
+    const id = await send(ann, {
+      to: [ben.email],
+      subject: 'Private',
+      body: 'x',
+    })
     for (const path of [`/messages/${id}`, `/messages/${id}/read`, `/messages/${id}/done`]) {
-      const res = await api(cid.cookie, path === `/messages/${id}` ? 'GET' : 'POST', path)
+      const res = await api(cid.cookie, path === `/messages/${id}`
+        ? 'GET'
+        : 'POST', path)
       expect(res.status).toBe(409)
       expect(await res.json()).toMatchObject({ code: 'message_not_found' })
     }
   })
 
   it('redirects a file to a fresh download URL, for participants only', async () => {
-    const id = await send(ann, { to: [ben.email], subject: 'With a file', body: 'x', files: [{ path: 'notes.txt', content: 'hello' }] })
+    const id = await send(ann, {
+      to: [ben.email],
+      subject: 'With a file',
+      body: 'x',
+      files: [
+        { path: 'notes.txt', content: 'hello' },
+      ],
+    })
     const [file] = (await ok(api(ben.cookie, 'GET', `/messages/${id}`))).messages[0].files
 
     const redirect = await api(ben.cookie, 'GET', `/files/${file.id}`)

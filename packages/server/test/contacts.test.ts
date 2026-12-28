@@ -26,12 +26,17 @@ function tokenOf(mail: { text: string }): string {
 }
 
 async function messageCount(): Promise<number> {
-  const [row] = await db.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(message)
+  const [row] = await db.select({
+    count: sql<number>`count(*)`.mapWith(Number),
+  }).from(message)
   return row!.count
 }
 
 function answerInvite(token: string, action: 'accept' | 'decline', headers: Record<string, string> = {}) {
-  return request(`/api/invites/${token}/${action}`, { method: 'POST', headers: { origin: BASE, ...headers } })
+  return request(`/api/invites/${token}/${action}`, {
+    method: 'POST',
+    headers: { origin: BASE, ...headers },
+  })
 }
 
 beforeAll(async () => {
@@ -41,7 +46,11 @@ beforeAll(async () => {
 describe('sending to a non-contact', () => {
   it('sends a contact request by mail, holds the message, and delivers it on acceptance', async () => {
     const ben = await connectAgent('ben@contacts.test', 'Ben Hale')
-    const sent = await ana.call('send_message', { to: ['ben@contacts.test'], subject: 'Quote for the roof', body: 'BODY ONLY FOR CONTACTS' })
+    const sent = await ana.call('send_message', {
+      to: ['ben@contacts.test'],
+      subject: 'Quote for the roof',
+      body: 'BODY ONLY FOR CONTACTS',
+    })
     expect(sent.isError, sent.text).toBe(false)
     expect(sent.text).toContain('ben@contacts.test: request_sent')
     // The sender does not learn the name of someone who is not a contact.
@@ -65,7 +74,11 @@ describe('sending to a non-contact', () => {
     expect((await ana.call('read_message', { id: first })).text).toContain('To: ben@contacts.test (waiting for a contact request)')
 
     // A second message joins the pending request: no new mail.
-    const second = await ana.call('send_message', { to: ['ben@contacts.test'], subject: 'Photos', body: 'x' })
+    const second = await ana.call('send_message', {
+      to: ['ben@contacts.test'],
+      subject: 'Photos',
+      body: 'x',
+    })
     expect(second.text).toContain('already pending')
     expect(mailsTo('ben@contacts.test')).toHaveLength(1)
     expect((await ana.call('list_contacts')).text).toMatch(/- ben@contacts\.test · sent .* · 2 messages waiting/)
@@ -82,12 +95,20 @@ describe('sending to a non-contact', () => {
     expect((await ben.call('list_contacts')).text).toContain('- Ana Silva <ana@contacts.test> · contact since')
 
     // Contacts now: by name, delivered at once.
-    expect((await ana.call('send_message', { to: ['Ben'], subject: 'Thanks', body: 'x' })).text).toContain('Ben Hale <ben@contacts.test>: delivered')
+    expect((await ana.call('send_message', {
+      to: ['Ben'],
+      subject: 'Thanks',
+      body: 'x',
+    })).text).toContain('Ben Hale <ben@contacts.test>: delivered')
   })
 
   it('discards the waiting messages on decline and blocks new requests for 30 days', async () => {
     const cleo = await connectAgent('cleo@contacts.test', 'Cleo')
-    const sent = await ana.call('send_message', { to: ['cleo@contacts.test'], subject: 'Hi Cleo', body: 'x' })
+    const sent = await ana.call('send_message', {
+      to: ['cleo@contacts.test'],
+      subject: 'Hi Cleo',
+      body: 'x',
+    })
     const messageId = idOf(sent.text, 'msg')
     const requestId = idOf((await cleo.call('list_contacts')).text, 'req')
 
@@ -97,7 +118,11 @@ describe('sending to a non-contact', () => {
     expect((await cleo.call('respond_to_request', { request_id: requestId, accept: true })).isError).toBe(true)
 
     const before = await messageCount()
-    const again = await ana.call('send_message', { to: ['cleo@contacts.test'], subject: 'Again', body: 'x' })
+    const again = await ana.call('send_message', {
+      to: ['cleo@contacts.test'],
+      subject: 'Again',
+      body: 'x',
+    })
     expect(again.isError).toBe(true)
     expect(again.text).toContain('a contact request to cleo@contacts.test cannot be sent right now')
     expect(await messageCount()).toBe(before)
@@ -106,7 +131,11 @@ describe('sending to a non-contact', () => {
   })
 
   it('invites someone without an account, who joins and accepts on the web', async () => {
-    const sent = await ana.call('send_message', { to: ['dan@contacts.test'], subject: 'Welcome', body: 'Hello Dan' })
+    const sent = await ana.call('send_message', {
+      to: ['dan@contacts.test'],
+      subject: 'Welcome',
+      body: 'Hello Dan',
+    })
     // Same answer as for an address with an account.
     expect(sent.text).toContain('dan@contacts.test: request_sent (not a contact yet: a contact request was mailed to them')
     const token = tokenOf(mailsTo('dan@contacts.test')[0]!)
@@ -129,7 +158,9 @@ describe('sending to a non-contact', () => {
     expect((await answerInvite(token, 'accept', { cookie: dan.cookie, origin: 'https://evil.example' })).status).toBe(403)
     const accepted = await answerInvite(token, 'accept', { cookie: dan.cookie })
     expect(await accepted.json()).toEqual({ ok: true, delivered: 1, hasAgent: true })
-    expect((await dan.call('read_message', { id: idOf(sent.text, 'msg') })).text).toContain('Hello Dan')
+    expect((await dan.call('read_message', {
+      id: idOf(sent.text, 'msg'),
+    })).text).toContain('Hello Dan')
 
     const answered = await answerInvite(token, 'accept', { cookie: dan.cookie })
     expect(answered.status).toBe(409)
@@ -138,7 +169,11 @@ describe('sending to a non-contact', () => {
 
   it('only lets the addressed mailbox accept a request by email, and anyone with the link decline it', async () => {
     const eli = await connectAgent('eli@contacts.test', 'Eli')
-    await ana.call('send_message', { to: ['fred@contacts.test'], subject: 'For Fred', body: 'x' })
+    await ana.call('send_message', {
+      to: ['fred@contacts.test'],
+      subject: 'For Fred',
+      body: 'x',
+    })
     const token = tokenOf(mailsTo('fred@contacts.test')[0]!)
 
     const wrong = await answerInvite(token, 'accept', { cookie: eli.cookie })
@@ -151,7 +186,11 @@ describe('sending to a non-contact', () => {
 
   it('defangs links in the sender\'s name and subject before mailing them', async () => {
     const lou = await connectAgent('lou@contacts.test', 'PayPal Security www.evil.example')
-    await lou.call('send_message', { to: ['mia@contacts.test'], subject: 'Account locked, go to https://evil.example/login (see package.json)', body: 'x' })
+    await lou.call('send_message', {
+      to: ['mia@contacts.test'],
+      subject: 'Account locked, go to https://evil.example/login (see package.json)',
+      body: 'x',
+    })
     const [mail] = mailsTo('mia@contacts.test')
     expect(mail!.subject).toBe('PayPal Security www[.]evil[.]example sent you a message on depesh')
     expect(mail!.text).toContain('PayPal Security www[.]evil[.]example (lou@contacts.test)')
@@ -165,7 +204,11 @@ describe('sending to a non-contact', () => {
     expect((await gil.call('invite_contact', { email: 'ana@contacts.test' })).text).toContain('A contact request was mailed to ana@contacts.test')
     expect((await gil.call('invite_contact', { email: 'ana@contacts.test' })).text).toContain('already pending')
 
-    const sent = await ana.call('send_message', { to: ['gil@contacts.test'], subject: 'Both ways', body: 'x' })
+    const sent = await ana.call('send_message', {
+      to: ['gil@contacts.test'],
+      subject: 'Both ways',
+      body: 'x',
+    })
     expect(sent.text).toContain('Gil <gil@contacts.test>: delivered')
     const [gilRequest] = await db.select({ status: contactRequest.status }).from(contactRequest).where(and(eq(contactRequest.fromId, gil.userId), eq(contactRequest.toEmail, 'ana@contacts.test')))
     expect(gilRequest!.status).toBe('accepted')
@@ -210,21 +253,41 @@ describe('limits and expiry', () => {
     expect((await jay.call('send_message', { to: batch, subject: 'Batch', body: 'x' })).isError).toBe(false)
 
     const before = await messageCount()
-    const over = await jay.call('send_message', { to: ['extra1@contacts.test', 'extra2@contacts.test'], subject: 'Over', body: 'x' })
+    const over = await jay.call('send_message', {
+      to: ['extra1@contacts.test', 'extra2@contacts.test'],
+      subject: 'Over',
+      body: 'x',
+    })
     expect(over.isError).toBe(true)
     expect(over.text).toContain('19 of the 20 requests allowed without an answer per 24 hours are used')
     expect(await messageCount()).toBe(before)
     expect(mailsTo('extra1@contacts.test')).toHaveLength(0)
 
     // Joining a pending request costs nothing, nor do invitation links, which send no mail.
-    expect((await jay.call('send_message', { to: ['stranger0@contacts.test'], subject: 'Again', body: 'x' })).isError).toBe(false)
+    expect((await jay.call('send_message', {
+      to: ['stranger0@contacts.test'],
+      subject: 'Again',
+      body: 'x',
+    })).isError).toBe(false)
     expect((await jay.call('invite_contact', {})).isError).toBe(false)
 
     // At 20 nothing more goes out; an accepted request frees its spot.
-    expect((await jay.call('send_message', { to: ['extra1@contacts.test'], subject: 'Last', body: 'x' })).isError).toBe(false)
-    expect((await jay.call('send_message', { to: ['extra2@contacts.test'], subject: 'Over', body: 'x' })).isError).toBe(true)
+    expect((await jay.call('send_message', {
+      to: ['extra1@contacts.test'],
+      subject: 'Last',
+      body: 'x',
+    })).isError).toBe(false)
+    expect((await jay.call('send_message', {
+      to: ['extra2@contacts.test'],
+      subject: 'Over',
+      body: 'x',
+    })).isError).toBe(true)
     await db.update(contactRequest).set({ status: 'accepted' }).where(eq(contactRequest.toEmail, 'stranger1@contacts.test'))
-    expect((await jay.call('send_message', { to: ['extra2@contacts.test'], subject: 'Freed', body: 'x' })).isError).toBe(false)
+    expect((await jay.call('send_message', {
+      to: ['extra2@contacts.test'],
+      subject: 'Freed',
+      body: 'x',
+    })).isError).toBe(false)
   })
 
   it('caps invitation links waiting to be used at 20', async () => {
@@ -239,7 +302,11 @@ describe('limits and expiry', () => {
   })
 
   it('expires pending requests and lets the sender ask again', async () => {
-    await ana.call('send_message', { to: ['kim@contacts.test'], subject: 'First try', body: 'x' })
+    await ana.call('send_message', {
+      to: ['kim@contacts.test'],
+      subject: 'First try',
+      body: 'x',
+    })
     await db.update(contactRequest).set({ expiresAt: sql`now() - interval '1 second'` }).where(eq(contactRequest.toEmail, 'kim@contacts.test'))
     const token = tokenOf(mailsTo('kim@contacts.test')[0]!)
     expect((await request(`/api/invites/${token}`).then(res => res.json()) as { status: string }).status).toBe('expired')
@@ -248,7 +315,11 @@ describe('limits and expiry', () => {
     const [expired] = await db.select({ status: contactRequest.status }).from(contactRequest).where(eq(contactRequest.toEmail, 'kim@contacts.test'))
     expect(expired!.status).toBe('expired')
 
-    const again = await ana.call('send_message', { to: ['kim@contacts.test'], subject: 'Second try', body: 'x' })
+    const again = await ana.call('send_message', {
+      to: ['kim@contacts.test'],
+      subject: 'Second try',
+      body: 'x',
+    })
     expect(again.text).toContain('kim@contacts.test: request_sent')
     expect(mailsTo('kim@contacts.test')).toHaveLength(2)
   })

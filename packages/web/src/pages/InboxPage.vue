@@ -29,18 +29,31 @@ const router = useRouter()
 // In the URL, so going back from a message returns to the same tab.
 const status = computed<InboxStatus>({
   get: () => STATUSES.find(s => s === route.query.status) ?? 'open',
-  set: value => void router.replace({ query: value === 'open' ? {} : { status: value } }),
+  set: value => void router.replace({
+    query: value === 'open'
+      ? {}
+      : { status: value },
+  }),
 })
 
-const { data: overview } = useQuery({ queryKey: ['inbox', 'overview'], queryFn: fetchOverview, refetchInterval: 60_000 })
+const { data: overview } = useQuery({
+  queryKey: ['inbox', 'overview'],
+  queryFn: fetchOverview,
+  refetchInterval: 60_000,
+})
 // Reading and replying stay free: the banner only says what a subscription adds.
-const { data: billing } = useQuery({ queryKey: ['billing'], queryFn: fetchBilling })
+const { data: billing } = useQuery({
+  queryKey: ['billing'],
+  queryFn: fetchBilling,
+})
 
 const inbox = useInfiniteQuery({
   queryKey: computed(() => ['inbox', 'list', status.value]),
   queryFn: ({ pageParam }) => fetchInbox(status.value, pageParam),
   initialPageParam: undefined as string | undefined,
-  getNextPageParam: last => last.hasMore ? last.entries.at(-1)?.id : undefined,
+  getNextPageParam: last => last.hasMore
+    ? last.entries.at(-1)?.id
+    : undefined,
   refetchInterval: 60_000,
 })
 

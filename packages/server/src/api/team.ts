@@ -18,14 +18,20 @@ import {
 } from '../teams/service.ts'
 import { requireUser, sameOrigin } from './session.ts'
 
-const nameBody = z.object({ name: z.string() })
-const inviteBody = z.object({ email: z.string().trim().min(1) })
+const nameBody = z.object({
+  name: z.string(),
+})
+const inviteBody = z.object({
+  email: z.string().trim().min(1),
+})
 
 const iso = (date: Date) => date.toISOString()
 
 const nameValidator = validator('json', (value, c) => {
   const parsed = nameBody.safeParse(value)
-  return parsed.success ? parsed.data : c.json({ error: 'Invalid team name.' }, 400)
+  return parsed.success
+    ? parsed.data
+    : c.json({ error: 'Invalid team name.' }, 400)
 })
 
 // Teams are managed here only, on the web: never through MCP tools, so a message cannot get an agent to change who
@@ -37,8 +43,15 @@ export const teamRoute = new Hono()
     return c.json({
       team: team && {
         ...team,
-        members: team.members.map(m => ({ ...m, since: iso(m.since) })),
-        invitations: team.invitations.map(i => ({ ...i, createdAt: iso(i.createdAt), expiresAt: iso(i.expiresAt) })),
+        members: team.members.map(m => ({
+          ...m,
+          since: iso(m.since),
+        })),
+        invitations: team.invitations.map(i => ({
+          ...i,
+          createdAt: iso(i.createdAt),
+          expiresAt: iso(i.expiresAt),
+        })),
       },
     }, 200, { 'Cache-Control': 'no-store' })
   })
@@ -63,11 +76,16 @@ export const teamRoute = new Hono()
   })
   .post('/invitations', sameOrigin, validator('json', (value, c) => {
     const parsed = inviteBody.safeParse(value)
-    return parsed.success ? parsed.data : c.json({ error: 'Enter an email address.' }, 400)
+    return parsed.success
+      ? parsed.data
+      : c.json({ error: 'Enter an email address.' }, 400)
   }), async (c) => {
     await requireFreeSeat(c.get('userId'))
     const sent = await inviteToTeam(c.req.raw.headers, c.get('userId'), c.req.valid('json').email)
-    return c.json({ email: sent.email, expiresAt: iso(sent.expiresAt) }, 200)
+    return c.json({
+      email: sent.email,
+      expiresAt: iso(sent.expiresAt),
+    }, 200)
   })
   .delete('/invitations/:id', sameOrigin, async (c) => {
     await cancelInvitation(c.req.raw.headers, c.get('userId'), c.req.param('id'))
@@ -76,7 +94,10 @@ export const teamRoute = new Hono()
   // The invitee's side: only the account the invitation was mailed to can see it.
   .get('/invitations/:id', async (c) => {
     const view = await getInvitation(c.get('userId'), c.req.param('id'))
-    return c.json({ ...view, expiresAt: iso(view.expiresAt) }, 200, { 'Cache-Control': 'no-store' })
+    return c.json({
+      ...view,
+      expiresAt: iso(view.expiresAt),
+    }, 200, { 'Cache-Control': 'no-store' })
   })
   .post('/invitations/:id/accept', sameOrigin, async (c) => {
     const team = await acceptInvitation(c.req.raw.headers, c.get('userId'), c.req.param('id'))

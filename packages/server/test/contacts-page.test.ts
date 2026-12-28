@@ -22,10 +22,16 @@ function api(agent: Agent | null, method: string, path: string, body?: unknown, 
     method,
     headers: {
       origin,
-      ...(agent ? { cookie: agent.cookie } : {}),
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(agent
+        ? { cookie: agent.cookie }
+        : {}),
+      ...(body === undefined
+        ? {}
+        : { 'content-type': 'application/json' }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined
+      ? undefined
+      : JSON.stringify(body),
   })
 }
 
@@ -53,9 +59,16 @@ describe('contacts page api', () => {
   })
 
   it('shows a received request and accepts it from the web', async () => {
-    await rita.call('send_message', { to: [sam.email], subject: 'Hello Sam', body: 'x' })
+    await rita.call('send_message', {
+      to: [sam.email],
+      subject: 'Hello Sam',
+      body: 'x',
+    })
     const [received] = (await book(sam)).received
-    expect(received).toMatchObject({ from: { email: rita.email }, subjects: ['Hello Sam'] })
+    expect(received).toMatchObject({
+      from: { email: rita.email },
+      subjects: ['Hello Sam'],
+    })
 
     expect(await ok(api(sam, 'POST', `/requests/${received!.id}/accept`))).toEqual({ ok: true, delivered: 1 })
     expect((await book(sam)).contacts.map(c => c.email)).toEqual([rita.email])
@@ -67,7 +80,11 @@ describe('contacts page api', () => {
     expect(await ok(api(rita, 'POST', '/invites', { email: 'tom@page.test' }))).toEqual({ outcome: 'already_pending', email: 'tom@page.test' })
     expect(await ok(api(rita, 'POST', '/invites', { email: sam.email }))).toEqual({ outcome: 'already_contact', email: sam.email })
 
-    const toTom = await rita.call('send_message', { to: ['tom@page.test'], subject: 'For Tom', body: 'x' })
+    const toTom = await rita.call('send_message', {
+      to: ['tom@page.test'],
+      subject: 'For Tom',
+      body: 'x',
+    })
     expect(toTom.isError, toTom.text).toBe(false)
     const [sent] = (await book(rita)).sent
     expect(sent).toMatchObject({ email: 'tom@page.test', waiting: 1 })
@@ -92,14 +109,24 @@ describe('contacts page api', () => {
     await ok(api(rita, 'DELETE', `/people/${samId}`))
     expect((await book(rita)).contacts).toEqual([])
     expect((await book(sam)).contacts).toEqual([])
-    expect((await rita.call('send_message', { to: ['Sam'], subject: 'x', body: 'x' })).text).toContain('no contact named "Sam"')
-    expect((await rita.call('send_message', { to: [sam.email], subject: 'Again?', body: 'x' })).text).toContain('request_sent')
+    expect((await rita.call('send_message', {
+      to: ['Sam'],
+      subject: 'x',
+      body: 'x',
+    })).text).toContain('no contact named "Sam"')
+    expect((await rita.call('send_message', {
+      to: [sam.email],
+      subject: 'Again?',
+      body: 'x',
+    })).text).toContain('request_sent')
   })
 })
 
 describe('blocking', () => {
   it('declines what is pending, then answers like a declined request', async () => {
-    const ritaId = (await book(sam)).received[0]!.from.email === rita.email ? rita.userId : ''
+    const ritaId = (await book(sam)).received[0]!.from.email === rita.email
+      ? rita.userId
+      : ''
     expect(ritaId).toBe(rita.userId)
 
     await ok(api(sam, 'POST', `/people/${rita.userId}/block`))
@@ -107,24 +134,38 @@ describe('blocking', () => {
     expect(samBook.received).toEqual([])
     expect(samBook.blocked.map(b => b.email)).toEqual([rita.email])
 
-    const again = await rita.call('send_message', { to: [sam.email], subject: 'Please', body: 'x' })
+    const again = await rita.call('send_message', {
+      to: [sam.email],
+      subject: 'Please',
+      body: 'x',
+    })
     expect(again.text).toContain(`a contact request to ${sam.email} cannot be sent right now`)
     expect((await rita.call('invite_contact', { email: sam.email })).isError).toBe(true)
 
-    const fromSam = await sam.call('send_message', { to: [rita.email], subject: 'Hi', body: 'x' })
+    const fromSam = await sam.call('send_message', {
+      to: [rita.email],
+      subject: 'Hi',
+      body: 'x',
+    })
     expect(fromSam.text).toContain(`you blocked ${rita.email}`)
   })
 
   it('refuses a blocked person\'s acceptance of the blocker\'s link, and lifts the block when the blocker accepts theirs', async () => {
     const samLink = (await ok(api(sam, 'POST', '/links')) as { url: string }).url
     const samToken = samLink.split('/invite/')[1]!
-    const refused = await request(`/api/invites/${samToken}/accept`, { method: 'POST', headers: { origin: BASE, cookie: rita.cookie } })
+    const refused = await request(`/api/invites/${samToken}/accept`, {
+      method: 'POST',
+      headers: { origin: BASE, cookie: rita.cookie },
+    })
     expect(refused.status).toBe(409)
     expect(await refused.json()).toEqual({ error: 'This invitation is no longer valid.', code: 'invite_invalid' })
 
     const ritaLink = (await ok(api(rita, 'POST', '/links')) as { url: string }).url
     const ritaToken = ritaLink.split('/invite/')[1]!
-    await ok(request(`/api/invites/${ritaToken}/accept`, { method: 'POST', headers: { origin: BASE, cookie: sam.cookie } }))
+    await ok(request(`/api/invites/${ritaToken}/accept`, {
+      method: 'POST',
+      headers: { origin: BASE, cookie: sam.cookie },
+    }))
     const samBook = await book(sam)
     expect(samBook.blocked).toEqual([])
     expect(samBook.contacts.map(c => c.email)).toEqual([rita.email])
@@ -132,12 +173,18 @@ describe('blocking', () => {
 
   it('blocks the sender of a received request, and unblocks', async () => {
     const uma = await connectAgent('uma@page.test', 'Uma')
-    await uma.call('send_message', { to: [sam.email], subject: 'Spam', body: 'x' })
+    await uma.call('send_message', {
+      to: [sam.email],
+      subject: 'Spam',
+      body: 'x',
+    })
     const request_ = (await book(sam)).received.find(r => r.from.email === uma.email)!
     await ok(api(sam, 'POST', `/requests/${request_.id}/block`))
     expect((await book(sam)).blocked.map(b => b.email)).toEqual([uma.email])
 
-    await ok(api(sam, 'DELETE', '/blocks', { email: uma.email.toUpperCase() }))
+    await ok(api(sam, 'DELETE', '/blocks', {
+      email: uma.email.toUpperCase(),
+    }))
     expect((await book(sam)).blocked).toEqual([])
     expect((await api(sam, 'DELETE', '/blocks', { email: uma.email })).status).toBe(409)
   })

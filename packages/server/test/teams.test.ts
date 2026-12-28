@@ -16,8 +16,16 @@ let eve: Agent
 function api(agent: Agent, method: string, path: string, body?: unknown, origin = BASE) {
   return request(`/api/team${path}`, {
     method,
-    headers: { origin, cookie: agent.cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      origin,
+      cookie: agent.cookie,
+      ...(body === undefined
+        ? {}
+        : { 'content-type': 'application/json' }),
+    },
+    body: body === undefined
+      ? undefined
+      : JSON.stringify(body),
   })
 }
 
@@ -35,7 +43,9 @@ async function code(res: Response | Promise<Response>): Promise<string> {
 
 /** Invites the agent's address and returns the invitation id from the mail it got. */
 async function invite(from: Agent, to: Agent): Promise<string> {
-  await ok(api(from, 'POST', '/invitations', { email: to.email.toUpperCase() }))
+  await ok(api(from, 'POST', '/invitations', {
+    email: to.email.toUpperCase(),
+  }))
   const link = sentMails.findLast(mail => mail.to === to.email)?.text.match(/\/team\/invite\/(\S+)/)
   expect(link).toBeTruthy()
   return link![1]!
@@ -83,10 +93,16 @@ describe('teams', () => {
     expect(await code(api(owner, 'POST', '/invitations', { email: 'nope' }))).toBe('not_an_email')
 
     const view = await ok(api(owner, 'GET', ''))
-    expect(view.team.invitations).toEqual([expect.objectContaining({ id, email: ben.email })])
+    expect(view.team.invitations).toEqual([
+      expect.objectContaining({ id, email: ben.email }),
+    ])
     expect(await code(api(cyd, 'GET', `/invitations/${id}`))).toBe('team_invitation_other_address')
     expect(await code(api(cyd, 'POST', `/invitations/${id}/accept`))).toBe('team_invitation_other_address')
-    expect(await ok(api(ben, 'GET', `/invitations/${id}`))).toMatchObject({ team: 'Acme studio', inviter: { name: 'Olga', email: owner.email }, currentTeam: null })
+    expect(await ok(api(ben, 'GET', `/invitations/${id}`))).toMatchObject({
+      team: 'Acme studio',
+      inviter: { name: 'Olga', email: owner.email },
+      currentTeam: null,
+    })
 
     const joined = await ok(api(ben, 'POST', `/invitations/${id}/accept`))
     expect(joined).toMatchObject({ name: 'Acme studio', role: 'member' })
@@ -115,21 +131,35 @@ describe('teams', () => {
     expect((await contactRows(ben)).map(c => c.contactId).sort()).toEqual([owner.userId, cyd.userId].sort())
     expect((await contactRows(dee)).map(c => c.contactId).sort()).toEqual([owner.userId, cyd.userId].sort())
 
-    const listed = await request('/api/contacts', { headers: { cookie: owner.cookie } }).then(r => r.json()) as { contacts: { email: string, fromTeam: boolean }[] }
-    expect(listed.contacts.map(c => [c.email, c.fromTeam])).toEqual([[ben.email, true], [cyd.email, false], [dee.email, true]])
+    const listed = await request('/api/contacts', {
+      headers: { cookie: owner.cookie },
+    }).then(r => r.json()) as { contacts: { email: string, fromTeam: boolean }[] }
+    expect(listed.contacts.map(c => [c.email, c.fromTeam])).toEqual([
+      [ben.email, true],
+      [cyd.email, false],
+      [dee.email, true],
+    ])
   })
 
   it('lets agents write to the team by its exact name', async () => {
     const contacts = await ben.call('list_contacts')
     expect(contacts.text).toContain('Your user\'s team: "Acme studio"')
-    const sent = await ben.call('send_message', { to: ['acme STUDIO'], subject: 'Hello team', body: 'Hi all' })
+    const sent = await ben.call('send_message', {
+      to: ['acme STUDIO'],
+      subject: 'Hello team',
+      body: 'Hi all',
+    })
     expect(sent.isError, sent.text).toBe(false)
     expect(sent.text).toContain('Sent to your user\'s team "Acme studio" (2 members)')
     expect(sent.text).toContain(owner.email)
     expect(sent.text).toContain(cyd.email)
     expect(sent.text).not.toContain(dee.email)
     // Leading words never match a team.
-    expect((await ben.call('send_message', { to: ['Acme'], subject: 'x', body: 'x' })).isError).toBe(true)
+    expect((await ben.call('send_message', {
+      to: ['Acme'],
+      subject: 'x',
+      body: 'x',
+    })).isError).toBe(true)
   })
 
   it('refuses a group named like the team, and reports a clash with a contact\'s name', async () => {
@@ -140,7 +170,11 @@ describe('teams', () => {
     })
     expect(await code(group)).toBe('group_name_taken')
     await db.update(contact).set({ alias: 'Acme studio' }).where(and(eq(contact.ownerId, cyd.userId), eq(contact.contactId, dee.userId)))
-    const sent = await cyd.call('send_message', { to: ['Acme studio'], subject: 'x', body: 'x' })
+    const sent = await cyd.call('send_message', {
+      to: ['Acme studio'],
+      subject: 'x',
+      body: 'x',
+    })
     expect(sent.isError).toBe(true)
     expect(sent.text).toContain('is both your user\'s team and the contact')
     await db.update(contact).set({ alias: null }).where(and(eq(contact.ownerId, cyd.userId), eq(contact.contactId, dee.userId)))

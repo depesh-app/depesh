@@ -5,7 +5,9 @@
  */
 export function play(root: HTMLElement): () => void {
   let stopped = false
-  const steps = [...root.querySelectorAll<HTMLElement>('[data-step]')]
+  const steps = [
+    ...root.querySelectorAll<HTMLElement>('[data-step]'),
+  ]
     .sort((a, b) => Number(a.dataset.step) - Number(b.dataset.step))
   if (!document.documentElement.classList.contains('motion')) {
     steps.forEach(show)

@@ -45,14 +45,23 @@ export function validateName(raw: string): string {
 }
 
 // Digits and signs that stand in for letters ("d3pesh", "depe$h").
-const LOOKALIKE_LETTERS: Record<string, string> = { '3': 'e', '5': 's', '$': 's', '€': 'e', '0': 'o', '1': 'l' }
+const LOOKALIKE_LETTERS: Record<string, string> = {
+  '3': 'e',
+  '5': 's',
+  '$': 's',
+  '€': 'e',
+  '0': 'o',
+  '1': 'l',
+}
 
 /**
  * Whether a name spells "depesh" once case, accents, spacing, punctuation and look-alike digits are ignored, so that
  * no one can pass for depesh itself ("Support depesh", "D.E.P.E.S.H", "dépesh", "d3pesh").
  */
 export function namesDepesh(name: string): boolean {
-  const letters = [...name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()]
+  const letters = [
+    ...name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(),
+  ]
     .map(char => LOOKALIKE_LETTERS[char] ?? char)
     .join('')
     .replace(/[^a-z]/g, '')
@@ -87,7 +96,10 @@ async function rename(userId: string, name: string): Promise<void> {
       : { previousName: previous, nameChangedAt: sql`now()` }
     await tx.insert(userSettings)
       .values({ userId, ...changes })
-      .onConflictDoUpdate({ target: userSettings.userId, set: { ...changes, updatedAt: sql`now()` } })
+      .onConflictDoUpdate({
+        target: userSettings.userId,
+        set: { ...changes, updatedAt: sql`now()` },
+      })
   })
 }
 
@@ -102,7 +114,10 @@ export async function updateSettings(userId: string, changes: { name?: string, e
 async function setEmailNotifications(userId: string, enabled: boolean): Promise<void> {
   await db.insert(userSettings)
     .values({ userId, emailNotifications: enabled })
-    .onConflictDoUpdate({ target: userSettings.userId, set: { emailNotifications: enabled, updatedAt: sql`now()` } })
+    .onConflictDoUpdate({
+      target: userSettings.userId,
+      set: { emailNotifications: enabled, updatedAt: sql`now()` },
+    })
 }
 
 /** The page a person opens from a mail to turn notifications off; it asks before doing it. */

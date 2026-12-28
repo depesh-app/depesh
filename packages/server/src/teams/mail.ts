@@ -33,7 +33,9 @@ export async function sendTeamInvitationMail({ id, email, team, inviter, expires
     kind: 'team-invitation',
     to: email,
     ...teamInvitationMail({
-      who: name ? `${name} (${inviter.email})` : inviter.email,
+      who: name
+        ? `${name} (${inviter.email})`
+        : inviter.email,
       shortName: name || inviter.email,
       team: defang(cleanLine(team)),
       url: teamInvitationUrl(id),

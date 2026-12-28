@@ -29,14 +29,28 @@ onMounted(async () => {
 
 const initial = computed(() => (user.value?.name || user.value?.email || '?').charAt(0).toUpperCase())
 
-const { data: overview } = useQuery({ queryKey: ['inbox', 'overview'], queryFn: fetchOverview, refetchInterval: 60_000 })
+const { data: overview } = useQuery({
+  queryKey: ['inbox', 'overview'],
+  queryFn: fetchOverview,
+  refetchInterval: 60_000,
+})
 const unread = computed(() => overview.value?.unread ?? 0)
 
 // The daily pages stay in the bar; setup and account pages live in the menu. The inbox link also covers its messages.
 const links = [
   // On phones the inbox takes its short name, so the bar fits next to the avatar.
-  { name: 'inbox', label: 'Inbox', short: 'Inbox', pages: ['inbox', 'message'] },
-  { name: 'contacts', label: 'Contacts', short: 'Contacts', pages: ['contacts'] },
+  {
+    name: 'inbox',
+    label: 'Inbox',
+    short: 'Inbox',
+    pages: ['inbox', 'message'],
+  },
+  {
+    name: 'contacts',
+    label: 'Contacts',
+    short: 'Contacts',
+    pages: ['contacts'],
+  },
 ] as const
 
 const isActive = (pages: readonly string[]) => pages.includes(String(route.name))

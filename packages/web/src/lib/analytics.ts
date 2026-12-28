@@ -42,7 +42,9 @@ function send(name?: string, data?: EventData): void {
     url: pattern(route),
     title: String(route.name ?? ''),
     // Internal referrers would carry our own addresses; the tracker leaves them as paths.
-    referrer: base.referrer && !base.referrer.startsWith('/') ? base.referrer : '',
+    referrer: base.referrer && !base.referrer.startsWith('/')
+      ? base.referrer
+      : '',
     ...(name && { name, data }),
   }))
 }

@@ -15,7 +15,9 @@ function patch(owner: Agent, contactId: string, body: unknown, origin = BASE) {
 }
 
 async function contactsOf(agent: Agent): Promise<{ id: string, alias: string | null, note: string | null }[]> {
-  const res = await request('/api/contacts', { headers: { cookie: agent.cookie } })
+  const res = await request('/api/contacts', {
+    headers: { cookie: agent.cookie },
+  })
   return ((await res.json()) as { contacts: { id: string, alias: string | null, note: string | null }[] }).contacts
 }
 
@@ -38,7 +40,9 @@ describe('contact notes', () => {
   })
 
   it('refuse notes that are too long, other people\'s contacts and other sites', async () => {
-    const long = await patch(ivo, jan.userId, { note: 'x'.repeat(501) })
+    const long = await patch(ivo, jan.userId, {
+      note: 'x'.repeat(501),
+    })
     expect(long.status).toBe(409)
     expect(await long.json()).toMatchObject({ code: 'note_too_long' })
     expect((await patch(jan, kim.userId, { note: 'x' })).status).toBe(409)
@@ -54,9 +58,17 @@ describe('contact notes', () => {
 
   it('show in read_message outside the message blocks, for senders and recipients but never the user', async () => {
     await patch(ivo, kim.userId, { note: 'Prefers short messages' })
-    const sent = await jan.call('send_message', { to: [ivo.email], subject: 'Invoice', body: 'Here it is' })
+    const sent = await jan.call('send_message', {
+      to: [ivo.email],
+      subject: 'Invoice',
+      body: 'Here it is',
+    })
     const id = sent.text.match(/msg_[0-9a-z]{16}/)![0]
-    const reply = await ivo.call('send_message', { to: [jan.email, kim.email], reply_to: id, body: 'Thanks' })
+    const reply = await ivo.call('send_message', {
+      to: [jan.email, kim.email],
+      reply_to: id,
+      body: 'Thanks',
+    })
     const replyId = reply.text.match(/msg_[0-9a-z]{16}/)![0]
 
     const read = (await ivo.call('read_message', { id: replyId, include_thread: true })).text

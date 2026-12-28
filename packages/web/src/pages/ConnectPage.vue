@@ -29,9 +29,21 @@ const isCopied = (value: string) => copied.value && copiedText.value === value
 // Where Claude lists connectors; Pro and free accounts are redirected to their own page.
 const CLAUDE_CONNECTORS = 'https://claude.ai/customize/connectors'
 
-const APPS = ['claude', 'chatgpt', 'claude-code', 'codex', 'cursor'] as const
+const APPS = [
+  'claude',
+  'chatgpt',
+  'claude-code',
+  'codex',
+  'cursor',
+] as const
 type App = (typeof APPS)[number]
-const APP_NAMES: Record<App, string> = { 'claude': 'Claude', 'chatgpt': 'ChatGPT', 'claude-code': 'Claude Code', 'codex': 'Codex', 'cursor': 'Cursor' }
+const APP_NAMES: Record<App, string> = {
+  'claude': 'Claude',
+  'chatgpt': 'ChatGPT',
+  'claude-code': 'Claude Code',
+  'codex': 'Codex',
+  'cursor': 'Cursor',
+}
 // Remembered on this device: coming back, people see their app's steps.
 const app = useLocalStorage<App>('depesh.connect.app', 'claude')
 watch(app, to => track('onboarding-app', { app: to }))
@@ -45,7 +57,10 @@ function copyConnector(value: string): void {
 const commands: Record<App, { text: string, commands: string[], note?: string }> = {
   'claude': { text: '', commands: [] },
   'chatgpt': { text: 'On Business and Enterprise plans, add a custom MCP connector in ChatGPT\'s settings and paste the URL.', commands: [] },
-  'claude-code': { text: 'Run this, then type /mcp in Claude Code to sign in.', commands: [`claude mcp add --transport http depesh ${connectorUrl}`] },
+  'claude-code': {
+    text: 'Run this, then type /mcp in Claude Code to sign in.',
+    commands: [`claude mcp add --transport http depesh ${connectorUrl}`],
+  },
   'codex': {
     text: 'Run these two commands; the second one signs you in.',
     commands: [`codex mcp add depesh --url ${connectorUrl}`, 'codex mcp login depesh'],
@@ -53,7 +68,13 @@ const commands: Record<App, { text: string, commands: string[], note?: string }>
   },
   'cursor': {
     text: 'Add this to ~/.cursor/mcp.json, then click Connect next to depesh in Cursor\'s MCP settings.',
-    commands: [JSON.stringify({ mcpServers: { depesh: { url: connectorUrl } } })],
+    commands: [
+      JSON.stringify({
+        mcpServers: {
+          depesh: { url: connectorUrl },
+        },
+      }),
+    ],
     note: `Before uploading a file, Cursor asks you to confirm sending it to ${host}.`,
   },
 }
@@ -66,7 +87,9 @@ const name = ref('')
 onMounted(async () => {
   needsName.value = !(await currentUser())?.name
 })
-const saveName = useMutation({ mutationFn: () => saveSettings({ name: name.value }) })
+const saveName = useMutation({
+  mutationFn: () => saveSettings({ name: name.value }),
+})
 const nameDone = computed(() => saveName.isSuccess.value)
 
 // Steps 3 to 5 check themselves: the page asks every 3 s while one is pending (vue-query pauses in hidden tabs).
@@ -75,15 +98,24 @@ const overview = useQuery({
   queryFn: fetchOverview,
   refetchInterval: (query) => {
     const data = query.state.data
-    return data?.hasAgent && data.total > 0 ? false : 3000
+    return data?.hasAgent && data.total > 0
+      ? false
+      : 3000
   },
 })
 const connected = computed(() => overview.data.value?.hasAgent === true)
 const arrived = computed(() => (overview.data.value?.total ?? 0) > 0)
-const agents = useQuery({ queryKey: ['agents'], queryFn: fetchAgents, enabled: connected })
+const agents = useQuery({
+  queryKey: ['agents'],
+  queryFn: fetchAgents,
+  enabled: connected,
+})
 const agentName = computed(() => agents.data.value?.agents[0]?.name || 'Your agent')
 
-const contacts = useQuery({ queryKey: ['contacts'], queryFn: fetchContacts })
+const contacts = useQuery({
+  queryKey: ['contacts'],
+  queryFn: fetchContacts,
+})
 const reached = computed(() => {
   const book = contacts.data.value
   return Boolean(book && (book.contacts.length || book.sent.length || book.links.length))
@@ -93,7 +125,9 @@ const invite = useMutation({
   mutationFn: inviteByEmail,
   onSuccess: () => {
     email.value = ''
-    void queryClient.invalidateQueries({ queryKey: ['contacts'] })
+    void queryClient.invalidateQueries({
+      queryKey: ['contacts'],
+    })
   },
 })
 

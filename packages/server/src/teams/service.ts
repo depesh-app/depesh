@@ -62,7 +62,14 @@ export async function teamOf(userId: string): Promise<Team | null> {
     .from(member)
     .innerJoin(organization, eq(organization.id, member.organizationId))
     .where(eq(member.userId, userId))
-  return row ? { ...row, role: row.role === 'owner' ? 'owner' : 'member' } : null
+  return row
+    ? {
+        ...row,
+        role: row.role === 'owner'
+          ? 'owner'
+          : 'member',
+      }
+    : null
 }
 
 async function requireTeam(userId: string): Promise<Team> {
@@ -76,20 +83,36 @@ export async function getTeam(userId: string): Promise<TeamView | null> {
   const team = await teamOf(userId)
   if (!team)
     return null
-  const members = await db.select({ id: user.id, name: user.name, email: user.email, role: member.role, since: member.createdAt })
+  const members = await db.select({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: member.role,
+    since: member.createdAt,
+  })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
     .where(eq(member.organizationId, team.id))
     .orderBy(asc(sql`${member.role} <> 'owner'`), asc(sql`lower(${user.name})`), asc(user.email))
   const invitations = team.role === 'owner'
-    ? await db.select({ id: invitation.id, email: invitation.email, createdAt: invitation.createdAt, expiresAt: invitation.expiresAt })
+    ? await db.select({
+        id: invitation.id,
+        email: invitation.email,
+        createdAt: invitation.createdAt,
+        expiresAt: invitation.expiresAt,
+      })
         .from(invitation)
         .where(and(eq(invitation.organizationId, team.id), eq(invitation.status, 'pending'), gt(invitation.expiresAt, sql`now()`)))
         .orderBy(asc(invitation.createdAt))
     : []
   return {
     ...team,
-    members: members.map(m => ({ ...m, role: m.role === 'owner' ? 'owner' as const : 'member' as const })),
+    members: members.map(m => ({
+      ...m,
+      role: m.role === 'owner'
+        ? 'owner' as const
+        : 'member' as const,
+    })),
     invitations,
   }
 }
@@ -111,20 +134,34 @@ export async function createTeam(headers: Headers, userId: string, rawName: stri
   if (await teamOf(userId))
     throw new UserError(...PLUGIN_ERRORS.YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS!)
   // The slug is the plugin's, unique and unused here: the name may be shared by several teams.
-  const created = await plugin(() => auth.api.createOrganization({ headers, body: { name, slug: newId('team') } }))
+  const created = await plugin(() => auth.api.createOrganization({
+    headers,
+    body: {
+      name,
+      slug: newId('team'),
+    },
+  }))
   return { id: created!.id, name, role: 'owner' }
 }
 
 export async function renameTeam(headers: Headers, userId: string, rawName: string): Promise<Team> {
   const team = await requireTeam(userId)
   const name = checkName(rawName)
-  await plugin(() => auth.api.updateOrganization({ headers, body: { organizationId: team.id, data: { name } } }))
+  await plugin(() => auth.api.updateOrganization({
+    headers,
+    body: {
+      organizationId: team.id,
+      data: { name },
+    },
+  }))
   return { ...team, name }
 }
 
 /** Invitations sent in the last 24 hours that were not accepted, by anyone in the inviter's account. */
 async function unansweredInvitationsToday(inviterId: string): Promise<number> {
-  const [row] = await db.select({ n: count() })
+  const [row] = await db.select({
+    n: count(),
+  })
     .from(invitation)
     .where(and(eq(invitation.inviterId, inviterId), ne(invitation.status, 'accepted'), gt(invitation.createdAt, sql`now() - interval '1 day'`)))
   return row?.n ?? 0
@@ -140,8 +177,14 @@ export async function inviteToTeam(headers: Headers, userId: string, rawEmail: s
     throw new UserError(`${rawEmail.trim()} is not a valid email address.`, 'not_an_email')
   if (await unansweredInvitationsToday(userId) >= TEAM_RULES.invitationsPerDay)
     throw new UserError(`You sent ${TEAM_RULES.invitationsPerDay} invitations nobody accepted in the last 24 hours, the limit. Try again later.`, 'team_invitation_daily_quota')
-  const created = await plugin(() => auth.api.createInvitation({ headers, body: { organizationId: team.id, email, role: 'member' } }))
-  return { email, expiresAt: new Date(created.expiresAt) }
+  const created = await plugin(() => auth.api.createInvitation({
+    headers,
+    body: { organizationId: team.id, email, role: 'member' },
+  }))
+  return {
+    email,
+    expiresAt: new Date(created.expiresAt),
+  }
 }
 
 export async function cancelInvitation(headers: Headers, userId: string, invitationId: string): Promise<void> {
@@ -149,7 +192,10 @@ export async function cancelInvitation(headers: Headers, userId: string, invitat
   const [found] = await db.select({ id: invitation.id }).from(invitation).where(and(eq(invitation.id, invitationId), eq(invitation.organizationId, team.id), eq(invitation.status, 'pending')))
   if (!found)
     throw new UserError(...PLUGIN_ERRORS.INVITATION_NOT_FOUND!)
-  await plugin(() => auth.api.cancelInvitation({ headers, body: { invitationId } }))
+  await plugin(() => auth.api.cancelInvitation({
+    headers,
+    body: { invitationId },
+  }))
 }
 
 export interface InvitationView {
@@ -163,7 +209,13 @@ export interface InvitationView {
 /** A pending invitation addressed to the signed-in user; never says who else it was for. */
 export async function getInvitation(userId: string, invitationId: string): Promise<InvitationView> {
   const me = await getUser(userId)
-  const [row] = await db.select({ email: invitation.email, team: organization.name, expiresAt: invitation.expiresAt, inviterName: user.name, inviterEmail: user.email })
+  const [row] = await db.select({
+    email: invitation.email,
+    team: organization.name,
+    expiresAt: invitation.expiresAt,
+    inviterName: user.name,
+    inviterEmail: user.email,
+  })
     .from(invitation)
     .innerJoin(organization, eq(organization.id, invitation.organizationId))
     .innerJoin(user, eq(user.id, invitation.inviterId))
@@ -173,7 +225,12 @@ export async function getInvitation(userId: string, invitationId: string): Promi
   if (row.email.toLowerCase() !== me.email.toLowerCase())
     throw new UserError(...PLUGIN_ERRORS.YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION!)
   const current = await teamOf(userId)
-  return { team: row.team, inviter: { name: row.inviterName, email: row.inviterEmail }, expiresAt: row.expiresAt, currentTeam: current?.name ?? null }
+  return {
+    team: row.team,
+    inviter: { name: row.inviterName, email: row.inviterEmail },
+    expiresAt: row.expiresAt,
+    currentTeam: current?.name ?? null,
+  }
 }
 
 /**
@@ -204,7 +261,10 @@ export async function acceptInvitation(headers: Headers, userId: string, invitat
   const view = await getInvitation(userId, invitationId)
   if (view.currentTeam)
     throw new UserError(`You are already in the team "${view.currentTeam}". Leave it first.`, 'team_already_in_one')
-  const accepted = await plugin(() => auth.api.acceptInvitation({ headers, body: { invitationId } }))
+  const accepted = await plugin(() => auth.api.acceptInvitation({
+    headers,
+    body: { invitationId },
+  }))
   const teamId = accepted!.member.organizationId
   const me = await getUser(userId)
   await db.transaction(tx => connectTeammates(tx, teamId, me))
@@ -213,7 +273,10 @@ export async function acceptInvitation(headers: Headers, userId: string, invitat
 
 export async function declineInvitation(headers: Headers, userId: string, invitationId: string): Promise<void> {
   await getInvitation(userId, invitationId)
-  await plugin(() => auth.api.rejectInvitation({ headers, body: { invitationId } }))
+  await plugin(() => auth.api.rejectInvitation({
+    headers,
+    body: { invitationId },
+  }))
 }
 
 export async function removeMember(headers: Headers, userId: string, memberUserId: string): Promise<void> {
@@ -228,13 +291,19 @@ export async function removeMember(headers: Headers, userId: string, memberUserI
     .where(and(eq(member.organizationId, team.id), eq(member.userId, memberUserId)))
   if (!found)
     throw new UserError(...PLUGIN_ERRORS.MEMBER_NOT_FOUND!)
-  await plugin(() => auth.api.removeMember({ headers, body: { organizationId: team.id, memberIdOrEmail: found.email } }))
+  await plugin(() => auth.api.removeMember({
+    headers,
+    body: { organizationId: team.id, memberIdOrEmail: found.email },
+  }))
   await db.transaction(tx => dropTeammates(tx, team.id, memberUserId))
 }
 
 export async function leaveTeam(headers: Headers, userId: string): Promise<void> {
   const team = await requireTeam(userId)
-  await plugin(() => auth.api.leaveOrganization({ headers, body: { organizationId: team.id } }))
+  await plugin(() => auth.api.leaveOrganization({
+    headers,
+    body: { organizationId: team.id },
+  }))
   await db.transaction(tx => dropTeammates(tx, team.id, userId))
 }
 
@@ -243,7 +312,10 @@ export async function deleteTeam(headers: Headers, userId: string): Promise<void
   const team = await requireTeam(userId)
   if (team.role !== 'owner')
     throw new UserError(...PLUGIN_ERRORS.YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION!)
-  await plugin(() => auth.api.deleteOrganization({ headers, body: { organizationId: team.id } }))
+  await plugin(() => auth.api.deleteOrganization({
+    headers,
+    body: { organizationId: team.id },
+  }))
 }
 
 /** Teams this user owns, deleted with their account: a team never stays without its owner. */
@@ -260,7 +332,12 @@ export async function teamRecipients(userId: string): Promise<{ name: string, me
   const team = await teamOf(userId)
   if (!team)
     return null
-  const members = await db.select({ id: user.id, name: user.name, email: user.email, alias: contact.alias })
+  const members = await db.select({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    alias: contact.alias,
+  })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
     .innerJoin(contact, and(eq(contact.ownerId, userId), eq(contact.contactId, member.userId)))

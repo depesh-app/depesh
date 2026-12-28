@@ -49,7 +49,10 @@ export async function registerClient(): Promise<string> {
 
 export function pkce(): { verifier: string, challenge: string } {
   const verifier = randomBytes(32).toString('base64url')
-  return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') }
+  return {
+    verifier,
+    challenge: createHash('sha256').update(verifier).digest('base64url'),
+  }
 }
 
 export function authorizeQuery(clientId: string, challenge: string): URLSearchParams {
@@ -74,14 +77,21 @@ export async function mcpCall(token: string, method: string, params: Record<stri
       'authorization': `Bearer ${token}`,
       'mcp-protocol-version': '2025-06-18',
     },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params,
+    }),
   })
 }
 
 export async function jsonRpcResult(res: Response): Promise<any> {
   const body = await res.text()
   // Streamable HTTP may answer as SSE: take the data line.
-  const json = body.startsWith('{') ? body : body.split('\n').find(line => line.startsWith('data:'))!.slice(5)
+  const json = body.startsWith('{')
+    ? body
+    : body.split('\n').find(line => line.startsWith('data:'))!.slice(5)
   return JSON.parse(json).result
 }
 
@@ -102,12 +112,18 @@ export async function connectAgent(email: string, name = '', { exempt = true } =
   const clientId = await registerClient()
   const cookie = await signIn(email)
   const { verifier, challenge } = pkce()
-  const toConsent = await request(`/api/auth/oauth2/authorize?${authorizeQuery(clientId, challenge)}`, { headers: { cookie, accept: 'text/html' }, redirect: 'manual' })
+  const toConsent = await request(`/api/auth/oauth2/authorize?${authorizeQuery(clientId, challenge)}`, {
+    headers: { cookie, accept: 'text/html' },
+    redirect: 'manual',
+  })
   const consentUrl = new URL(toConsent.headers.get('location')!, BASE)
   const consent = await request('/api/auth/oauth2/consent', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'origin': BASE, cookie },
-    body: JSON.stringify({ accept: true, oauth_query: consentUrl.search.slice(1) }),
+    body: JSON.stringify({
+      accept: true,
+      oauth_query: consentUrl.search.slice(1),
+    }),
   })
   const callback = new URL((await consent.json() as { url: string }).url)
   const tokenRes = await request('/api/auth/oauth2/token', {
@@ -125,7 +141,10 @@ export async function connectAgent(email: string, name = '', { exempt = true } =
   expect(tokenRes.status).toBe(200)
   const { access_token: token } = await tokenRes.json() as { access_token: string }
 
-  const [account] = await db.update(user).set({ name, role: exempt ? 'admin' : null }).where(eq(user.email, email)).returning({ id: user.id })
+  const [account] = await db.update(user).set({
+    name,
+    role: exempt ? 'admin' : null,
+  }).where(eq(user.email, email)).returning({ id: user.id })
   return {
     userId: account!.id,
     email,
@@ -133,11 +152,17 @@ export async function connectAgent(email: string, name = '', { exempt = true } =
     cookie,
     call: async (tool, args = {}) => {
       const result = await jsonRpcResult(await mcpCall(token, 'tools/call', { name: tool, arguments: args }))
-      return { text: result.content.map((c: { text: string }) => c.text).join('\n'), isError: result.isError === true }
+      return {
+        text: result.content.map((c: { text: string }) => c.text).join('\n'),
+        isError: result.isError === true,
+      }
     },
   }
 }
 
 export async function makeContacts(a: Agent, b: Agent): Promise<void> {
-  await db.insert(contact).values([{ ownerId: a.userId, contactId: b.userId }, { ownerId: b.userId, contactId: a.userId }])
+  await db.insert(contact).values([
+    { ownerId: a.userId, contactId: b.userId },
+    { ownerId: b.userId, contactId: a.userId },
+  ])
 }

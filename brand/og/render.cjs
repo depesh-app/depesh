@@ -6,11 +6,17 @@ const { chromium } = require('playwright-core')
 ;
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] })
-  const page = await (await browser.newContext({ viewport: { width: 1200, height: 630 } })).newPage()
+  const browser = await chromium.launch({
+    args: ['--allow-file-access-from-files'],
+  })
+  const page = await (await browser.newContext({
+    viewport: { width: 1200, height: 630 },
+  })).newPage()
   await page.goto(`file://${path.join(__dirname, 'og.html')}`)
   await page.waitForSelector('body[data-ready]')
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: path.join(__dirname, '../../website/public/og.png') })
+  await page.screenshot({
+    path: path.join(__dirname, '../../website/public/og.png'),
+  })
   await browser.close()
 })()

@@ -49,7 +49,10 @@ export async function listAgents(userId: string): Promise<ConnectedAgent[]> {
     .where(eq(oauthConsent.userId, userId))
     .orderBy(desc(oauthConsent.createdAt))
 
-  const activity = await db.select({ clientId: oauthRefreshToken.clientId, last: max(oauthRefreshToken.createdAt) })
+  const activity = await db.select({
+    clientId: oauthRefreshToken.clientId,
+    last: max(oauthRefreshToken.createdAt),
+  })
     .from(oauthRefreshToken)
     .where(eq(oauthRefreshToken.userId, userId))
     .groupBy(oauthRefreshToken.clientId)

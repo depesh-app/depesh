@@ -31,10 +31,16 @@ export function polarPlugin() {
               productId: s.product_id,
               status: s.status,
               seats: s.seats,
-              currentPeriodEnd: s.current_period_end ? new Date(s.current_period_end) : null,
-              trialEnd: s.trial_end ? new Date(s.trial_end) : null,
+              currentPeriodEnd: s.current_period_end
+                ? new Date(s.current_period_end)
+                : null,
+              trialEnd: s.trial_end
+                ? new Date(s.trial_end)
+                : null,
               cancelAtPeriodEnd: s.cancel_at_period_end,
-              referenceId: typeof s.metadata?.referenceId === 'string' ? s.metadata.referenceId : null,
+              referenceId: typeof s.metadata?.referenceId === 'string'
+                ? s.metadata.referenceId
+                : null,
             })),
           })
         },

@@ -13,13 +13,21 @@ import { sentMails } from './mail-capture.ts'
 function post(path: string, body: unknown, cookie?: string, origin = BASE) {
   return request(path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin, ...(cookie ? { cookie } : {}) },
+    headers: {
+      'content-type': 'application/json',
+      origin,
+      ...(cookie
+        ? { cookie }
+        : {}),
+    },
     body: JSON.stringify(body),
   })
 }
 
 async function agentsOf(agent: Agent) {
-  const res = await request('/api/agents', { headers: { cookie: agent.cookie } })
+  const res = await request('/api/agents', {
+    headers: { cookie: agent.cookie },
+  })
   expect(res.status).toBe(200)
   return (await res.json() as { agents: { clientId: string, name: string, domain: string, verified: boolean, connectedAt: string, lastActiveAt: string | null }[] }).agents
 }
@@ -56,10 +64,29 @@ describe('connected agents', () => {
 
   it('shows the host of a CIMD client id as verified', async () => {
     const clientId = 'https://agent.example/oauth/client.json'
-    await db.insert(oauthClient).values({ id: randomUUID(), clientId, clientDiscoveryId: 'cimd', name: 'Claude <script>', redirectUris: ['https://elsewhere.example/cb'], createdAt: new Date() })
-    await db.insert(oauthConsent).values({ id: randomUUID(), clientId, userId: tia.userId, scopes: ['inbox'], createdAt: new Date(), updatedAt: new Date() })
+    await db.insert(oauthClient).values({
+      id: randomUUID(),
+      clientId,
+      clientDiscoveryId: 'cimd',
+      name: 'Claude <script>',
+      redirectUris: ['https://elsewhere.example/cb'],
+      createdAt: new Date(),
+    })
+    await db.insert(oauthConsent).values({
+      id: randomUUID(),
+      clientId,
+      userId: tia.userId,
+      scopes: ['inbox'],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
     const agent = (await agentsOf(tia)).find(a => a.clientId === clientId)
-    expect(agent).toMatchObject({ name: 'Claude script', domain: 'agent.example', verified: true, lastActiveAt: null })
+    expect(agent).toMatchObject({
+      name: 'Claude script',
+      domain: 'agent.example',
+      verified: true,
+      lastActiveAt: null,
+    })
   })
 
   it('revokes an agent at once: its access token stops working and its tokens are gone', async () => {
@@ -136,12 +163,23 @@ describe('account deletion', () => {
   })
 
   it('deletes files from storage, then the account and everything it sent', async () => {
-    const sent = await vic.call('send_message', { to: [wes.email], subject: 'Before leaving', body: 'x', files: [{ path: 'a.txt', content: 'bye' }] })
+    const sent = await vic.call('send_message', {
+      to: [wes.email],
+      subject: 'Before leaving',
+      body: 'x',
+      files: [
+        { path: 'a.txt', content: 'bye' },
+      ],
+    })
     expect(sent.isError, sent.text).toBe(false)
     const messageId = sent.text.match(/msg_[0-9a-z]{16}/)![0]
     const [file] = await db.select({ key: attachment.storageKey }).from(attachment).where(eq(attachment.messageId, messageId))
     expect(await stored(file!.key!)).toBe(true)
-    const received = await wes.call('send_message', { to: [vic.email], subject: 'For Vic', body: 'x' })
+    const received = await wes.call('send_message', {
+      to: [vic.email],
+      subject: 'For Vic',
+      body: 'x',
+    })
     expect(received.isError).toBe(false)
 
     const token = new URL(linkFor(vic.email)).searchParams.get('token')
@@ -154,7 +192,9 @@ describe('account deletion', () => {
     expect((await wes.call('list_inbox', { status: 'all' })).text).not.toContain('Before leaving')
     expect((await wes.call('list_contacts')).text).not.toContain(vic.email)
     expect((await mcpCall(vic.token, 'tools/list')).status).toBe(401)
-    expect((await request('/api/settings', { headers: { cookie: vic.cookie } })).status).toBe(401)
+    expect((await request('/api/settings', {
+      headers: { cookie: vic.cookie },
+    })).status).toBe(401)
     expect(sentMails.findLast(m => m.to === vic.email)!.subject).toBe('Your depesh account is deleted')
 
     expect((await post('/api/account/delete', { token })).status).toBe(409)

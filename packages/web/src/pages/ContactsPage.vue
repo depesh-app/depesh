@@ -27,10 +27,17 @@ import { answerRequest, block, createGroup, createLink, deleteGroup, fetchContac
 import { EXAMPLE_NAME, firstName, formatDay, formatLongDay } from '@/lib/format'
 
 const queryClient = useQueryClient()
-const { data: book, error: loadError, isPending } = useQuery({ queryKey: ['contacts'], queryFn: fetchContacts })
+const { data: book, error: loadError, isPending } = useQuery({
+  queryKey: ['contacts'],
+  queryFn: fetchContacts,
+})
 const { copy, copied } = useClipboard()
 
-const refresh = () => queryClient.invalidateQueries({ queryKey: ['contacts'] })
+function refresh() {
+  return queryClient.invalidateQueries({
+    queryKey: ['contacts'],
+  })
+}
 const notice = ref<string | null>(null)
 
 /** The name the user gave first, then the contact's own, then the address. */
@@ -39,7 +46,9 @@ function displayName(person: { name: string, email: string, alias?: string | nul
 }
 
 function label(person: { name: string, email: string }): string {
-  return person.name ? `${person.name} (${person.email})` : person.email
+  return person.name
+    ? `${person.name} (${person.email})`
+    : person.email
 }
 
 const OUTCOMES: Record<Awaited<ReturnType<typeof inviteByEmail>>['outcome'], (email: string) => string> = {
@@ -134,7 +143,13 @@ const save = useMutation({
 })
 
 function startEdit(person: { id: string, name: string, email: string, alias: string | null, note: string | null }): void {
-  editing.value = { id: person.id, name: person.name || person.email, current: displayName(person), alias: person.alias ?? '', note: person.note ?? '' }
+  editing.value = {
+    id: person.id,
+    name: person.name || person.email,
+    current: displayName(person),
+    alias: person.alias ?? '',
+    note: person.note ?? '',
+  }
   alias.value = person.alias ?? ''
   note.value = person.note ?? ''
   save.reset()
@@ -171,15 +186,29 @@ const saveGroup = useMutation({
 
 function startGroup(group?: { id: string, name: string, members: { id: string }[] }): void {
   groupDraft.value = group
-    ? { id: group.id, name: group.name, original: group.name, members: group.members.map(m => m.id) }
-    : { id: null, name: '', original: '', members: [] }
+    ? {
+        id: group.id,
+        name: group.name,
+        original: group.name,
+        members: group.members.map(m => m.id),
+      }
+    : {
+        id: null,
+        name: '',
+        original: '',
+        members: [],
+      }
   saveGroup.reset()
   groupOpen.value = true
 }
 
 function toggleMember(id: string, checked: boolean): void {
   const draft = groupDraft.value!
-  draft.members = checked ? [...new Set([...draft.members, id])] : draft.members.filter(m => m !== id)
+  draft.members = checked
+    ? [
+        ...new Set([...draft.members, id]),
+      ]
+    : draft.members.filter(m => m !== id)
 }
 
 function acceptRequest(id: string): void {

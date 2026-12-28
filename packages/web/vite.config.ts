@@ -33,7 +33,12 @@ export default defineConfig({
     port: 5185,
     strictPort: true,
     // Same origin as production: MCP clients reach /mcp, /files and OAuth discovery through the Vite server in dev.
-    proxy: { '/api': server, '/mcp': server, '/files': server, '/.well-known': server },
+    proxy: {
+      '/api': server,
+      '/mcp': server,
+      '/files': server,
+      '/.well-known': server,
+    },
   },
   resolve: {
     alias: {

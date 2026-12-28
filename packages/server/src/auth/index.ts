@@ -27,11 +27,21 @@ export const auth = betterAuth({
   basePath: '/api/auth',
   // JWT plugin's own /token route would mint session JWTs signed with the access-token key.
   disabledPaths: ['/token'],
-  ...(env.CLIENT_IP_HEADER && { advanced: { ipAddress: { ipAddressHeaders: [env.CLIENT_IP_HEADER] } } }),
+  ...(env.CLIENT_IP_HEADER && {
+    advanced: {
+      ipAddress: {
+        ipAddressHeaders: [env.CLIENT_IP_HEADER],
+      },
+    },
+  }),
   plugins: [
     magicLink({
       sendMagicLink: ({ email, url }) => {
-        sendMail({ kind: 'sign-in', to: email, ...signInMail(url) })
+        sendMail({
+          kind: 'sign-in',
+          to: email,
+          ...signInMail(url),
+        })
       },
     }),
     jwt({ disableSettingJwtHeader: true }),
@@ -63,17 +73,31 @@ export const auth = betterAuth({
       loginPage: '/sign-in',
       consentPage: '/consent',
       resource: MCP_RESOURCE,
-      scopes: ['openid', 'profile', 'email', 'offline_access', INBOX_SCOPE],
+      scopes: [
+        'openid',
+        'profile',
+        'email',
+        'offline_access',
+        INBOX_SCOPE,
+      ],
       // DCR stays on for clients without CIMD (Cursor); anonymous clients only get the inbox scope.
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
       clientRegistrationDefaultApplicationType: 'infer',
-      clientRegistrationDefaultScopes: ['openid', 'profile', 'email', 'offline_access', INBOX_SCOPE],
+      clientRegistrationDefaultScopes: [
+        'openid',
+        'profile',
+        'email',
+        'offline_access',
+        INBOX_SCOPE,
+      ],
     }),
     cimd({
       fetchClientMetadataResource,
       metadataProfile: 'mcp-2026-07-28',
     }),
-    ...(billing ? [billing] : []),
+    ...(billing
+      ? [billing]
+      : []),
   ],
 })

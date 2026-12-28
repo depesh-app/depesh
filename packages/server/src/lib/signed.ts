@@ -23,5 +23,7 @@ export function verifyValue(purpose: Purpose, token: string): string | null {
   const value = Buffer.from(encoded, 'base64url').toString()
   const expected = Buffer.from(signature(purpose, value))
   const actual = Buffer.from(given)
-  return expected.length === actual.length && timingSafeEqual(expected, actual) ? value : null
+  return expected.length === actual.length && timingSafeEqual(expected, actual)
+    ? value
+    : null
 }

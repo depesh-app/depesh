@@ -15,7 +15,9 @@ purgeExpired()
   })
   .catch(async (err) => {
     logger.error({ err }, 'purge failed')
-    Sentry.captureException(sanitizeError(err), { tags: { job: 'purge' } })
+    Sentry.captureException(sanitizeError(err), {
+      tags: { job: 'purge' },
+    })
     // Sentry sends in the background; exiting right away would drop the report.
     await Sentry.flush(2000)
     await db.$client.end().catch(() => {})

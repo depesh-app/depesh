@@ -7,7 +7,9 @@ import { router } from './router'
 import './style.css'
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: {
+    queries: { refetchOnWindowFocus: false, retry: 1 },
+  },
 })
 
 const app = createApp(App)

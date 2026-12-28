@@ -6,12 +6,16 @@ import { Button } from '@/components/ui/button'
 import { api, errorOf } from '@/lib/api'
 
 const route = useRoute()
-const token = typeof route.query.token === 'string' ? route.query.token : ''
+const token = typeof route.query.token === 'string'
+  ? route.query.token
+  : ''
 
 // A click, not the page load: mail scanners open links, and must not unsubscribe anyone.
 const unsubscribe = useMutation({
   mutationFn: async () => {
-    const res = await api.api.notifications.unsubscribe.$post({ query: { token } })
+    const res = await api.api.notifications.unsubscribe.$post({
+      query: { token },
+    })
     if (!res.ok)
       throw new Error(await errorOf(res))
   },

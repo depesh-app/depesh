@@ -13,8 +13,16 @@ let ben: Agent
 function api(agent: Agent, method: string, path: string, body?: unknown) {
   return request(path, {
     method,
-    headers: { origin: BASE, cookie: agent.cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      origin: BASE,
+      cookie: agent.cookie,
+      ...(body === undefined
+        ? {}
+        : { 'content-type': 'application/json' }),
+    },
+    body: body === undefined
+      ? undefined
+      : JSON.stringify(body),
   })
 }
 
@@ -27,12 +35,25 @@ beforeAll(async () => {
 describe('a self-hosted instance', () => {
   it('sells nothing: everyone is covered', async () => {
     const billing = await (await api(ada, 'GET', '/api/billing')).json()
-    expect(billing).toMatchObject({ enabled: false, covered: true, exempt: false, subscription: null })
+    expect(billing).toMatchObject({
+      enabled: false,
+      covered: true,
+      exempt: false,
+      subscription: null,
+    })
   })
 
   it('lets anyone start conversations, write to strangers, make groups and invite a team', async () => {
-    expect((await ada.call('send_message', { to: [ben.email], subject: 'Brief', body: 'Hi' })).isError).toBe(false)
-    expect((await ada.call('send_message', { to: ['new@selfhost.test'], subject: 'Hello', body: 'x' })).isError).toBe(false)
+    expect((await ada.call('send_message', {
+      to: [ben.email],
+      subject: 'Brief',
+      body: 'Hi',
+    })).isError).toBe(false)
+    expect((await ada.call('send_message', {
+      to: ['new@selfhost.test'],
+      subject: 'Hello',
+      body: 'x',
+    })).isError).toBe(false)
     expect((await api(ada, 'POST', '/api/contacts/groups', { name: 'Friends' })).status).toBe(200)
     expect((await api(ada, 'POST', '/api/team', { name: 'Acme' })).status).toBe(200)
     expect((await api(ada, 'POST', '/api/team/invitations', { email: ben.email })).status).toBe(200)

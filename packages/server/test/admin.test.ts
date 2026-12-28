@@ -9,14 +9,20 @@ let admin: Agent
 let user: Agent
 
 function get(agent: Agent, path: string) {
-  return request(path, { headers: { cookie: agent.cookie } })
+  return request(path, {
+    headers: { cookie: agent.cookie },
+  })
 }
 
 beforeAll(async () => {
   admin = await connectAgent('admin@admin.test', 'Ada')
   user = await connectAgent('user@admin.test', 'Ugo', { exempt: false })
   await makeContacts(admin, user)
-  const sent = await admin.call('send_message', { to: [user.email], subject: 'Secret plans', body: 'Confidential body' })
+  const sent = await admin.call('send_message', {
+    to: [user.email],
+    subject: 'Secret plans',
+    body: 'Confidential body',
+  })
   expect(sent.isError, sent.text).toBe(false)
 })
 
@@ -39,7 +45,12 @@ describe('admin', () => {
     const accounts = await get(admin, '/api/admin/accounts')
     const text = await accounts.text()
     const listed = JSON.parse(text).accounts as { email: string, admin: boolean, agents: number, sent30Days: number }[]
-    expect(listed.find(a => a.email === admin.email)).toMatchObject({ admin: true, internal: true, agents: 1, sent30Days: 1 })
+    expect(listed.find(a => a.email === admin.email)).toMatchObject({
+      admin: true,
+      internal: true,
+      agents: 1,
+      sent30Days: 1,
+    })
     expect(listed.find(a => a.email === user.email)).toMatchObject({ admin: false, internal: false })
     expect(text).not.toContain('Secret plans')
     expect(text).not.toContain('Confidential body')
@@ -53,7 +64,11 @@ describe('admin', () => {
     const alias = await connectAgent('admin+test@admin.test', 'Ada test', { exempt: false })
     await db.update(userTable).set({ role: 'comp' }).where(eq(userTable.id, alias.userId))
     await makeContacts(alias, user)
-    expect((await alias.call('send_message', { to: [user.email], subject: 'x', body: 'x' })).isError).toBe(false)
+    expect((await alias.call('send_message', {
+      to: [user.email],
+      subject: 'x',
+      body: 'x',
+    })).isError).toBe(false)
     const afterAlias = await overview()
     expect(afterAlias.accounts.total).toBe(before.accounts.total)
     expect(afterAlias.accounts.withAgent).toBe(before.accounts.withAgent)
@@ -64,7 +79,11 @@ describe('admin', () => {
     const other = await connectAgent('admin+test@other.test', 'Otto', { exempt: false })
     await db.update(userTable).set({ role: 'comp' }).where(eq(userTable.id, other.userId))
     await makeContacts(other, user)
-    expect((await other.call('send_message', { to: [user.email], subject: 'x', body: 'x' })).isError).toBe(false)
+    expect((await other.call('send_message', {
+      to: [user.email],
+      subject: 'x',
+      body: 'x',
+    })).isError).toBe(false)
     const afterOther = await overview()
     expect(afterOther.accounts.total).toBe(before.accounts.total + 1)
     expect(afterOther.messages.last30Days).toBe(before.messages.last30Days + 1)
@@ -78,12 +97,20 @@ describe('admin', () => {
   it('gives a comp account a subscription for free, without the admin page', async () => {
     const comp = await connectAgent('comp@admin.test', 'Cora', { exempt: false })
     await makeContacts(comp, user)
-    expect((await comp.call('send_message', { to: [user.email], subject: 'Hi', body: 'x' })).isError).toBe(true)
+    expect((await comp.call('send_message', {
+      to: [user.email],
+      subject: 'Hi',
+      body: 'x',
+    })).isError).toBe(true)
 
     await db.update(userTable).set({ role: 'comp' }).where(eq(userTable.id, comp.userId))
     const billing = await (await get(comp, '/api/billing')).json() as { covered: boolean, exempt: boolean }
     expect(billing).toMatchObject({ covered: true, exempt: true })
-    const sent = await comp.call('send_message', { to: [user.email], subject: 'Hi', body: 'x' })
+    const sent = await comp.call('send_message', {
+      to: [user.email],
+      subject: 'Hi',
+      body: 'x',
+    })
     expect(sent.isError, sent.text).toBe(false)
     expect((await get(comp, '/api/admin/overview')).status).toBe(404)
 

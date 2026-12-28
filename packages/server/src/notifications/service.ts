@@ -68,7 +68,9 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
     .from(messageRecipient)
     .innerJoin(message, eq(message.id, messageRecipient.messageId))
     .where(and(
-      inArray(messageRecipient.recipientId, [...new Set(pending.map(p => p.recipientId))]),
+      inArray(messageRecipient.recipientId, [
+        ...new Set(pending.map(p => p.recipientId)),
+      ]),
       gt(messageRecipient.notifiedAt, sql`now() - interval '10 minutes'`),
     ))
   const waiting = new Set(recent.map(r => `${r.recipientId}:${r.senderId}`))
@@ -76,8 +78,12 @@ export async function sendNotifications(): Promise<{ mails: number, messages: nu
   const groups = new Map<string, Pending[]>()
   for (const item of pending) {
     const key = `${item.recipientId}:${item.senderId}`
-    if (!waiting.has(key))
-      groups.set(key, [...(groups.get(key) ?? []), item])
+    if (!waiting.has(key)) {
+      groups.set(key, [
+        ...(groups.get(key) ?? []),
+        item,
+      ])
+    }
   }
 
   let mails = 0
@@ -102,16 +108,22 @@ function buildMail(items: Pending[]) {
   const first = items[0]!
   // The recipient's own name for the sender first; otherwise the sender's, chosen by them and defanged like the
   // subjects, since the mail goes out from depesh's domain.
-  const name = first.senderAlias ? cleanName(first.senderAlias) : defang(cleanName(first.senderName))
+  const name = first.senderAlias
+    ? cleanName(first.senderAlias)
+    : defang(cleanName(first.senderName))
   return {
     kind: 'notification' as const,
     to: first.recipientEmail,
     ...notificationMail({
-      who: name ? `${name} (${first.senderEmail})` : first.senderEmail,
+      who: name
+        ? `${name} (${first.senderEmail})`
+        : first.senderEmail,
       shortName: name || first.senderEmail,
       subjects: items.slice(0, LISTED_SUBJECTS).map(item => `"${defang(cleanLine(item.subject))}"`),
       count: items.length,
-      readUrl: items.length === 1 ? `${env.BASE_URL}/inbox/${first.messageId}` : `${env.BASE_URL}/inbox`,
+      readUrl: items.length === 1
+        ? `${env.BASE_URL}/inbox/${first.messageId}`
+        : `${env.BASE_URL}/inbox`,
       connectUrl: `${env.BASE_URL}/connect`,
       unsubscribeUrl: unsubscribePageUrl(first.recipientId),
     }),

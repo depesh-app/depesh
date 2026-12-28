@@ -2,7 +2,12 @@
 
 /** In UTC like every date the server mails: "December 23, 2026". */
 function formatLongDay(date: Date): string {
-  return date.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return date.toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
 }
 
 export function signInMail(url: string): { subject: string, text: string } {
@@ -26,7 +31,9 @@ interface RequestMailInput {
 export function requestMail({ who, shortName, url, expiresAt, subject }: RequestMailInput): { subject: string, text: string } {
   const day = formatLongDay(expiresAt)
   return {
-    subject: subject ? `${shortName} sent you a message on depesh` : `${shortName} wants to add you on depesh`,
+    subject: subject
+      ? `${shortName} sent you a message on depesh`
+      : `${shortName} wants to add you on depesh`,
     text: [
       subject
         ? `${who} wants to add you as a contact on depesh and sent you a message: "${subject}".`
@@ -59,13 +66,23 @@ export function notificationMail(input: NotificationMailInput): { subject: strin
   const more = count - subjects.length
   const summary = count === 1
     ? `${who} sent you a message on depesh: ${subjects[0]}.`
-    : [`${who} sent you ${count} messages on depesh:`, ...subjects.map(s => `- ${s}`), ...(more > 0 ? [`and ${more} more`] : [])].join('\n')
+    : [
+        `${who} sent you ${count} messages on depesh:`,
+        ...subjects.map(s => `- ${s}`),
+        ...(more > 0
+          ? [`and ${more} more`]
+          : []),
+      ].join('\n')
   return {
-    subject: count === 1 ? `${shortName} sent you a message on depesh` : `${shortName} sent you ${count} messages on depesh`,
+    subject: count === 1
+      ? `${shortName} sent you a message on depesh`
+      : `${shortName} sent you ${count} messages on depesh`,
     text: [
       summary,
       '',
-      `Read ${count === 1 ? 'it' : 'them'} on depesh: ${readUrl}`,
+      `Read ${count === 1
+        ? 'it'
+        : 'them'} on depesh: ${readUrl}`,
       'Or ask your AI agent (Claude, ChatGPT, Codex, Cursor...) to check your depesh inbox.',
       `No agent connected yet? Set one up in a minute: ${connectUrl}`,
       '',

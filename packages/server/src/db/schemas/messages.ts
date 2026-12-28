@@ -20,7 +20,9 @@ export const contact = pgTable('contact', {
   organizationId: text('organization_id').references(() => organization.id, { onDelete: 'cascade' }),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
 }, table => [
-  primaryKey({ columns: [table.ownerId, table.contactId] }),
+  primaryKey({
+    columns: [table.ownerId, table.contactId],
+  }),
   index('contact_contact_id_idx').on(table.contactId),
   index('contact_organization_id_idx').on(table.organizationId),
   uniqueIndex('contact_owner_alias_uidx').on(table.ownerId, sql`lower(${table.alias})`).where(sql`${table.alias} is not null`),
@@ -44,9 +46,17 @@ export const contactGroupMember = pgTable('contact_group_member', {
   contactId: text('contact_id').notNull(),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
 }, table => [
-  primaryKey({ columns: [table.groupId, table.contactId] }),
-  foreignKey({ columns: [table.groupId, table.ownerId], foreignColumns: [contactGroup.id, contactGroup.ownerId] }).onDelete('cascade'),
-  foreignKey({ columns: [table.ownerId, table.contactId], foreignColumns: [contact.ownerId, contact.contactId] }).onDelete('cascade'),
+  primaryKey({
+    columns: [table.groupId, table.contactId],
+  }),
+  foreignKey({
+    columns: [table.groupId, table.ownerId],
+    foreignColumns: [contactGroup.id, contactGroup.ownerId],
+  }).onDelete('cascade'),
+  foreignKey({
+    columns: [table.ownerId, table.contactId],
+    foreignColumns: [contact.ownerId, contact.contactId],
+  }).onDelete('cascade'),
   index('contact_group_member_contact_idx').on(table.ownerId, table.contactId),
 ])
 
@@ -60,12 +70,19 @@ export const contactBlock = pgTable('contact_block', {
   expiresAt: timestamptz('expires_at'),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
 }, table => [
-  primaryKey({ columns: [table.blockerEmail, table.blockedEmail] }),
+  primaryKey({
+    columns: [table.blockerEmail, table.blockedEmail],
+  }),
   index('contact_block_expires_at_idx').on(table.expiresAt).where(sql`${table.expiresAt} is not null`),
 ])
 
 export const CONTACT_REQUEST_KINDS = ['link', 'email'] as const
-export const CONTACT_REQUEST_STATUSES = ['pending', 'accepted', 'declined', 'expired'] as const
+export const CONTACT_REQUEST_STATUSES = [
+  'pending',
+  'accepted',
+  'declined',
+  'expired',
+] as const
 
 // `link`: a single-use invitation link anyone can open. `email`: a request mailed to `to_email`, only its owner can accept.
 export const contactRequest = pgTable('contact_request', {
@@ -151,7 +168,9 @@ export const messageRecipient = pgTable('message_recipient', {
   // The request the message waits on while the recipient is not a contact.
   requestId: text('request_id').references(() => contactRequest.id, { onDelete: 'set null' }),
 }, table => [
-  primaryKey({ columns: [table.messageId, table.recipientEmail] }),
+  primaryKey({
+    columns: [table.messageId, table.recipientEmail],
+  }),
   index('message_recipient_request_id_idx').on(table.requestId).where(sql`${table.requestId} is not null`),
   index('message_recipient_inbox_idx').on(table.recipientId, table.deliveredAt.desc()).where(sql`${table.state} = 'delivered'`),
   // Created by 20261123190000_create_user_settings.ts, for the notification job.

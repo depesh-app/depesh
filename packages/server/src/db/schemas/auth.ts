@@ -48,7 +48,9 @@ export const session = pgTable(
     impersonatedBy: text('impersonated_by'),
     activeOrganizationId: text('active_organization_id'),
   },
-  table => [index('session_userId_idx').on(table.userId)],
+  table => [
+    index('session_userId_idx').on(table.userId),
+  ],
 )
 
 export const account = pgTable(
@@ -72,7 +74,9 @@ export const account = pgTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
   },
-  table => [index('account_userId_idx').on(table.userId)],
+  table => [
+    index('account_userId_idx').on(table.userId),
+  ],
 )
 
 export const verification = pgTable(
@@ -88,7 +92,9 @@ export const verification = pgTable(
       .$onUpdate(() => /* @__PURE__ */ new Date())
       .notNull(),
   },
-  table => [index('verification_identifier_idx').on(table.identifier)],
+  table => [
+    index('verification_identifier_idx').on(table.identifier),
+  ],
 )
 
 export const jwks = pgTable('jwks', {
@@ -197,7 +203,9 @@ export const oauthClient = pgTable(
     referenceId: text('reference_id'),
     metadata: jsonb('metadata'),
   },
-  table => [index('oauthClient_userId_idx').on(table.userId)],
+  table => [
+    index('oauthClient_userId_idx').on(table.userId),
+  ],
 )
 
 export const oauthResource = pgTable('oauth_resource', {

@@ -18,11 +18,15 @@ export function sendRequestMail({ sender, to, url, expiresAt, subject }: Request
     kind: 'contact-request',
     to,
     ...requestMail({
-      who: name ? `${name} (${sender.email})` : sender.email,
+      who: name
+        ? `${name} (${sender.email})`
+        : sender.email,
       shortName: name || sender.email,
       url,
       expiresAt,
-      subject: subject === undefined ? undefined : defang(cleanLine(subject)),
+      subject: subject === undefined
+        ? undefined
+        : defang(cleanLine(subject)),
     }),
   })
 }
